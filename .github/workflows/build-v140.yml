@@ -65,7 +65,7 @@ jobs:
         with:
           repository: ilertnost/unixnu-sagit
           path: unixnu-sagit
-      - name: Checkout xiahaor unixnu-sagit (donor: ladder + log mirror + build script)
+      - name: Checkout xiahaor unixnu-sagit (donor ladder + log mirror + build script)
         uses: actions/checkout@v4
         with:
           repository: xiahaor/unixnu-sagit
