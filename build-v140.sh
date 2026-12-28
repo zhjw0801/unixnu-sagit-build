@@ -4,6 +4,7 @@ export LC_ALL=C
 ROOT="$PWD"
 SRC="$ROOT/unixnu-src"
 DEV="$ROOT/unixnu-sagit"
+DONOR="$ROOT/unixnu-sagit-donor"
 PREFIX=/opt/unixnu-linux
 export TMPDIR="${RUNNER_TEMP:-/tmp}"
 export UNIXNU_TOOLCHAIN="$PREFIX"
@@ -36,6 +37,13 @@ mkdir -p "$SRC/profiles/os"
 rm -rf "$SRC/profiles/os/ios-16.7.16-20H392"
 cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 
+echo "== donor patches: ladder 0006 + reserved-page log mirror 0033 on ilertnost base =="
+cp "$DONOR/patches/0006-sagit-boot-ladder.patch" "$DEV/patches/"
+cp "$DONOR/patches/0033-sagit-log-to-reserved-page.patch" "$DEV/patches/"
+sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d' "$DEV/patches/xnu/series"
+printf '\n../0033-sagit-log-to-reserved-page.patch\n../0006-sagit-boot-ladder.patch\n' >> "$DEV/patches/xnu/series"
+tail -6 "$DEV/patches/xnu/series"
+
 echo "== IPSW =="
 IPSW_URL="https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw"
 IPSW_SHA256="601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
@@ -66,10 +74,12 @@ echo "kernelcache: $KC"
 export UNIXNU_KERNELCACHE="$KC"
 rm -f "$ROOT/iphone8.ipsw"
 
-echo "== XNU kernel (xiahaor v140 script) =="
+echo "== XNU kernel (xiahaor script on ilertnost base + donor ladder/log patches) =="
 cd "$ROOT"
-# 8542980d links $SRC/patches/libpthread into the tree itself; the script's pre-created
-# tree/patches/libpthread directory makes tree._link() fail on unlink. Drop those lines.
-grep -v 'tree/patches/libpthread' "$DEV/tools/build-xnu-sagit.sh" > "$DEV/tools/build-xnu-sagit.ci.sh"
+mkdir -p "$DEV/tools"
+cp "$DONOR/tools/build-xnu-sagit.sh" "$DEV/tools/build-xnu-sagit.sh"
+# - drop pre-created tree/patches/libpthread (8542980d resolver links it; mkdir makes _link fail)
+# - drop XNU_SOURCE_STORAGE / XNU_EXTRA_LD_ARCHIVES (they belong to the absent HFS/storage archives)
+grep -v -e 'tree/patches/libpthread' -e 'XNU_SOURCE_STORAGE=1' -e 'XNU_EXTRA_LD_ARCHIVES=' "$DEV/tools/build-xnu-sagit.sh" > "$DEV/tools/build-xnu-sagit.ci.sh"
 bash -n "$DEV/tools/build-xnu-sagit.ci.sh"
 SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"
