@@ -68,4 +68,8 @@ rm -f "$ROOT/iphone8.ipsw"
 
 echo "== XNU kernel (xiahaor v140 script) =="
 cd "$ROOT"
-SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.sh"
+# 8542980d links $SRC/patches/libpthread into the tree itself; the script's pre-created
+# tree/patches/libpthread directory makes tree._link() fail on unlink. Drop those lines.
+grep -v 'tree/patches/libpthread' "$DEV/tools/build-xnu-sagit.sh" > "$DEV/tools/build-xnu-sagit.ci.sh"
+bash -n "$DEV/tools/build-xnu-sagit.ci.sh"
+SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"
