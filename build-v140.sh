@@ -38,7 +38,7 @@ rm -rf "$SRC/profiles/os/ios-16.7.16-20H392"
 cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 
 echo "== donor patches: ladder 0006 + reserved-page log mirror 0033 on ilertnost base =="
-cp "$DONOR/patches/0006-sagit-boot-ladder.patch" "$DEV/patches/"
+cp "$ROOT/rebased/0006-sagit-boot-ladder.patch" "$DEV/patches/0006-sagit-boot-ladder.patch"
 cp "$DONOR/patches/0033-sagit-log-to-reserved-page.patch" "$DEV/patches/"
 sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d' "$DEV/patches/xnu/series"
 printf '\n../0033-sagit-log-to-reserved-page.patch\n../0006-sagit-boot-ladder.patch\n' >> "$DEV/patches/xnu/series"
