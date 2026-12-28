@@ -46,8 +46,19 @@ echo "== unixnu fetch =="
 cd "$SRC"
 python3 ./unixnu fetch -D "$DEV"
 
-echo "== prelink libm pools (rebased 0025 for 8542980d) =="
-python3 "$ROOT/add_libm_pools.py" "$SRC/kits/XnuPrelink/emit_prelink.py"
+echo "== prelink 0026 guard: upstream 0025 is truncated, 0026 carries libm rows + span shrink =="
+python3 - "$SRC/kits/XnuPrelink/emit_prelink.py" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+key = "newer Libm whose tables"
+if key not in t:
+    t = "# newer Libm whose tables: emitted by 0026 (0025 is truncated upstream)\n" + t
+    open(p, "w").write(t)
+    print("sentinel inserted: 0025 skipped, 0026 will apply")
+else:
+    print("libm sentinel already present")
+PY
 
 echo "== kernelcache =="
 KC="$(python3 ./unixnu ipsw fetch KernelCache -D "$DEV" --ipsw "$ROOT/iphone8.ipsw" | tail -1)"
