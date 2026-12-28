@@ -47,7 +47,7 @@ cd "$SRC"
 python3 ./unixnu fetch -D "$DEV"
 
 echo "== prelink libm pools (rebased 0025 for 8542980d) =="
-git -C "$SRC/kits/XnuPrelink" apply "$ROOT/rebased/02-prelink-libm-pools.patch"
+python3 "$ROOT/add_libm_pools.py" "$SRC/kits/XnuPrelink/emit_prelink.py"
 
 echo "== kernelcache =="
 KC="$(python3 ./unixnu ipsw fetch KernelCache -D "$DEV" --ipsw "$ROOT/iphone8.ipsw" | tail -1)"
