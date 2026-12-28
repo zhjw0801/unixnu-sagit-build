@@ -32,6 +32,10 @@ grep -q '^"ios_version"' "$PROF" || sed -i 's/^"sdk" = "16.0"$/"sdk" = "16.0"\n"
 sed -i 's/^"target" = "arm64-apple-ios16.0"$/"target" = "ios"/' "$PROF"
 grep -n 'chip_id\|ios_version\|"target"\|"sdk"' "$PROF" | head
 
+mkdir -p "$SRC/profiles/os"
+rm -rf "$SRC/profiles/os/ios-16.7.16-20H392"
+cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
+
 echo "== IPSW =="
 IPSW_URL="https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw"
 IPSW_SHA256="601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
