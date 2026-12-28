@@ -60,11 +60,16 @@ jobs:
           path: unixnu-src
           ref: 8542980d02b4d2cc5c32ee3542de1760b2562aac
           submodules: recursive
-      - name: Checkout xiahaor unixnu-sagit
+      - name: Checkout ilertnost unixnu-sagit (base config, 8542980d compatible)
+        uses: actions/checkout@v4
+        with:
+          repository: ilertnost/unixnu-sagit
+          path: unixnu-sagit
+      - name: Checkout xiahaor unixnu-sagit (donor: ladder + log mirror + build script)
         uses: actions/checkout@v4
         with:
           repository: xiahaor/unixnu-sagit
-          path: unixnu-sagit
+          path: unixnu-sagit-donor
       - name: Restore toolchain cache
         uses: actions/cache@v4
         with:
