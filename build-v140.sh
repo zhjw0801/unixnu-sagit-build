@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+ROOT="$PWD"
+SRC="$ROOT/unixnu-src"
+DEV="$ROOT/unixnu-sagit"
+PREFIX=/opt/unixnu-linux
+export TMPDIR="${RUNNER_TEMP:-/tmp}"
+export UNIXNU_TOOLCHAIN="$PREFIX"
+
+echo "== shims =="
+for shim in xcrun plutil codesign; do sudo install -m 0755 "$SRC/scripts/linux/$shim" "/usr/bin/$shim"; done
+
+echo "== rebased driver edits for UniXNU 8542980d =="
+git -C "$SRC" apply "$ROOT/rebased/01-driver-edits.patch"
+
+echo "== 0027 guard =="
+python3 - "$SRC/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+if 'ExpandLzmaPayload' not in t:
+    t = '/* ExpandLzmaPayload: payload expansion is done by SagitPkg RamDiskDxe in this build. */\n' + t
+    open(p, 'w').write(t)
+    print('marked UniXNURamDiskDxe.c to skip 0027')
+PY
+
+echo "== OS profile fixes for 8542980d =="
+PROF="$DEV/profiles/os/ios-16.7.16-20H392/profile.toml"
+sed -i 's/"chip_id" = 32785/"chip_id" = 32789/' "$PROF"
+grep -q '^"ios_version"' "$PROF" || sed -i 's/^"sdk" = "16.0"$/"sdk" = "16.0"\n"ios_version" = "16.0"/' "$PROF"
+sed -i 's/^"target" = "arm64-apple-ios16.0"$/"target" = "ios"/' "$PROF"
+grep -n 'chip_id\|ios_version\|"target"\|"sdk"' "$PROF" | head
+
+echo "== IPSW =="
+IPSW_URL="https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw"
+IPSW_SHA256="601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
+curl -fL --retry 3 -o "$ROOT/iphone8.ipsw" "$IPSW_URL"
+echo "$IPSW_SHA256  $ROOT/iphone8.ipsw" | sha256sum -c -
+
+echo "== unixnu fetch =="
+cd "$SRC"
+python3 ./unixnu fetch -D "$DEV"
+
+echo "== kernelcache =="
+KC="$(python3 ./unixnu ipsw fetch KernelCache -D "$DEV" --ipsw "$ROOT/iphone8.ipsw" | tail -1)"
+echo "kernelcache: $KC"
+export UNIXNU_KERNELCACHE="$KC"
+rm -f "$ROOT/iphone8.ipsw"
+
+echo "== XNU kernel (xiahaor v140 script) =="
+cd "$ROOT"
+SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.sh"
