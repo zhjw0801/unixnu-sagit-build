@@ -41,3 +41,5 @@ fastboot boot boot-sagit.img
 - OS profile：ios-16.7.16-20H392（XNU 8796.141.3）
 - 交叉工具链：arm-gnu-toolchain-13.2.Rel1（aarch64-none-linux-gnu）
 - 平台种子 unique-chip-id：0x80150001A7FEC139（A11 + 设备序列号派生）
+
+<!-- fork run 2026-12-29T01:48:56.6258267+08:00 -->
