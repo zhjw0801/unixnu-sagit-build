@@ -15,6 +15,25 @@ for shim in xcrun plutil codesign; do sudo install -m 0755 "$SRC/scripts/linux/$
 echo "== rebased driver edits for UniXNU 8542980d =="
 git -C "$SRC" apply "$ROOT/rebased/01-driver-edits.patch"
 
+echo "== ArmCpu sleep hook (weak import unresolved on XNU 8796; same fix as BLA-J build.sh) =="
+python3 - "$SRC/drivers/ArmCpu/ArmCpu.cpp" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+old = 'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) __attribute__((weak_import));'
+new = 'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) = nullptr;'
+if old in text:
+    text = text.replace(old, new)
+if '&arm64_platform_sleep_hook && ' in text:
+    text = text.replace('&arm64_platform_sleep_hook && ', '')
+if '&arm64_platform_sleep_hook' in text:
+    raise SystemExit('ArmCpu.cpp: remaining &arm64_platform_sleep_hook reference')
+if new not in text:
+    raise SystemExit('ArmCpu.cpp: sleep hook declaration not found')
+open(path, 'w').write(text)
+print('ArmCpu.cpp: arm64_platform_sleep_hook defined locally, guard dropped')
+PY
+
 echo "== 0027 guard =="
 python3 - "$SRC/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c" <<'PY'
 import sys
