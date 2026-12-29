@@ -5,9 +5,8 @@ Clean-room minimal edits against UniXNU's BSD-2-Clause-Patent ArmCpu.cpp:
 1. Replace hardcoded PPI 27 mask with boot-arg `armcpu-timer-intid` (valid PPI 16..31,
    default 27; Mi 6 passes `armcpu-timer-intid=19`). Use relaxed atomics so concurrent
    ArmCpu::start() / interrupt() calls across secondary cores have no C++ data race.
-2. Keep GICD_CTLR bits [1:0] untouched in initDistributor() when ARE_NS (0x10) is
-   already active under Qualcomm QTEE, while preserving the RWP timeout guard.
-3. Force the selected timer PPI level-sensitive in GICR_ICFGR1 (sgi + 0xc04).
+2. Stage and verify GICD_CTLR.ARE_NS and EnableGrp1NS on the boot CPU.
+3. Configure only SGI 0 and the selected timer PPI, with bounded GICR waits.
 4. Dispatch both gTimerIntid and kVirtualTimerPpi in interrupt() and sleep wait loop.
 """
 
@@ -16,7 +15,32 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
+LEGACY_DISTRIBUTOR = """bool ArmCpu::initDistributor (void)
+{
+  uint32_t ctl = read32 (dist, 0);
+  // Under Qualcomm QTEE, GICD_CTLR may already enable ARE_NS (or read RAZ/WI).
+  // Avoid clearing bits [1:0] when ARE_NS is already set; retain RWP timeouts.
+  if ((ctl & 0x10U) == 0U) {
+    write32 (dist, 0, ctl & ~3U);
+    if (!waitClear (dist, 0, 1U << 31)) { return false; }
+    write32 (dist, 0, (ctl & ~3U) | 16U);
+    if (!waitClear (dist, 0, 1U << 31)) { return false; }
+  }
+"""
+
+LEGACY_TIMER_CONFIG = """  uint32_t timerIntid = __atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED);
+  if (timerIntid >= 16U && timerIntid <= 31U) {
+    uint32_t cfgrShift = (timerIntid - 16U) * 2U;
+    write32 (sgi, 0xc04, read32 (sgi, 0xc04) & ~(3U << cfgrShift));
+  }
+  if (!local) { write32 (sgi, 0x100, __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED)); }
+"""
+
+LEGACY_LOCAL_ENABLE = (
+    "    write32 (redist + 0x10000, 0x100, __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED));\n"
+)
+
+LEGACY_REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
     (
         "kSgiPpiEnable declaration",
         "// Redistributor ISENABLER0: the kernel's SGI 0 and virtual timer PPI 27.\n"
@@ -35,32 +59,17 @@ REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
         "  if (!waitClear (dist, 0, 1U << 31)) { return false; }\n"
         "  write32 (dist, 0, (ctl & ~3U) | 16U);\n"
         "  if (!waitClear (dist, 0, 1U << 31)) { return false; }\n",
-        "bool ArmCpu::initDistributor (void)\n"
-        "{\n"
-        "  uint32_t ctl = read32 (dist, 0);\n"
-        "  // Under Qualcomm QTEE, GICD_CTLR may already enable ARE_NS (or read RAZ/WI).\n"
-        "  // Avoid clearing bits [1:0] when ARE_NS is already set; retain RWP timeouts.\n"
-        "  if ((ctl & 0x10U) == 0U) {\n"
-        "    write32 (dist, 0, ctl & ~3U);\n"
-        "    if (!waitClear (dist, 0, 1U << 31)) { return false; }\n"
-        "    write32 (dist, 0, (ctl & ~3U) | 16U);\n"
-        "    if (!waitClear (dist, 0, 1U << 31)) { return false; }\n"
-        "  }\n",
+        LEGACY_DISTRIBUTOR,
     ),
     (
         "wakeRedistributor ICFGR1 level-sensitive & gSgiPpiEnable",
         "  if (!local) { write32 (sgi, 0x100, kSgiPpiEnable); }\n",
-        "  uint32_t timerIntid = __atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED);\n"
-        "  if (timerIntid >= 16U && timerIntid <= 31U) {\n"
-        "    uint32_t cfgrShift = (timerIntid - 16U) * 2U;\n"
-        "    write32 (sgi, 0xc04, read32 (sgi, 0xc04) & ~(3U << cfgrShift));\n"
-        "  }\n"
-        "  if (!local) { write32 (sgi, 0x100, __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED)); }\n",
+        LEGACY_TIMER_CONFIG,
     ),
     (
         "enableGic gSgiPpiEnable",
         "    write32 (redist + 0x10000, 0x100, kSgiPpiEnable);\n",
-        "    write32 (redist + 0x10000, 0x100, __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED));\n",
+        LEGACY_LOCAL_ENABLE,
     ),
     (
         "start() parse armcpu-timer-intid",
@@ -93,31 +102,168 @@ REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
     ),
 )
 
+GIC_REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
+    (
+        "staged distributor initialization",
+        LEGACY_DISTRIBUTOR,
+        r"""static const uint32_t kGicdRwp = 1U << 31;
+static const uint32_t kGicdAreNs = 0x10U;
+static const uint32_t kGicdGroup1Ns = 0x02U;
+static const uint32_t kGicrRwp = 1U << 3;
+
+static bool waitMsm8998Gic (uintptr_t base, unsigned offset, uint32_t mask, uint32_t expected,
+    uint32_t cpu, const char *phase)
+{
+  __asm__ volatile ("dsb sy" ::: "memory");
+  uint32_t value = 0;
+  for (unsigned polls = 0; polls < 1000000; ++polls) {
+    value = read32 (base, offset);
+    if ((value & mask) == expected) { return true; }
+  }
+  printf ("ArmCpu: CPU %u %s: read 0x%x, expected 0x%x under mask 0x%x\n",
+      cpu, phase, value, expected, mask);
+  return false;
+}
+
+bool ArmCpu::initDistributor (void)
+{
+  if (!waitMsm8998Gic (dist, 0, kGicdRwp, 0, logicalId, "GICD_CTLR.RWP before init")) { return false; }
+  uint32_t ctl = read32 (dist, 0);
+  // QTEE can leave affinity routing enabled. Only disable groups to change ARE_NS.
+  if ((ctl & kGicdAreNs) == 0) {
+    write32 (dist, 0, ctl & ~3U);
+    if (!waitMsm8998Gic (dist, 0, kGicdRwp | 3U, 0, logicalId, "GICD_CTLR group disable")) { return false; }
+    write32 (dist, 0, read32 (dist, 0) | kGicdAreNs);
+  }
+  if (!waitMsm8998Gic (dist, 0, kGicdRwp | kGicdAreNs, kGicdAreNs,
+      logicalId, "GICD_CTLR ARE_NS readback / RWP")) { return false; }
+""",
+    ),
+    (
+        "distributor SPI disable and SGI/PPI enable helper",
+        """    write32 (dist, 0x180 + id / 8, 0xffffffff);
+  }
+  return true;
+}
+""",
+        """    write32 (dist, 0x180 + id / 8, 0xffffffff);
+  }
+  return waitMsm8998Gic (dist, 0, kGicdRwp, 0, logicalId, "GICD_CTLR.RWP after SPI disable");
+}
+
+static bool enableLocalSgiPpi (uintptr_t redist, uint32_t cpu)
+{
+  uintptr_t sgi = redist + 0x10000;
+  uint32_t mask = __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED);
+  write32 (sgi, 0x100, mask);
+  // ISENABLER writes are not tracked by RWP. Check the enable bits as well.
+  return waitMsm8998Gic (redist, 0, kGicrRwp, 0, cpu, "GICR_CTLR.RWP after SGI/PPI enable") &&
+         waitMsm8998Gic (sgi, 0x100, mask, mask, cpu, "GICR_ISENABLER0 after enable");
+}
+""",
+    ),
+    (
+        "redistributor wake and targeted local reconfiguration",
+        """  if (redist == 0) { return false; }
+  write32 (redist, 0x14, read32 (redist, 0x14) & ~2U);
+  if (!waitClear (redist, 0x14, 4)) { return false; }
+  uintptr_t sgi = redist + 0x10000;
+  write32 (sgi, 0x180, 0xffffffff);
+  write32 (sgi, 0x80, 0xffffffff);
+  write32 (sgi, 0xd00, 0);
+  write32 (sgi, 0x280, 0xffffffff);
+  for (unsigned offset = 0x400; offset < 0x420; offset += 4) {
+    write32 (sgi, offset, 0x80808080);
+  }
+"""
+        + LEGACY_TIMER_CONFIG
+        + '  __asm__ volatile ("dsb sy" ::: "memory");\n'
+        "  return waitClear (redist, 0, 8);\n",
+        r"""  if (redist == 0) {
+    printf ("ArmCpu: CPU %u no GIC redistributor for affinity 0x%x\n", logicalId, target);
+    return false;
+  }
+  write32 (redist, 0x14, read32 (redist, 0x14) & ~2U);
+  if (!waitMsm8998Gic (redist, 0x14, 4U, 0, logicalId, "GICR_WAKER.ChildrenAsleep")) { return false; }
+  uintptr_t sgi = redist + 0x10000;
+  uint32_t mask = __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED);
+  write32 (sgi, 0x180, mask);
+  if (!waitMsm8998Gic (redist, 0, kGicrRwp, 0, logicalId, "GICR_CTLR.RWP after SGI/PPI disable") ||
+      !waitMsm8998Gic (sgi, 0x100, mask, 0, logicalId, "GICR_ISENABLER0 after disable")) { return false; }
+  write32 (sgi, 0x280, mask);
+  // With DS clear, QTEE owns the interrupt groups, as in the staged sagit GIC setup.
+  if ((read32 (dist, 0) & 0x40U) != 0) {
+    write32 (sgi, 0x80, read32 (sgi, 0x80) | mask);
+    if (!waitMsm8998Gic (sgi, 0x80, mask, mask, logicalId, "GICR_IGROUPR0 readback")) { return false; }
+  }
+  uint32_t timerIntid = __atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED);
+  // Each IPRIORITYR word contains four independently configured interrupts.
+  write32 (sgi, 0x400, (read32 (sgi, 0x400) & ~0xffU) | 0x80U); // SGI 0
+  unsigned priority = 0x400 + (timerIntid / 4) * 4;
+  unsigned shift = (timerIntid % 4) * 8;
+  write32 (sgi, priority, (read32 (sgi, priority) & ~(0xffU << shift)) | (0x80U << shift));
+  uint32_t cfgMask = 3U << ((timerIntid - 16U) * 2U);
+  write32 (sgi, 0xc04, read32 (sgi, 0xc04) & ~cfgMask);
+  if (!waitMsm8998Gic (sgi, 0xc04, cfgMask, 0, logicalId, "GICR_ICFGR1 timer level readback")) { return false; }
+  return local || enableLocalSgiPpi (redist, logicalId);
+""",
+    ),
+    (
+        "boot-only distributor enable with local SGI/PPI readback",
+        "  if (!secondary || !gRemoteGic) {\n"
+        + LEGACY_LOCAL_ENABLE
+        + "    write32 (dist, 0, read32 (dist, 0) | 0x12U);\n"
+        "  }\n",
+        """  if ((!secondary || !gRemoteGic) && !enableLocalSgiPpi (redist, logicalId)) {
+    if (secondary) { armcpu_smp_fail[logicalId] = 5; parkCore (); }
+    panic ("ArmCpu: boot CPU SGI/PPI enable failed");
+  }
+  // The boot CPU completes the shared distributor transition before starting secondaries.
+  if (!secondary) {
+    if (!waitMsm8998Gic (dist, 0, kGicdRwp | kGicdAreNs, kGicdAreNs,
+        logicalId, "GICD_CTLR before Group1NS enable")) {
+      panic ("ArmCpu: GIC distributor affinity routing unavailable");
+    }
+    write32 (dist, 0, read32 (dist, 0) | kGicdGroup1Ns);
+    if (!waitMsm8998Gic (dist, 0, kGicdRwp | kGicdAreNs | kGicdGroup1Ns,
+        kGicdAreNs | kGicdGroup1Ns, logicalId, "GICD_CTLR Group1NS readback / RWP")) {
+      panic ("ArmCpu: GIC distributor Group1NS enable failed");
+    }
+  }
+""",
+    ),
+)
+
+
+def require_anchor(text: str, label: str, anchor: str) -> None:
+    count = text.count(anchor)
+    if count != 1:
+        raise SystemExit(f"ArmCpu.cpp: anchor {label!r} matched {count} times (expected 1)")
+
 
 def patch_armcpu(text: str) -> str:
-    if "armcpu-timer-intid" in text:
-        for marker in (
-            "gTimerIntid",
-            "gSgiPpiEnable",
-            "__atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED)",
-            "__atomic_store_n (&gSgiPpiEnable,",
-            "if ((ctl & 0x10U) == 0U)",
-            "write32 (sgi, 0xc04,",
-        ):
-            if marker not in text:
-                raise SystemExit(f"ArmCpu.cpp: partial patch detected, missing {marker!r}")
-        if "kSgiPpiEnable" in text:
-            raise SystemExit("ArmCpu.cpp: stale kSgiPpiEnable reference remains")
-        return text
+    original = text
+    hardened = "waitMsm8998Gic" in text
+    if hardened:
+        # Restore the previous anchors in memory to validate both sets of edits.
+        for label, old, new in reversed(GIC_REPLACEMENTS):
+            require_anchor(text, label, new)
+            text = text.replace(new, old, 1)
 
-    for label, old, new in REPLACEMENTS:
-        count = text.count(old)
-        if count != 1:
-            raise SystemExit(f"ArmCpu.cpp: anchor {label!r} matched {count} times (expected 1)")
-        text = text.replace(old, new, 1)
+    legacy = "armcpu-timer-intid" in text
+    for label, old, new in LEGACY_REPLACEMENTS:
+        require_anchor(text, label, new if legacy else old)
+        if not legacy:
+            text = text.replace(old, new, 1)
 
     if "kSgiPpiEnable" in text:
-        raise SystemExit("ArmCpu.cpp: stale kSgiPpiEnable reference remains after patching")
+        raise SystemExit("ArmCpu.cpp: stale kSgiPpiEnable reference remains")
+    if hardened:
+        return original
+
+    for label, old, new in GIC_REPLACEMENTS:
+        require_anchor(text, label, old)
+        text = text.replace(old, new, 1)
     return text
 
 
@@ -130,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     updated = patch_armcpu(original)
     if updated != original:
         path.write_text(updated)
-        print(f"{path}: patched for MSM8998 armcpu-timer-intid and QTEE-safe initDistributor()")
+        print(f"{path}: patched for MSM8998 staged GIC setup and armcpu-timer-intid")
     else:
         print(f"{path}: MSM8998 ArmCpu edits already applied")
     return 0

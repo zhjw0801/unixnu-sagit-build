@@ -372,6 +372,9 @@ else
 fi
 if [ "$SAGIT_SMP_CPUS" -gt 1 ]; then
   BOOT_ARGS="$BOOT_ARGS smp=1 cpus=$SAGIT_SMP_CPUS"
+elif [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
+  # XNU defaults to the full device-tree topology unless cpus= is explicit.
+  BOOT_ARGS="$BOOT_ARGS cpus=1"
 fi
 if [ "$SAGIT_UFS_PROBE" = 1 ]; then
   BOOT_ARGS="$BOOT_ARGS sagit_ufs_probe=1"
