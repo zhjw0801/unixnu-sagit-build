@@ -16,7 +16,7 @@ diff --git a/osfmk/arm64/sagit_dwc3_console.c b/osfmk/arm64/sagit_dwc3_console.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_dwc3_console.c
-@@ -0,0 +1,1857 @@
+@@ -0,0 +1,1863 @@
 +/*
 + * Polled MSM8998 USB2 device console for the Sagit XNU bring-up.
 + * Register and board data are from the Stage 2A hardware specification.
@@ -1170,9 +1170,15 @@ new file mode 100644
 +	if (reply_pending && !send_reply) {
 +		if (length != 0) {
 +			copy_tx(bounce, tail, length);
-+			char *newline = memchr(bounce, '\n', length);
-+			if (newline != NULL) {
-+				length = (unsigned)(newline - bounce) + 1U;
++			unsigned nl_pos = length;
++			for (unsigned i = 0; i < length; i++) {
++				if (bounce[i] == '\n') {
++					nl_pos = i;
++					break;
++				}
++			}
++			if (nl_pos < length) {
++				length = nl_pos + 1U;
 +			} else {
 +				uint64_t now;
 +				clock_get_uptime(&now);
