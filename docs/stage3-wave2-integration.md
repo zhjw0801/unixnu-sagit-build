@@ -3,7 +3,7 @@
 **Baseline:** `unixnu-src@8542980d` (BSD-2-Clause-Patent), prelink slide `-0x1000000`, `kernelcache_sha256 = ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71`.
 **Security Posture:** Zero auth bypasses (`amfi_get_out_of_my_way`, `skip-cs`, `sirius-skip-cs`, `cs_enforcement_disable`, `amfi_allow_any_signature` are forbidden and rejected by our tools). `AppleImage4`, `AMFI`, `CoreTrust`, and `sandbox` stay unmodified.
 
-> **Honesty boundary:** MSM8998 has no Apple SEP, so `AppleKeyStore` is **not** prelinked (`AppleKeyStoreState` supplies development state/selector queries only). This runbook records statically verified `20H392` evidence from `artifacts/stage1b-fulllog/ci-v140/kernel/`; `AMFI` `early_security_init` and `ApplePMGR` / `IOAESAccelerator` vtable slots still must be audited directly on `20H392` before hardware Gate 3A (never copied from `21H461`).
+> **Honesty boundary:** MSM8998 has no Apple SEP, so `AppleKeyStore` is **not** prelinked (`AppleKeyStoreState` supplies development state/selector queries only). All `20H392` hashes, `AMFI` `early_security_init`, and `ApplePMGRNub` slot offsets below were verified statically against `artifacts/stage1b-fulllog/ci-v140/kernel/kernel.macho` (never copied from `21H461`); runtime execution still awaits CI rebuild and Gate 3A hardware verification. `IOAESAccelerator` vtable offsets remain to be audited on `20H392`.
 
 ---
 
@@ -60,12 +60,20 @@ Confirmed identical across both `stage1b-fulllog` and `stage2a-dwc3`:
 2. **`SoftwareAES` (`IOAESAccelerator`):**
    - Audit `20H392` `IOCryptoAcceleratorFamily` (`03d2f649...`) for `IOAESAccelerator` vtable/ABI (do not reuse `21H461` `audit-aes-interface.py` offsets blindly).
    - Enable `XNU_NATIVE_AES=1` / `CONFIG_XNU_NATIVE_AES=y` and link `libSoftwareAES.a` so `AppleImage4`'s `waitForMatchingService("IOAESAccelerator")` completes.
-3. **Provider-less `ApplePMGRNub`:**
-   - Audit `20H392` `ApplePMGR` (`6dc274f0...`) read/write slots against `AppleMobileFileIntegrity` (`8af7bb68...`) (note `unixnu-src/scripts/audit-amfi-pmgr-contract.py` pins `21H461` hashes/offsets).
-   - Publish a real `ApplePMGRNub` instance with `NULL` provider (`nub+0x88 == 0`) from the `bsd_init` hook.
-4. **`AMFI` `early_security_init`:**
-   - Currently **unpinned** (`early_security_initializers = {}` in `stage1b-fulllog/ci-v140/kernel/kernel.json`).
-   - Disassemble `20H392` `AMFI` `__TEXT_EXEC` (`0xfffffff0046ef000+0x1d788`) to locate `_amfi_register_mac_policy`, and pin `"early_security_init" = "com.apple.driver.AppleMobileFileIntegrity=0x..."` in `profiles/os/ios-16.7.16-20H392/profile.toml`.
+3. **Provider-less `ApplePMGRNub` (`rebased/0060-sagit-pmgr-nub.patch`, boot-arg `sagit_pmgr_nub=1`, default `0`):**
+   - Verified directly on `20H392` (`ApplePMGR` `6dc274f0...`, `AMFI` `8af7bb68...`):
+     - `ApplePMGRNub`: `superClass = IOService::gMetaClass`, `classSize = 0x740`.
+     - `AMFI` calls `serviceMatching("ApplePMGRNub", NULL)` → `waitForMatchingService(dict, 30s)` → `safeMetaCast` → read → `orr w21, w0, #0x4` → write → `"AMFI: PMGRAON latched to: %x\n"`.
+     - Read (`0xfffffff004679734`): `nub+0x88 == NULL` → `0xffffffff`; non-null dispatches provider vtable **`+0x9c0` (slot `312`)** — **NOT** `21H461`'s `+0xa00` (slot `320`).
+     - Write (`0xfffffff004677dbc`): `nub+0x88 == NULL` → `ret`; non-null dispatches provider vtable **`+0x9c8` (slot `313`)** — **NOT** `21H461`'s `+0xa08` (slot `321`).
+   - Enable `sagit_pmgr_nub=1` to publish a provider-less `ApplePMGRNub` (`nub+0x88 == NULL`) before `IOKitBSDInit()` without patching `AMFI` or `ApplePMGR`.
+4. **`AMFI` `early_security_init` (statically resolved on `20H392`, pending CI pin):**
+   - Currently empty in `stage1b-fulllog/ci-v140/kernel/kernel.json` (`early_security_initializers = {}`).
+   - Statically verified in `20H392` `AMFI` `__TEXT_EXEC` (`0xfffffff0046ef000+0x1d788`, slide `-0x1000000`):
+     - Core registration fn: slid `0xfffffff0046f7c54` / unslid **`0xfffffff0056f7c54`** (`IOLockAlloc` + `_OSCompareAndSwapPtr` idempotent guard + unique caller of `_mac_policy_register("Apple Mobile File Integrity")` at `0xfffffff0046f7fa4`).
+     - `kern_return_t(void)` wrapper: slid `0xfffffff0046f8320` / unslid **`0xfffffff0056f8320`** (`bl 0xfffffff0046f7c54; mov w0, #0; ret`).
+   - Pin `"early_security_init" = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff0056f8320"` in `profiles/os/ios-16.7.16-20H392/profile.toml` and verify runtime in Gate 3A.
+   - Note: `0060-sagit-pmgr-nub.patch` anchors at `iokit/bsddev/IOKitBSDInit.cpp:566` (same line as `offline-owner-boot-manifest.patch`, non-overlapping with `0036`'s line `848`) and `bsd/kern/bsd_init.c:1282` (same line as `offline-legacy-start.patch`). When enabling both in Stage 3C, merge those 2 anchor lines cleanly.
 5. **ADT Security Alignment:**
    - Run `scripts/patch-sagit-adt-security.py` to populate 48-byte SHA-384 `/chosen/manifest-properties/BNCH`, remove the all-zero `/chosen/boot-manifest-hash` placeholder, and align `/chosen` (`osenvironment="main"`, `crypto-hash-method="sha2-384"`, `certificate-production-status=0`, `effective-production-status-ap=0`, `certificate-security-mode=1`, `effective-security-mode-sep=1`, `amfi-only-platform-code=1`, `mix-n-match-prevention-status=0`).
    - Enable `CONFIG_XNU_OWNER_BOOT_MANIFEST=y` (`unixnu-src/patches/xnu/offline-owner-boot-manifest.patch`) so `native_owner_publish_boot_manifest()` sets the genuine owner manifest hash after OS/SystemOS mount without hitting the `boot-manifest-hash` collision guard.

@@ -14,6 +14,12 @@ io_storage_family_executable_sha256 = "830f554645f75cb8dedf8236da6c6664fb011614c
 
 [security]
 early_security_init_bundle = "com.apple.driver.AppleMobileFileIntegrity"
+# Statically resolved on 20H392 kernel.macho (slide=-0x1000000):
+#   unslid 0xfffffff0056f8320 (slid 0xfffffff0046f8320): kern_return_t wrapper -> bl 0x46f7c54; mov w0, #0; ret
+#   unslid 0xfffffff0056f7c54 (slid 0xfffffff0046f7c54): OSCompareAndSwapPtr-guarded _mac_policy_register("Apple Mobile File Integrity")
+# Runtime prelink acceptance awaits CI rebuild with early_security_init pinned.
+early_security_init_candidate_unslid = "0xfffffff0056f8320"
+early_security_init_core_unslid = "0xfffffff0056f7c54"
 bnch_length_bytes = 48
 forbid_zero_boot_manifest_hash = true
 forbid_lib_source_storage = true

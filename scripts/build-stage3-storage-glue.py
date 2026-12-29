@@ -259,7 +259,10 @@ def build_wave2_checklist(
                 f"ApplePMGR sha256_match={kext_status['com.apple.driver.ApplePMGR']['sha256_match']}, "
                 f"ApplePMGRNub refs={markers['apple_pmgr_nub_refs']}"
             ),
-            "required_action": "Publish provider-less ApplePMGRNub (nub+0x88 == NULL) from bsd_init hook after auditing 20H392 ApplePMGR read/write vtable slots (do not reuse 21H461 slot offsets unchecked).",
+            "required_action": (
+                "Enable sagit_pmgr_nub=1 (rebased/0060-sagit-pmgr-nub.patch) to publish provider-less ApplePMGRNub (nub+0x88 == NULL, classSize=0x740). "
+                "Verified 20H392 ApplePMGR provider slots are +0x9c0/+0x9c8 (312/313, NOT 21H461 320/321)."
+            ),
         },
         {
             "id": "trustcache-bundle",
@@ -275,7 +278,11 @@ def build_wave2_checklist(
                 if amfi_early
                 else "early_security_initializers['com.apple.driver.AppleMobileFileIntegrity'] is missing (never guessed!)"
             ),
-            "required_action": "Disassemble 20H392 AMFI __TEXT_EXEC to locate _amfi_register_mac_policy and pin early_security_init in profile.toml.",
+            "required_action": (
+                "Pin early_security_init = \"com.apple.driver.AppleMobileFileIntegrity=0xfffffff0056f8320\" "
+                "(unslid kern_return_t wrapper -> CAS-guarded _mac_policy_register at unslid 0xfffffff0056f7c54) "
+                "in profile.toml and verify in Gate 3A."
+            ),
         },
         {
             "id": "adt-security-alignment",
