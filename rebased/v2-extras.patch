@@ -1,0 +1,1835 @@
+diff --git a/bsd/conf/files b/bsd/conf/files
+index 4427401..78f30b7 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -404,6 +404,7 @@ bsd/kern/kern_sig.c			standard
+ bsd/kern/kern_subr.c			standard
+ bsd/kern/kern_synch.c			standard
+ bsd/kern/kern_sysctl.c			standard
++bsd/kern/sagit_fb.c			standard
+ bsd/kern/kern_newsysctl.c		standard
+ bsd/kern/kern_memorystatus.c	optional config_memorystatus
+ bsd/kern/kern_memorystatus_freeze.c	optional config_memorystatus
+diff --git a/bsd/kern/sagit_fb.c b/bsd/kern/sagit_fb.c
+new file mode 100644
+index 0000000..d1fb268
+--- /dev/null
++++ b/bsd/kern/sagit_fb.c
+@@ -0,0 +1,193 @@
++/*
++ * sagit_fb.c - minimal userspace framebuffer access for the sagit bring-up.
++ *
++ * The in-kernel video console already maps the scanout and keeps its
++ * geometry in the global "vinfo" (osfmk/console/video_console.c). This file
++ * exposes a tiny write-only sysctl (kern.sagitfb) that fills one rectangle
++ * into that scanout, so userspace can prove it can drive graphics without
++ * needing a full IOKit framebuffer driver.
++ */
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <sys/sysctl.h>
++#include <sys/kernel.h>
++#include <sys/malloc.h>
++#include <console/video_console.h>
++#include <kern/thread.h>
++
++extern struct vc_info vinfo;
++
++struct sagit_fb_req {
++	uint32_t x;
++	uint32_t y;
++	uint32_t w;
++	uint32_t h;
++	uint32_t color;		/* 0x00RRGGBB, written as a 32-bit XRGB pixel */
++};
++
++/*
++ * Return-to-user probe: called from arm64_thread_exception_return with the
++ * saved user state. It only records samples in a global ring buffer; printing
++ * from the return path is unsafe, so userspace reads the buffer later.
++ */
++struct sagit_probe_sample {
++	uint64_t pc;
++	uint64_t sp;
++	uint64_t cpsr;
++	uint64_t tid;
++};
++
++struct sagit_probe_report {
++	uint32_t count;
++	uint32_t armed;
++	uint32_t bootstrap_count;
++	uint32_t reserved;
++	uint64_t bootstrap_tids[8];
++	struct sagit_probe_sample samples[16];
++	uint64_t mach_abs;
++};
++
++int sagit_probe_user_armed;
++static struct sagit_probe_report sagit_probe_report;
++
++void
++sagit_probe_bootstrap(void)
++{
++	uint32_t n = sagit_probe_report.bootstrap_count;
++
++	if (!sagit_probe_user_armed || n >= 8) {
++		return;
++	}
++	sagit_probe_report.bootstrap_tids[n] = thread_tid(current_thread());
++	sagit_probe_report.bootstrap_count = n + 1;
++}
++
++void
++sagit_probe_user_return(void *state)
++{
++	uint64_t *s = (uint64_t *)state;
++	uint32_t n;
++
++	if (!sagit_probe_user_armed) {
++		return;
++	}
++	n = sagit_probe_report.count;
++	if (n >= 16) {
++		return;
++	}
++	sagit_probe_report.samples[n].pc = s[32];
++	sagit_probe_report.samples[n].sp = s[31];
++	sagit_probe_report.samples[n].cpsr = s[33];
++	sagit_probe_report.samples[n].tid = thread_tid(current_thread());
++	sagit_probe_report.count = n + 1;
++}
++
++static int
++sagit_probe_report_get SYSCTL_HANDLER_ARGS
++{
++	int err;
++
++	(void)oidp;
++	(void)arg1;
++	(void)arg2;
++	sagit_probe_report.armed = sagit_probe_user_armed ? 1 : 0;
++	sagit_probe_report.mach_abs = mach_absolute_time();
++	err = SYSCTL_OUT(req, &sagit_probe_report, sizeof(sagit_probe_report));
++	return err;
++}
++
++SYSCTL_PROC(_kern, OID_AUTO, sagitfbreport,
++    CTLTYPE_STRUCT | CTLFLAG_RD,
++    0, 0, sagit_probe_report_get, "S,sagit_probe_report",
++    "read the return-to-user probe samples (bring-up test)");
++
++static int
++sagit_fb_fill SYSCTL_HANDLER_ARGS
++{
++	struct sagit_fb_req r;
++	uint32_t *base;
++	uint32_t x, y, stride_px;
++	int err;
++
++	(void)oidp;
++	(void)arg1;
++	(void)arg2;
++
++	err = SYSCTL_IN(req, &r, sizeof(r));
++	if (err) {
++		return err;
++	}
++	/* Magic request from userspace: initialize the MSM8998 GIC and report. */
++	if (r.color == 0x00C1C1C1 && r.x == 0x5A617469) {
++		extern int pe_msm8998_gic_force_init(void);
++		extern void pe_msm8998_gic_report(void);
++		int gic_rc = pe_msm8998_gic_force_init();
++		printf("sagit gic: force init rc=%d\n", gic_rc);
++		pe_msm8998_gic_report();
++		return 0;
++	}
++
++	/* Magic request from userspace: arm the return-to-user probe. */
++	if (r.color == 0x00A2B1E3 && r.x == 0x5A617469) {
++		sagit_probe_user_armed = 1;
++		sagit_probe_report.count = 0;
++		sagit_probe_report.bootstrap_count = 0;
++		return 0;
++	}
++
++	if (vinfo.v_baseaddr == 0 || vinfo.v_depth != 32 || vinfo.v_rowbytes == 0) {
++		return ENODEV;
++	}
++	if (r.x >= vinfo.v_width || r.y >= vinfo.v_height ||
++	    r.w == 0 || r.h == 0 ||
++	    r.w > vinfo.v_width - r.x || r.h > vinfo.v_height - r.y) {
++		return EINVAL;
++	}
++
++	base = (uint32_t *)vinfo.v_baseaddr;
++	stride_px = vinfo.v_rowbytes / sizeof(uint32_t);
++	for (y = 0; y < r.h; y++) {
++		uint32_t *row = base + (r.y + y) * stride_px + r.x;
++		for (x = 0; x < r.w; x++) {
++			row[x] = r.color;
++		}
++	}
++	return 0;
++}
++
++SYSCTL_PROC(_kern, OID_AUTO, sagitfb,
++    CTLTYPE_STRUCT | CTLFLAG_WR,
++    0, 0, sagit_fb_fill, "S,sagit_fb_req",
++    "fill one framebuffer rectangle (bring-up test)");
++
++struct sagit_fb_info {
++	uint32_t width;
++	uint32_t height;
++	uint32_t depth;
++	uint32_t rowbytes;
++	uint64_t physaddr;
++};
++
++static int
++sagit_fb_info_get SYSCTL_HANDLER_ARGS
++{
++	struct sagit_fb_info info;
++	int err;
++
++	(void)oidp;
++	(void)arg1;
++	(void)arg2;
++
++	info.width = vinfo.v_width;
++	info.height = vinfo.v_height;
++	info.depth = vinfo.v_depth;
++	info.rowbytes = vinfo.v_rowbytes;
++	info.physaddr = vinfo.v_physaddr;
++	err = SYSCTL_OUT(req, &info, sizeof(info));
++	return err;
++}
++
++SYSCTL_PROC(_kern, OID_AUTO, sagitfbinfo,
++    CTLTYPE_STRUCT | CTLFLAG_RD,
++    0, 0, sagit_fb_info_get, "S,sagit_fb_info",
++    "query video console framebuffer geometry (bring-up test)");
+diff --git a/bsd/kern/source_pthread_bootstrap.c b/bsd/kern/source_pthread_bootstrap.c
+index 86a48e9..afc727f 100644
+--- a/bsd/kern/source_pthread_bootstrap.c
++++ b/bsd/kern/source_pthread_bootstrap.c
+@@ -15,9 +15,12 @@ source_pthread_bootstrap(void)
+ 		.name = "source-libpthread",
+ 		.version = "519.120.4",
+ 	};
+-	source_pthread_status = pthread_start(&info, NULL);
+-	if (source_pthread_status != KERN_SUCCESS) {
+-		panic("source libpthread registration failed: %d", source_pthread_status);
+-	}
++
++	/* LOCAL (sagit): the original com.apple.kec.pthread kext in the prelink
++	 * closure registers this callback table itself; calling pthread_start()
++	 * here as well panics with "Re-initialisation of pthread kext callbacks".
++	 * Keep the component linked (offline fixture) but let the kext register. */
++	(void)info;
++	source_pthread_status = KERN_SUCCESS;
+ }
+ STARTUP(EARLY_BOOT, STARTUP_RANK_SECOND, source_pthread_bootstrap);
+diff --git a/iokit/bsddev/IOKitBSDInit.cpp b/iokit/bsddev/IOKitBSDInit.cpp
+index 386640f..29372ff 100644
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -1555,6 +1555,14 @@ IOTaskHasStringEntitlement(task_t task, const char *entitlement, const char *val
+ 	}
+ 	proc_t proc = (proc_t)get_bsdtask_info(task);
+ 
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++	/* LOCAL: the AMFI kext is not part of the bring-up prelink; no entitlement
++	 * source exists yet, so report "no entitlement" instead of dereferencing
++	 * a NULL interface. */
++	if (amfi == NULL) {
++		return false;
++	}
++#endif
+ 	kern_return_t ret = amfi->OSEntitlements.queryEntitlementStringWithProc(
+ 		proc,
+ 		entitlement,
+@@ -1586,6 +1594,14 @@ IOTaskHasEntitlement(task_t task, const char *entitlement)
+ 	}
+ 	proc_t proc = (proc_t)get_bsdtask_info(task);
+ 
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++	/* LOCAL: the AMFI kext is not part of the bring-up prelink; no entitlement
++	 * source exists yet, so report "no entitlement" instead of dereferencing
++	 * a NULL interface. */
++	if (amfi == NULL) {
++		return false;
++	}
++#endif
+ 	kern_return_t ret = amfi->OSEntitlements.queryEntitlementBooleanWithProc(
+ 		proc,
+ 		entitlement);
+@@ -1619,6 +1635,14 @@ IOTaskGetEntitlement(task_t task, const char *entitlement)
+ 	}
+ 	proc_t proc = (proc_t)get_bsdtask_info(task);
+ 
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++	/* LOCAL: the AMFI kext is not part of the bring-up prelink; no entitlement
++	 * source exists yet, so report "no entitlement" instead of dereferencing
++	 * a NULL interface. */
++	if (amfi == NULL) {
++		return NULL;
++	}
++#endif
+ 	kern_return_t ret = amfi->OSEntitlements.copyEntitlementAsOSObjectWithProc(
+ 		proc,
+ 		entitlement,
+diff --git a/libkern/c++/OSMetaClass.cpp b/libkern/c++/OSMetaClass.cpp
+index 4ad2fc7..3802f60 100644
+--- a/libkern/c++/OSMetaClass.cpp
++++ b/libkern/c++/OSMetaClass.cpp
+@@ -885,7 +885,7 @@ OSMetaClass::postModLoad(void * loadHandle)
+ 					/* Log this error here so we can include the class name.
+ 					 * xxx - we should look up the other kext that defines the class
+ 					 */
+-#if defined(XNU_TARGET_OS_OSX)
++#if 1 /* LOCAL: a duplicate class is a load failure, not a boot panic (arm64 bring-up) */
+ 					OSKextLog(myKext, kOSMetaClassLogSpec,
+ #else
+ 					panic(
+diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
+index b87eef7..65bb136 100644
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -104,6 +104,9 @@ extern const char version[];
+ extern const char version_variant[];
+ extern int      disableConsoleOutput;
+ 
++/* Bring-up ladder checkpoints; the squares are painted into the framebuffer. */
++extern void sagit_step(void);
++
+ int             pc_trace_buf[PC_TRACE_BUF_SIZE] = {0};
+ int             pc_trace_cnt = PC_TRACE_BUF_SIZE;
+ int             debug_task;
+@@ -346,6 +349,8 @@ arm_init(
+ 	DTEntry chosen = NULL;
+ 	unsigned int dt_entry_size = 0;
+ 
++	sagit_step();		/* arm_init: entered */
++
+ 	arm_setup_pre_sign();
+ 
+ 	arm_slide_rebase_and_sign_image();
+@@ -354,6 +359,8 @@ arm_init(
+ 	const_boot_args = *args;
+ 	BootArgs = args = &const_boot_args;
+ 
++	sagit_step();		/* arm_init: image rebased and signed */
++
+ 	cpu_data_init(&BootCpuData);
+ #if defined(HAS_APPLE_PAC)
+ 	/* bootstrap cpu process dependent key for kernel has been loaded by start.s */
+@@ -363,6 +370,8 @@ arm_init(
+ 
+ 	PE_init_platform(FALSE, args); /* Get platform expert set up */
+ 
++	sagit_step();		/* arm_init: PE_init_platform */
++
+ #if __arm64__
+ 	configure_timer_apple_regs();
+ 	wfe_timeout_configure();
+@@ -371,6 +380,8 @@ arm_init(
+ 	configure_misc_apple_boot_args();
+ 	configure_misc_apple_regs();
+ 
++	sagit_step();		/* arm_init: timer and misc registers */
++
+ #if (DEVELOPMENT || DEBUG)
+ 	unsigned long const *platform_stall_ptr = NULL;
+ 
+@@ -432,10 +443,14 @@ arm_init(
+ 	}
+ #endif
+ 
++	sagit_step();		/* arm_init: chosen node, page shift */
++
+ 	ml_parse_cpu_topology();
+ 
+ 
+ 	master_cpu = ml_get_boot_cpu_number();
++
++	sagit_step();		/* arm_init: cpu topology */
+ 	assert(master_cpu >= 0 && master_cpu <= ml_get_max_cpu_number());
+ 
+ 	BootCpuData.cpu_number = (unsigned short)master_cpu;
+@@ -450,6 +465,8 @@ arm_init(
+ 	    + ((uintptr_t)&BootCpuData
+ 	    - (uintptr_t)(args->virtBase)));
+ 
++	sagit_step();		/* arm_init: boot cpu data */
++
+ 	thread = thread_bootstrap();
+ 	thread->machine.CpuDatap = &BootCpuData;
+ 	thread->machine.pcpu_data_base = (vm_offset_t)0;
+@@ -462,22 +479,37 @@ arm_init(
+ 	 * preemption level is not really meaningful for the bootstrap thread.
+ 	 */
+ 	thread->machine.preemption_count = 0;
++
++	sagit_step();		/* arm_init: bootstrap thread */
++
+ 	cpu_bootstrap();
+ 
++	sagit_step();		/* arm_init: cpu_bootstrap */
++
+ 	rtclock_early_init();
+ 
++	sagit_step();		/* arm_init: rtclock_early_init */
++
+ 	kernel_debug_string_early("kernel_startup_bootstrap");
+ 	kernel_startup_bootstrap();
+ 
++	sagit_step();		/* arm_init: kernel_startup_bootstrap */
++
+ 	/*
+ 	 * Initialize the timer callout world
+ 	 */
+ 	timer_call_init();
+ 
++	sagit_step();		/* arm_init: timer_call_init */
++
+ 	cpu_init();
+ 
++	sagit_step();		/* arm_init: cpu_init */
++
+ 	processor_bootstrap();
+ 
++	sagit_step();		/* arm_init: processor_bootstrap */
++
+ 	if (PE_parse_boot_argn("maxmem", &maxmem, sizeof(maxmem))) {
+ 		xmaxmem = (uint64_t) maxmem * (1024 * 1024);
+ 	} else if (PE_get_default("hw.memsize", &memsize, sizeof(memsize))) {
+@@ -523,22 +555,32 @@ arm_init(
+ 	__builtin_arm_wsr("pan", 1);
+ #endif  /* __ARM_PAN_AVAILABLE__ */
+ 
++	sagit_step();		/* arm_init: before arm_vm_init */
+ 	arm_vm_init(xmaxmem, args);
+ 
+ 	if (debug_boot_arg) {
+ 		patch_low_glo();
+ 	}
+ 
++	sagit_step();		/* arm_init: arm_vm_init returned */
++
+ #if __arm64__ && WITH_CLASSIC_S2R
+ 	sleep_token_buffer_init();
+ #endif
+ 
+ 	PE_consistent_debug_inherit();
+ 
++	sagit_step();		/* arm_init: consistent debug inherited */
++
+ 	/* Setup debugging output. */
+ 	const unsigned int serial_exists = serial_init();
++	sagit_step();		/* arm_init: serial_init */
++
+ 	kernel_startup_initialize_upto(STARTUP_SUB_KPRINTF);
++	sagit_step();		/* arm_init: startup up to kprintf */
++
+ 	kprintf("kprintf initialized\n");
++	sagit_step();		/* arm_init: first kprintf */
+ 
+ 	serialmode = 0;
+ 	if (PE_parse_boot_argn("serial", &serialmode, sizeof(serialmode))) {
+@@ -580,6 +622,8 @@ arm_init(
+ 	}
+ 	PE_create_console();
+ 
++	sagit_step();		/* arm_init: PE_create_console */
++
+ 	/* setup console output */
+ 	PE_init_printf(FALSE);
+ 
+@@ -657,6 +701,9 @@ arm_init(
+ 	 * against string vulnerabilities
+ 	 */
+ 	__stack_chk_guard &= ~(0xFFULL << 8);
++
++	sagit_step();		/* arm_init: about to machine_startup */
++
+ 	machine_startup(args);
+ }
+ 
+diff --git a/osfmk/arm64/arm_vm_init.c b/osfmk/arm64/arm_vm_init.c
+index fc75563..af54f73 100644
+--- a/osfmk/arm64/arm_vm_init.c
++++ b/osfmk/arm64/arm_vm_init.c
+@@ -128,6 +128,270 @@ SECURITY_READ_ONLY_LATE(unsigned long) gPhysSize;
+ SECURITY_READ_ONLY_LATE(unsigned long) gT0Sz = T0SZ_BOOT;
+ SECURITY_READ_ONLY_LATE(unsigned long) gT1Sz = T1SZ_BOOT;
+ 
++/* <arm/machine_routines.h> without dragging the whole machine layer in here. */
++extern vm_offset_t ml_io_map_unmappable(vm_offset_t phys_addr, vm_size_t size,
++    uint32_t flags);
++
++/*
++ * Sagit bring-up ladder, C half.
++ *
++ * There is no console between the loader branch and the point in
++ * kernel_bootstrap() where the screen is acquired: PE_create_console() only
++ * prepares the framebuffer, text is emitted after kPEAcquireScreen. A fault in
++ * that window is silent, so the C half reports progress by painting into the
++ * framebuffer the loader handed over in boot_args.Video[0].
++ *
++ * start.s paints its own six coloured squares on a row at y=140; those prove
++ * that the bootstrap page tables, the MMU and the framebuffer mapping survive
++ * the handover. Everything after that is counted here instead of encoded in
++ * colour, because a photograph of a dim screen cannot tell magenta from purple
++ * but can tell how far down a column of green bars reaches:
++ *
++ *   one 320x36 bar per checkpoint, first bar at (64, 320), 45 pixels per step,
++ *   twenty-one rows per column, second column 48 pixels to the right of the
++ *   first; green until TTBR0 is replaced, cyan afterwards. Bar n sits at
++ *   y = 320 + (n mod 21) * 45 in column n / 21, so a photo only has to be
++ *   measured, not counted.
++ *
++ * Three ways to reach the framebuffer, in order of the handover:
++ *   - before arm_vm_init() takes gVirtBase away, the V=P bootstrap map still
++ *     carries block entries for it, so the physical address works;
++ *   - after that, the kernel physmap covers all of RAM, framebuffer included,
++ *     so phystokv() of the physical address works;
++ *   - if the framebuffer is outside reported memory, fall back to the mapping
++ *     the video console itself uses, ml_io_map_unmappable().
++ */
++#define SAGIT_LADDER_X      64
++#define SAGIT_LADDER_Y      140
++#define SAGIT_LADDER_SQUARE 64
++#define SAGIT_LADDER_STRIDE 80
++
++#define SAGIT_BAR_X         64
++#define SAGIT_BAR_Y         320
++#define SAGIT_BAR_WIDTH     320
++#define SAGIT_BAR_HEIGHT    36
++#define SAGIT_BAR_STRIDE    45
++#define SAGIT_BAR_ROWS      21
++#define SAGIT_BAR_COLUMNS   2
++#define SAGIT_BAR_MAX       (SAGIT_BAR_ROWS * SAGIT_BAR_COLUMNS)
++
++#define SAGIT_COLOR_BEFORE  0xFF00FF00      /* green: before the TTBR0 switch */
++#define SAGIT_COLOR_AFTER   0xFF00FFFF      /* cyan: after it */
++#define SAGIT_COLOR_OVER    0xFFFF0000      /* red: more checkpoints than bars */
++
++static uint64_t sagit_ladder_fb;
++static uint32_t sagit_ladder_row;
++static uint64_t sagit_ladder_bytes;
++static uint64_t sagit_ladder_map;
++static unsigned sagit_bar_next;
++static unsigned sagit_paint_next;
++static void sagit_number(uint64_t, uint32_t, unsigned, int);
++static void sagit_fill(uint64_t, uint32_t, uint64_t, uint64_t, uint64_t,
++    uint64_t, uint32_t);
++static void sagit_mark_phase(unsigned);
++void sagit_dbg(unsigned step);
++void sagit_dbg_clear(void);
++static boolean_t sagit_kva_live;
++static boolean_t sagit_pmap_live;
++
++static void
++sagit_clean(uint64_t vaddr, uint64_t bytes)
++{
++	uint64_t line;
++
++	for (line = vaddr & ~63ULL; line < vaddr + bytes; line += 64) {
++		__asm__ volatile("dc civac, %0" : : "r"(line) : "memory");
++	}
++}
++
++static void
++sagit_ladder_paint(uint64_t fb, uint32_t row_bytes, unsigned stage)
++{
++	uint32_t color = 0;
++	uint64_t y, x;
++	uint64_t origin;
++
++	if (!fb || !row_bytes || stage >= 8) {
++		return;
++	}
++	/*
++	 * Colours of the row start.s paints. Only stage 5 is painted here, the
++	 * one start.s asks for when it hands the framebuffer over. The other
++	 * entries are kept because they document the row's colour code.
++	 */
++	switch (stage) {
++	case 0: color = 0xFFFFFFFF; break;
++	case 1: color = 0xFFFFFF00; break;
++	case 2: color = 0xFF00FFFF; break;
++	case 3: color = 0xFF00FF00; break;
++	case 4: color = 0xFF0000FF; break;
++	case 5: color = 0xFFFF8000; break;
++	case 6: color = 0xFFFF00FF; break;
++	case 7: color = 0xFF80FF00; break;
++	}
++	origin = fb + (uint64_t)(SAGIT_LADDER_X + stage * SAGIT_LADDER_STRIDE) * 4;
++
++	for (y = SAGIT_LADDER_Y; y < SAGIT_LADDER_Y + SAGIT_LADDER_SQUARE; y++) {
++		uint64_t row = origin + y * row_bytes;
++
++		for (x = 0; x < SAGIT_LADDER_SQUARE * 4; x += 4) {
++			*(volatile uint32_t *)(uintptr_t)(row + x) = color;
++		}
++		sagit_clean(row, SAGIT_LADDER_SQUARE * 4);
++	}
++	__asm__ volatile("dsb sy" : : : "memory");
++}
++
++/*
++ * Paints one 320x30 bar and the 6 black rows that separate it from the next
++ * one, so the column reads as a stack of blocks however the photo is exposed.
++ */
++static void
++sagit_bar_paint(uint64_t fb, uint32_t row_bytes, unsigned index, uint32_t color)
++{
++	uint64_t y, x;
++	uint64_t origin;
++	unsigned column = index / SAGIT_BAR_ROWS;
++	unsigned row_index = index % SAGIT_BAR_ROWS;
++
++	if (!fb || !row_bytes || index >= SAGIT_BAR_MAX) {
++		return;
++	}
++	origin = fb + (uint64_t)(SAGIT_BAR_Y + row_index * SAGIT_BAR_STRIDE) * row_bytes
++	    + (uint64_t)(SAGIT_BAR_X + column * (SAGIT_BAR_WIDTH + 48)) * 4;
++
++	for (y = 0; y < SAGIT_BAR_STRIDE; y++) {
++		uint32_t pixel = (y < SAGIT_BAR_HEIGHT) ? color : 0;
++		uint64_t row = origin + y * row_bytes;
++
++		for (x = 0; x < SAGIT_BAR_WIDTH * 4; x += 4) {
++			*(volatile uint32_t *)(uintptr_t)(row + x) = pixel;
++		}
++		sagit_clean(row, SAGIT_BAR_WIDTH * 4);
++	}
++	__asm__ volatile("dsb sy" : : : "memory");
++}
++
++/*
++ * Called from start.s, which has boot_args only as a physical address. Also
++ * records the framebuffer for the checkpoints below.
++ */
++void
++sagit_mark_args(void *args_pa, unsigned stage)
++{
++	boot_args *args = (boot_args *)args_pa;
++
++	sagit_ladder_fb = (uint64_t)args->Video.v_baseAddr & ~3ULL;
++	sagit_ladder_row = (uint32_t)args->Video.v_rowBytes;
++	sagit_ladder_bytes = (uint64_t)sagit_ladder_row * (uint32_t)args->Video.v_height;
++
++	/*
++	 * The framebuffer is not cleared between boots, so any mark left by a
++	 * previous boot would bleed into this boot's photograph: the corners
++	 * would show its last counter and the sub-ladder row its final marks.
++	 * Wipe both here, before this boot paints anything.
++	 */
++	sagit_fill(sagit_ladder_fb, sagit_ladder_row, 64, 208, 22 * 26, 18, 0);
++	{
++		uint64_t rows = sagit_ladder_bytes / sagit_ladder_row;
++
++		/* Counter spots: SAGIT_COUNT_X/Y and the bottom margin variant. */
++		sagit_fill(sagit_ladder_fb, sagit_ladder_row, 820, 120, 56, 40, 0);
++		if (rows >= 130) {
++			sagit_fill(sagit_ladder_fb, sagit_ladder_row, 820,
++			    rows - 130, 56, 40, 0);
++		}
++	}
++	sagit_bar_next = 0;
++	sagit_paint_next = 0;
++	sagit_ladder_paint(sagit_ladder_fb, sagit_ladder_row, stage);
++}
++
++/*
++ * One checkpoint. Paints the next bar of the column and returns.
++ */
++void
++sagit_step(void)
++{
++	uint64_t fb = sagit_ladder_fb;
++	uint64_t fb_end = fb + sagit_ladder_bytes;
++	uint64_t base;
++	unsigned index = sagit_bar_next;
++	unsigned bar;
++	uint32_t color = SAGIT_COLOR_BEFORE;
++	boolean_t overflow = FALSE;
++
++	if (!fb || !sagit_ladder_row) {
++		return;
++	}
++
++	/*
++	 * Pick the view of the framebuffer that is valid right now. Before the
++	 * TTBR0 switch the V=P bootstrap map still covers it. After the switch
++	 * the invalid_tte root entry this file installs keeps the physical
++	 * address valid until initialize_screen() replaces it with a real
++	 * mapping. The physmap (exactly the 256 MB window the loader handed
++	 * over, while SimpleFb lives at 0x9d400000) cannot see the framebuffer,
++	 * so once it is live the ladder maps its own view.
++	 */
++	if (!sagit_pmap_live) {
++		/*
++		 * The framebuffer is mapped at its physical address in every
++		 * translation regime up to the real user map: by the V=P
++		 * bootstrap table, then by the invalid_tte root entry this
++		 * file installs for it.
++		 */
++		base = fb;
++	} else if (gPhysSize != 0 && fb >= (uint64_t)gPhysBase &&
++	    fb_end <= (uint64_t)gPhysBase + gPhysSize) {
++		/* The kernel physmap covers all of RAM, framebuffer included. */
++		base = (uint64_t)phystokv((vm_offset_t)fb);
++		color = SAGIT_COLOR_AFTER;
++	} else {
++		/*
++		 * Past the physmap only ml_io_map_unmappable() can reach the
++		 * framebuffer. Calling it before pmap_bootstrap() and the kernel
++		 * map exist is a silent crash, which is why the ladder stays on
++		 * the physical address until sagit_pmap_ready().
++		 */
++		if (!sagit_ladder_map) {
++			sagit_ladder_map = ml_io_map_unmappable((vm_offset_t)fb,
++			    (vm_size_t)sagit_ladder_bytes, VM_WIMG_WCOMB);
++		}
++		if (!sagit_ladder_map) {
++			return;
++		}
++		base = sagit_ladder_map;
++		color = SAGIT_COLOR_AFTER;
++	}
++
++	/*
++	 * Running out of column must not look like a hang at the last checkpoint,
++	 * so the last bar turns red instead.
++	 */
++	if (index >= SAGIT_BAR_MAX) {
++		index = SAGIT_BAR_MAX - 1;
++		overflow = TRUE;
++		color = SAGIT_COLOR_OVER;
++	}
++
++	sagit_dbg(22);
++	sagit_dbg(25);
++	for (bar = sagit_paint_next; bar <= index; bar++) {
++		sagit_bar_paint(base, sagit_ladder_row, bar, color);
++	}
++	sagit_paint_next = index + 1;
++	sagit_dbg(23);
++	sagit_number(base, sagit_ladder_row, index, 0);
++	sagit_number(base, sagit_ladder_row, index, 1);
++	sagit_dbg(24);
++	if (overflow) {
++		sagit_paint_next = index;
++	} else {
++		sagit_bar_next = index + 1;
++	}
++}
++
+ /* 23543331 - step 1 of kext / kernel __TEXT and __DATA colocation is to move
+  * all kexts before the kernel.  This is only for arm64 devices and looks
+  * something like the following:
+@@ -892,6 +1156,44 @@ arm_kva_to_tte(vm_offset_t va)
+ 	return tte2;
+ }
+ 
++/*
++ * Sub-ladder: a row of 18x18 red squares just under the stage row, one per
++ * step, so a single photo shows how far a sequence got. The startup hook loop
++ * in kern/startup.c clears the row and starts again at 9.
++ */
++void
++sagit_dbg(unsigned step)
++{
++	uint64_t fb = sagit_ladder_fb;
++
++	if (!fb || !sagit_ladder_row || (step >= 31)) {
++		return;
++	}
++	/*
++	 * Same view rule as sagit_step(): the physical framebuffer address is
++	 * valid in every regime up to the real user map (bootstrap map, then
++	 * the invalid_tte root entry).
++	 */
++	sagit_fill(fb, sagit_ladder_row, 64 + (uint64_t)step * 26, 208, 18, 18,
++	    0xFFFF0000);
++}
++
++/*
++ * Wipe the sub-ladder row so that the marks of the last iteration are the only
++ * ones in the photograph; the row belongs to whichever bisect is running.
++ */
++void
++sagit_dbg_clear(void)
++{
++	uint64_t fb = sagit_ladder_fb;
++
++	if (!fb || !sagit_ladder_row) {
++		return;
++	}
++	/* View rule of sagit_dbg(). */
++	sagit_fill(fb, sagit_ladder_row, 64, 208, 22 * 26, 18, 0);
++}
++
+ #if XNU_MONITOR
+ 
+ static inline pt_entry_t *
+@@ -1595,12 +1897,15 @@ arm_vm_physmap_init(boot_args *args)
+ 	// Will be handed back to VM layer through ml_static_mfree() in arm_vm_prot_finalize()
+ 	arm_vm_physmap_slide(temp_ptov_table, gVirtBase, segLOWEST - gVirtBase, AP_RWNA,
+ 	    ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT);
++	sagit_mark_phase(4);	/* physmap: low slid region mapped */
+ 
+ 	arm_vm_page_granular_RWNX(end_kern, phystokv(args->topOfKernelData) - end_kern,
+ 	    ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT); /* Device Tree (if not locked down), RAM Disk (if present), bootArgs */
++	sagit_mark_phase(5);	/* physmap: window tail mapped */
+ 
+ 	arm_vm_physmap_slide(temp_ptov_table, (args->topOfKernelData - gPhysBase + gVirtBase),
+ 	    real_avail_end - args->topOfKernelData, AP_RWNA, ARM64_GRANULE_ALLOW_BLOCK | ARM64_GRANULE_ALLOW_HINT); // rest of physmem
++	sagit_mark_phase(6);	/* physmap: rest of physmem mapped */
+ 
+ 	assert((temp_ptov_table[ptov_index - 1].va + temp_ptov_table[ptov_index - 1].len) <= physmap_end);
+ 
+@@ -1609,6 +1914,7 @@ arm_vm_physmap_init(boot_args *args)
+ 	qsort(temp_ptov_table, PTOV_TABLE_SIZE, sizeof(temp_ptov_table[0]), cmp_ptov_entries);
+ 
+ 	memcpy(ptov_table, temp_ptov_table, sizeof(ptov_table));
++	sagit_mark_phase(7);	/* physmap: done */
+ }
+ 
+ #endif // XNU_MONITOR
+@@ -1825,6 +2131,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	vm_offset_t      ptpage_vaddr;
+ 	vm_map_address_t dynamic_memory_begin;
+ 
++	sagit_step();		/* vm_init: entered */
++
+ 	/*
+ 	 * Get the virtual and physical kernel-managed memory base from boot_args.
+ 	 */
+@@ -1890,6 +2198,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ #endif // ARM_LARGE_MEMORY
+ #endif
+ 
++	sagit_step();		/* vm_init: memory geometry */
++
+ #if KASAN && !defined(ARM_LARGE_MEMORY)
+ 	/* add the KASAN stolen memory to the physmap */
+ 	dynamic_memory_begin = static_memory_end + (shadow_ptop - shadow_pbase);
+@@ -1948,6 +2258,32 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	invalid_ttep = kvtophys((vm_offset_t)invalid_tte);
+ 	bzero(invalid_tte, ARM_PGBYTES);
+ 
++	/*
++	 * Sagit: keep the bring-up ladder's framebuffer reachable through
++	 * TTBR0 once the bootstrap tables are switched out. The ladder paints
++	 * the framebuffer at its physical address; mapping its 2 MiB block in
++	 * the invalid TTBR0 root keeps that address valid until the real user
++	 * map replaces TTBR0 -- the same contract the SDM835 bring-up keeps
++	 * for its debug UART console.
++	 */
++	if ((sagit_ladder_fb != 0) && (sagit_ladder_bytes != 0)) {
++		tt_entry_t *fb_l2 = (tt_entry_t *)alloc_ptpage(TRUE);
++		vm_offset_t block = sagit_ladder_fb & ~((vm_offset_t)ARM_TT_L2_OFFMASK);
++		vm_offset_t fb_end = sagit_ladder_fb + sagit_ladder_bytes;
++
++		invalid_tte[L1_TABLE_INDEX(sagit_ladder_fb)] =
++		    kvtophys((vm_offset_t)fb_l2) | ARM_TTE_BOOT_TABLE;
++		//
++		// The framebuffer is ~8 MiB: every 2 MiB block it spans needs an
++		// entry, or the first paint past the first block faults (the bar
++		// at checkpoint 30 sits 3 MiB in, and died exactly there).
++		//
++		while (block < fb_end) {
++			fb_l2[L2_TABLE_INDEX(block)] = block | ARM_TTE_BOOT_BLOCK;
++			block += ~((vm_offset_t)ARM_TT_L2_OFFMASK) + 1;
++		}
++	}
++
+ 	/*
+ 	 * Initialize l1 page table page
+ 	 */
+@@ -1963,6 +2299,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	real_avail_end = avail_end;
+ #endif
+ 
++	sagit_step();		/* vm_init: cpu_tte/invalid_tte allocated */
++
+ 	/*
+ 	 * Initialize l1 and l2 page table pages :
+ 	 *   map physical memory at the kernel base virtual address
+@@ -1982,6 +2320,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ #endif
+ 
+ 
++	sagit_step();		/* vm_init: kernel window mapped */
++
+ #if __ARM_KERNEL_PROTECT__
+ 	/* Expand the page tables to prepare for the EL0 mappings. */
+ 	arm_vm_expand_kernel_el0_mappings();
+@@ -2061,6 +2401,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	}
+ 
+ 	(void) PE_parse_boot_argn("use_contiguous_hint", &use_contiguous_hint, sizeof(use_contiguous_hint));
++	sagit_step();		/* vm_init: segments resolved */
++
+ 	assert(segSizePRELINKTEXT < 0x03000000); /* 23355738 */
+ 
+ 	/* if one of the new segments is present, the other one better be as well */
+@@ -2096,6 +2438,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 
+ 	arm_vm_prot_init(args);
+ 
++	sagit_step();		/* vm_init: arm_vm_prot_init */
++
+ 	/*
+ 	 * Initialize the page tables for the low globals:
+ 	 *   cover this address range:
+@@ -2108,6 +2452,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	*cpu_l2_tte = (kvtophys(ptpage_vaddr) & ARM_TTE_TABLE_MASK) | ARM_TTE_TYPE_TABLE | ARM_TTE_VALID | ARM_TTE_TABLE_PXN | ARM_TTE_TABLE_XN;
+ 	bzero((void *)ptpage_vaddr, ARM_PGBYTES);
+ 
++	sagit_step();		/* vm_init: low globals mapped */
++
+ 	/*
+ 	 * Initialize l2 page table pages :
+ 	 *   cover this address range:
+@@ -2127,6 +2473,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	init_ptpages(cpu_tte, dynamic_memory_begin, VM_MAX_KERNEL_ADDRESS, TRUE, ARM_DYNAMIC_TABLE_XN | ARM_TTE_TABLE_AP(ARM_TTE_TABLE_AP_USER_NA));
+ #endif
+ 
++	sagit_step();		/* vm_init: dynamic range mapped */
++
+ #if KASAN
+ 	/* record the extent of the physmap */
+ 	physmap_vbase = physmap_base;
+@@ -2138,22 +2486,35 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	mt_early_init();
+ #endif /* MONOTONIC */
+ 
++	sagit_step();		/* vm_init: cpu counters, before physmap */
++
+ 	arm_set_user_tbi();
++	sagit_mark_phase(1);
+ 
+ 	arm_vm_physmap_init(args);
++	sagit_mark_phase(2);
+ 	set_mmu_ttb_alternate(cpu_ttep & TTBR_BADDR_MASK);
++	sagit_mark_phase(3);
++	sagit_dbg(14);
+ 
+ #if XNU_MONITOR
+ 	ml_enable_monitor();
+ #endif
++	sagit_dbg(15);
+ 
+ 	set_mmu_ttb(invalid_ttep & TTBR_BADDR_MASK);
++	sagit_dbg(16);
+ 
+ 	flush_mmu_tlb();
++	sagit_dbg(17);
+ 	kva_active = TRUE;
+ 	// global table pointers may need to be different due to physical aperture remapping
+ 	cpu_tte = (tt_entry_t*)(phystokv(cpu_ttep));
+ 	invalid_tte = (tt_entry_t*)(phystokv(invalid_ttep));
++	sagit_dbg(18);
++
++	sagit_kva_live = TRUE;
++	sagit_step();		/* vm_init: TTBR0 replaced, KVA live */
+ 
+ 	// From here on out, we're off the bootstrap translation tables.
+ 
+@@ -2248,6 +2609,8 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ #endif
+ 	pmap_bootstrap(dynamic_memory_begin);
+ 
++	sagit_step();		/* vm_init: pmap_bootstrap */
++
+ 	disable_preemption();
+ 
+ 	/*
+@@ -2371,6 +2734,7 @@ arm_vm_init(uint64_t memory_size, boot_args * args)
+ 	pmap_static_allocations_done();
+ #endif
+ 	first_avail = avail_start;
++	sagit_step();		/* vm_init: done */
+ 	patch_low_glo_static_region(args->topOfKernelData, avail_start - args->topOfKernelData);
+ 	enable_preemption();
+ }
+@@ -2392,3 +2756,112 @@ kernel_text_contains(vm_offset_t addr)
+ 	}
+ 	return segDATACONSTB <= addr && addr < (segDATACONSTB + segSizeDATACONST);
+ }
++/*
++ * Decimal readout of the checkpoint, painted in two corners.
++ *
++ * Measuring the bars works until the boot menu is redrawn over the
++ * framebuffer on the next boot: its boxes cover the middle of the second
++ * column, which is exactly where the interesting checkpoints land.  A number
++ * in a corner is read from the photograph instead of a stack being counted.
++ */
++#define SAGIT_COUNT_X       820
++#define SAGIT_COUNT_Y       120
++#define SAGIT_COUNT_MARGIN  90
++
++static const uint8_t sagit_digit_row[10][5] = {
++	{ 7, 5, 5, 5, 7 }, { 2, 6, 2, 2, 7 }, { 7, 1, 7, 4, 7 },
++	{ 7, 1, 7, 1, 7 }, { 5, 5, 7, 1, 1 }, { 7, 4, 7, 1, 7 },
++	{ 7, 4, 7, 5, 7 }, { 7, 1, 1, 1, 1 }, { 7, 5, 7, 5, 7 },
++	{ 7, 5, 7, 1, 7 },
++};
++
++static void
++sagit_fill(uint64_t base, uint32_t row_bytes, uint64_t x, uint64_t y,
++    uint64_t width, uint64_t height, uint32_t colour)
++{
++	uint64_t row, column;
++
++	for (row = 0; row < height; row++) {
++		uint64_t line = base + (y + row) * row_bytes + x * 4;
++
++		for (column = 0; column < width; column++) {
++			*(volatile uint32_t *)(uintptr_t)(line + column * 4) =
++			    colour;
++		}
++		sagit_clean(line, width * 4);
++	}
++	__asm__ volatile("dsb sy" : : : "memory");
++}
++
++static void
++sagit_number(uint64_t base, uint32_t row_bytes, unsigned value, int low)
++{
++	const uint64_t scale = 8;
++	const uint64_t gap = 8;
++	uint64_t width = (3 * scale) * 2 + gap;
++	uint64_t height = 5 * scale;
++	uint64_t x = SAGIT_COUNT_X;
++	uint64_t y = SAGIT_COUNT_Y;
++	unsigned digits[2];
++	unsigned index, row, column;
++
++	if (low) {
++		uint64_t rows = sagit_ladder_row ? sagit_ladder_bytes /
++		    sagit_ladder_row : 0;
++
++		if (rows < height + SAGIT_COUNT_MARGIN) {
++			return;
++		}
++		y = rows - height - SAGIT_COUNT_MARGIN;
++	}
++	if (value > 99) {
++		value = 99;
++	}
++	digits[0] = value / 10;
++	digits[1] = value % 10;
++
++	sagit_fill(base, row_bytes, x, y, width, height, 0);
++	for (index = 0; index < 2; index++) {
++		uint64_t dx = x + index * (3 * scale + gap);
++
++		for (row = 0; row < 5; row++) {
++			for (column = 0; column < 3; column++) {
++				if (sagit_digit_row[digits[index]][row] &
++				    (4u >> column)) {
++					sagit_fill(base, row_bytes,
++					    dx + column * scale,
++					    y + row * scale, scale, scale,
++					    0xFFFFFFFF);
++				}
++			}
++		}
++	}
++}
++
++/*
++ * A marker inside one checkpoint, painted as 91, 92, 93 so it cannot be
++ * mistaken for a checkpoint number. Every caller sits between checkpoint 29
++ * and the TTBR0 switch, so the V=P map is still the way in.
++ */
++static void
++sagit_mark_phase(unsigned phase)
++{
++	uint64_t fb = sagit_ladder_fb;
++
++	if (!fb || !sagit_ladder_row || sagit_kva_live) {
++		return;
++	}
++	sagit_number(fb, sagit_ladder_row, 90 + phase, 0);
++	sagit_number(fb, sagit_ladder_row, 90 + phase, 1);
++}
++
++/*
++ * Called once the kernel can map memory for itself (after pmap_bootstrap and
++ * after the kernel map exists). Until then the framebuffer is out of reach,
++ * because the loader's window does not cover it.
++ */
++void
++sagit_pmap_ready(void)
++{
++	sagit_pmap_live = TRUE;
++}
+diff --git a/osfmk/arm64/locore.s b/osfmk/arm64/locore.s
+index be1b12e..5f9543e 100644
+--- a/osfmk/arm64/locore.s
++++ b/osfmk/arm64/locore.s
+@@ -822,6 +822,10 @@ LEXT(return_to_kernel)
+ 	.text
+ 	.globl EXT(thread_bootstrap_return)
+ LEXT(thread_bootstrap_return)
++	/* LOCAL (sagit): record every thread entering its kernel bootstrap. */
++	stp	x0, x1, [sp, #-16]!
++	bl	EXT(sagit_probe_bootstrap)
++	ldp	x0, x1, [sp], #16
+ #if CONFIG_DTRACE
+ 	bl		EXT(dtrace_thread_bootstrap)
+ #endif
+@@ -838,6 +842,11 @@ LEXT(arm64_thread_exception_return)
+ 	mrs		x0, TPIDR_EL1
+ 	add		x21, x0, ACT_CONTEXT
+ 	ldr		x21, [x21]
++	/* LOCAL (sagit): probe every return-to-user with the saved state. */
++	stp	x0, x1, [sp, #-16]!
++	mov	x0, x21
++	bl	EXT(sagit_probe_user_return)
++	ldp	x0, x1, [sp], #16
+ 	mov		x28, xzr
+ 
+ 	//
+diff --git a/osfmk/arm64/machine_routines.c b/osfmk/arm64/machine_routines.c
+index 76582da..4ebd44b 100644
+--- a/osfmk/arm64/machine_routines.c
++++ b/osfmk/arm64/machine_routines.c
+@@ -940,6 +940,9 @@ ml_read_chip_revision(unsigned int *rev __unused)
+ #endif
+ }
+ 
++/* Bring-up ladder: one bar per checkpoint, painted by arm_vm_init.c. */
++extern void sagit_step(void);
++
+ void
+ ml_parse_cpu_topology(void)
+ {
+@@ -954,6 +957,8 @@ ml_parse_cpu_topology(void)
+ 	const boolean_t cpus_boot_arg_present = PE_parse_boot_argn("cpus", &cpu_boot_arg, sizeof(cpu_boot_arg));
+ 	const boolean_t cpumask_boot_arg_present = PE_parse_boot_argn("cpumask", &cpumask_boot_arg, sizeof(cpumask_boot_arg));
+ 
++	sagit_step();		/* topology: entered, boot args parsed */
++
+ 	// The cpus=N and cpumask=N boot args cannot be used simultaneously. Flag this
+ 	// so that we trigger a panic later in the boot process, once serial is enabled.
+ 	if (cpus_boot_arg_present && cpumask_boot_arg_present) {
+@@ -966,6 +971,8 @@ ml_parse_cpu_topology(void)
+ 	err = SecureDTInitEntryIterator(entry, &iter);
+ 	assert(err == kSuccess);
+ 
++	sagit_step();		/* topology: /cpus node and iterator */
++
+ 	for (int i = 0; i <= MAX_CPU_CLUSTER_PHY_ID; i++) {
+ 		cluster_offsets[i] = -1;
+ 		cluster_phys_to_logical[i] = -1;
+@@ -1083,6 +1090,10 @@ ml_parse_cpu_topology(void)
+ 		cluster->num_cpus++;
+ 		cluster->cpu_mask |= 1ULL << cpu->cpu_id;
+ 
++		if (topology_info.num_cpus == 1) {
++			sagit_step();	/* topology: first cpu node parsed */
++		}
++
+ 		if (is_boot_cpu) {
+ 			assert(topology_info.boot_cpu == NULL);
+ 			topology_info.boot_cpu = cpu;
+@@ -1091,6 +1102,8 @@ ml_parse_cpu_topology(void)
+ 
+ 	}
+ 
++	sagit_step();		/* topology: all cpu nodes parsed */
++
+ #if HAS_CLUSTER
+ 	/*
+ 	 * Build the cluster offset array, ensuring that the region reserved
+@@ -1117,6 +1130,8 @@ ml_parse_cpu_topology(void)
+ 	assert(topology_info.boot_cpu != NULL);
+ 	ml_read_chip_revision(&topology_info.chip_revision);
+ 
++	sagit_step();		/* topology: cluster offsets, boot cpu found */
++
+ 	/*
+ 	 * Set TPIDR_EL0 to indicate the correct cpu number, as we may
+ 	 * not be booting from cpu 0.  Userspace will consume the current
+@@ -1129,6 +1144,8 @@ ml_parse_cpu_topology(void)
+ 	__builtin_arm_wsr64("TPIDR_EL0", cpuid & MACHDEP_TPIDR_CPUNUM_MASK);
+ 	assert((cpuid & MACHDEP_TPIDR_CPUNUM_MASK) == cpuid);
+ 	__builtin_arm_wsr64("TPIDRRO_EL0", 0);
++
++	sagit_step();		/* topology: TPIDR_EL0 set, done */
+ }
+ 
+ const ml_topology_info_t *
+diff --git a/osfmk/arm64/sdm835_gic.c b/osfmk/arm64/sdm835_gic.c
+new file mode 100644
+index 0000000..aca1ab9
+--- /dev/null
++++ b/osfmk/arm64/sdm835_gic.c
+@@ -0,0 +1,283 @@
++/*
++ * pe_msm8998.c - minimal non-secure GICv3 + EL1 virtual timer bring-up.
++ *
++ * The kernel is built with ARM64_BOARD_CONFIG_BCM2837, whose interrupt path
++ * expects the Raspberry Pi local controller. On the real MSM8998 hardware the
++ * timer interrupt arrives as a normal GICv3 Group1 IRQ (Qualcomm routes the
++ * virtual timer PPI at INTID 19), so this file maps the Qualcomm GIC, enables
++ * only that PPI and SGI 0, and dispatches the IRQ path to rtclock_intr().
++ *
++ * Reference: MC-XiaoXiao/ios_sagit osfmk/arm64/sdm835.c (validated values:
++ * GICD 0x17a00000, GICR 0x17b00000/1 MiB, 19.2 MHz, VTIMER INTID 19, SGI 0).
++ */
++#include <stdint.h>
++#include <machine/machine_routines.h>
++#include <pexpert/pexpert.h>
++#include <pexpert/arm64/board_config.h>
++#include <kern/clock.h>
++#include <arm/cpu_data.h>
++#include <arm/cpu_data_internal.h>
++#include <arm/misc_protos.h>
++#include <arm/rtclock.h>
++#include <arm/machine_cpu.h>
++#include <arm64/proc_reg.h>
++
++#define MSM8998_GICD_BASE   0x17a00000ULL
++#define MSM8998_GICD_SIZE   0x10000ULL
++#define MSM8998_GICR_BASE   0x17b00000ULL
++#define MSM8998_GICR_SIZE   0x100000ULL
++#define MSM8998_GICR_STRIDE 0x20000ULL
++#define MSM8998_TIMER_HZ    19200000ULL
++#define MSM8998_VTIMER_INTID 19
++#define MSM8998_VTIMER_INTID_ALT 27
++#define MSM8998_IPI_INTID   0
++
++/* Distributor */
++#define GICD_CTLR        0x0000
++#define GICD_CTLR_ARE_NS 0x10
++#define GICD_CTLR_GRP1NS 0x02
++/* Redistributor, RD_base */
++#define GICR_CTLR        0x0000
++#define GICR_TYPER       0x0008
++#define GICR_WAKER       0x0014
++#define GICR_WAKER_SLEEP 0x2
++#define GICR_WAKER_ASLEEP 0x4
++/* Redistributor, SGI_base */
++#define GICR_SGI_BASE    0x10000
++#define GICR_IGROUPR0    0x0080
++#define GICR_ISENABLER0  0x0100
++#define GICR_ICENABLER0  0x0180
++#define GICR_ICPENDR0    0x0280
++#define GICR_ICACTIVER0  0x0380
++#define GICR_IPRIORITYR0 0x0400
++#define GICR_ICFGR1      0x0c04
++
++#define GIC_SPURIOUS_ID_START 1020
++#define GIC_CPU_MASK 0xffffffULL
++
++static vm_offset_t msm8998_gicd;
++static vm_offset_t msm8998_gicr_pe;
++static boolean_t msm8998_ready;
++
++static inline uint32_t
++msm8998_rd32(vm_offset_t base, uint32_t off)
++{
++	return *(volatile uint32_t *)(base + off);
++}
++
++static inline uint64_t
++msm8998_rd64(vm_offset_t base, uint32_t off)
++{
++	return *(volatile uint64_t *)(base + off);
++}
++
++static inline void
++msm8998_wr32(vm_offset_t base, uint32_t off, uint32_t value)
++{
++	*(volatile uint32_t *)(base + off) = value;
++	__builtin_arm_dsb(DSB_SY);
++}
++
++static uint32_t
++msm8998_affinity(void)
++{
++	return (uint32_t)(__builtin_arm_rsr64("MPIDR_EL1") & 0xffffffULL);
++}
++
++/* Find this CPU's redistributor frame by affinity (GICv3 GICR_TYPER). */
++static vm_offset_t
++msm8998_find_gicr(vm_offset_t gicr_base, uint32_t affinity)
++{
++	for (vm_offset_t off = 0; off < MSM8998_GICR_SIZE; off += MSM8998_GICR_STRIDE) {
++		uint64_t typer = msm8998_rd64(gicr_base, off + GICR_TYPER);
++		uint32_t aff = (uint32_t)(typer >> 32) & 0xffffffU;
++		if (aff == affinity) {
++			return gicr_base + off;
++		}
++		if (typer & 0x10) { /* Last */
++			break;
++		}
++	}
++	return 0;
++}
++
++static void
++msm8998_enable_local_interrupts(void)
++{
++	uint32_t mask = (1U << MSM8998_VTIMER_INTID) |
++	    (1U << MSM8998_VTIMER_INTID_ALT) | (1U << MSM8998_IPI_INTID);
++	vm_offset_t sgi = msm8998_gicr_pe + GICR_SGI_BASE;
++	uint32_t ctlr, value, off, shift;
++
++	/* Wake the redistributor. */
++	value = msm8998_rd32(msm8998_gicr_pe, GICR_WAKER);
++	msm8998_wr32(msm8998_gicr_pe, GICR_WAKER, value & ~GICR_WAKER_SLEEP);
++	for (int i = 0; i < 1000000; i++) {
++		if ((msm8998_rd32(msm8998_gicr_pe, GICR_WAKER) & GICR_WAKER_ASLEEP) == 0) {
++			break;
++		}
++		__asm__ volatile("yield");
++	}
++
++	/* Clean any firmware state, then enable only our two PPIs. */
++	msm8998_wr32(sgi, GICR_ICENABLER0, mask);
++	msm8998_wr32(sgi, GICR_ICPENDR0, mask);
++	msm8998_wr32(sgi, GICR_ICACTIVER0, mask);
++
++	ctlr = msm8998_rd32(msm8998_gicd, GICD_CTLR);
++	printf("sagit gic: GICD_CTLR=0x%x\n", ctlr);
++	if ((ctlr & GICD_CTLR_ARE_NS) == 0) {
++		printf("sagit gic: affinity routing (ARE_NS) not enabled by firmware\n");
++	}
++	msm8998_wr32(msm8998_gicd, GICD_CTLR, ctlr | GICD_CTLR_GRP1NS | GICD_CTLR_ARE_NS);
++	msm8998_wr32(msm8998_gicd, GICD_CTLR,
++	    msm8998_rd32(msm8998_gicd, GICD_CTLR) | GICD_CTLR_GRP1NS);
++
++	/* Group1 for timer and IPI when the distributor is not in DS mode. */
++	if ((ctlr & 0x40) != 0) { /* DS=1: IGROUPR writable */
++		value = msm8998_rd32(sgi, GICR_IGROUPR0);
++		msm8998_wr32(sgi, GICR_IGROUPR0, value | mask);
++	}
++
++	/* Priority 0x80 for both, virtual timer stays level-sensitive. */
++	off = GICR_IPRIORITYR0 + (MSM8998_VTIMER_INTID & ~3U);
++	shift = (MSM8998_VTIMER_INTID & 3) * 8;
++	value = msm8998_rd32(sgi, off);
++	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
++	off = GICR_IPRIORITYR0 + (MSM8998_VTIMER_INTID_ALT & ~3U);
++	shift = (MSM8998_VTIMER_INTID_ALT & 3) * 8;
++	value = msm8998_rd32(sgi, off);
++	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
++	off = GICR_IPRIORITYR0 + (MSM8998_IPI_INTID & ~3U);
++	shift = (MSM8998_IPI_INTID & 3) * 8;
++	value = msm8998_rd32(sgi, off);
++	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
++
++	for (unsigned int t = 0; t < 2; t++) {
++		unsigned int tid = t ? MSM8998_VTIMER_INTID_ALT : MSM8998_VTIMER_INTID;
++		off = GICR_ICFGR1 + ((tid - 16) / 4) * 4;
++		shift = ((tid - 16) & 3) * 2;
++		value = msm8998_rd32(sgi, off);
++		value &= ~(3U << shift);
++		value |= (2U << shift); /* level */
++		msm8998_wr32(sgi, off, value);
++	}
++
++	msm8998_wr32(sgi, GICR_ISENABLER0, mask);
++	for (int i = 0; i < 1000000; i++) {
++		if ((msm8998_rd32(sgi, GICR_ISENABLER0) & mask) == mask) {
++			break;
++		}
++		__asm__ volatile("yield");
++	}
++	printf("sagit gic: ISENABLER0=0x%x IGROUPR0=0x%x ICFGR1=0x%x\n",
++	    msm8998_rd32(sgi, GICR_ISENABLER0), msm8998_rd32(sgi, GICR_IGROUPR0),
++	    msm8998_rd32(sgi, GICR_ICFGR1));
++}
++
++void
++pe_msm8998_init_interrupts(void)
++{
++	if (msm8998_ready) {
++		return;
++	}
++	msm8998_gicd = ml_io_map(MSM8998_GICD_BASE, MSM8998_GICD_SIZE);
++	vm_offset_t gicr = ml_io_map(MSM8998_GICR_BASE, MSM8998_GICR_SIZE);
++	if (!msm8998_gicd || !gicr) {
++		printf("sagit gic: cannot map GIC registers (gicd=%lu gicr=%lu)\n",
++		    (unsigned long)msm8998_gicd, (unsigned long)gicr);
++		return;
++	}
++	uint32_t affinity = msm8998_affinity();
++	msm8998_gicr_pe = msm8998_find_gicr(gicr, affinity);
++	printf("sagit gic: affinity=0x%x gicr_pe=0x%lx\n", affinity,
++	    (unsigned long)msm8998_gicr_pe);
++	if (!msm8998_gicr_pe) {
++		return;
++	}
++
++	/* GICv3 system register interface. */
++	__builtin_arm_wsr64("ICC_SRE_EL1", __builtin_arm_rsr64("ICC_SRE_EL1") | 1);
++	__builtin_arm_isb(ISB_SY);
++	if ((__builtin_arm_rsr64("ICC_SRE_EL1") & 1) == 0) {
++		printf("sagit gic: firmware forbids GIC system registers\n");
++		return;
++	}
++	__builtin_arm_wsr64("ICC_IGRPEN1_EL1", 0);
++	__builtin_arm_isb(ISB_SY);
++	__builtin_arm_wsr64("ICC_PMR_EL1", 0xff);
++	__builtin_arm_wsr64("ICC_BPR1_EL1", 0);
++	__builtin_arm_wsr64("ICC_CTLR_EL1", __builtin_arm_rsr64("ICC_CTLR_EL1") & ~2ULL);
++	__builtin_arm_wsr64("ICC_IGRPEN1_EL1", 1);
++	__builtin_arm_isb(ISB_SY);
++
++	msm8998_enable_local_interrupts();
++
++	/* MSM8998's counter runs at 19.2 MHz; make mach time consistent. */
++	gPEClockFrequencyInfo.timebase_frequency_hz = MSM8998_TIMER_HZ;
++	gPEClockFrequencyInfo.dec_clock_rate_hz = MSM8998_TIMER_HZ;
++
++	msm8998_ready = TRUE;
++	printf("sagit gic: interrupt controller initialized (timer INTID %u)\n",
++	    MSM8998_VTIMER_INTID);
++}
++
++void
++pe_msm8998_handle_irq(void)
++{
++	uint64_t iar;
++	unsigned int id;
++
++	if (!msm8998_ready) {
++		return;
++	}
++	iar = __builtin_arm_rsr64("ICC_IAR1_EL1");
++	id = (unsigned int)(iar & GIC_CPU_MASK);
++	if (id >= GIC_SPURIOUS_ID_START) {
++		return;
++	}
++	if (id == MSM8998_VTIMER_INTID || id == MSM8998_VTIMER_INTID_ALT) {
++		getCpuDatap()->cpu_decrementer = -1;
++		rtclock_intr(TRUE);
++	} else if (id == MSM8998_IPI_INTID) {
++		__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
++		__builtin_arm_isb(ISB_SY);
++		cpu_signal_handler();
++		return;
++	} else {
++		printf("sagit gic: unexpected IRQ %u\n", id);
++	}
++	__builtin_arm_dsb(DSB_SY);
++	__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
++	__builtin_arm_isb(ISB_SY);
++}
++
++/* Local (sagit): called from the kern.sagitfb sysctl so the bring-up test can
++ * (re)initialize the controller once the video console is up and print state. */
++int
++pe_msm8998_gic_force_init(void)
++{
++	msm8998_ready = FALSE;
++	pe_msm8998_init_interrupts();
++	return msm8998_ready ? 0 : 1;
++}
++
++void
++pe_msm8998_gic_report(void)
++{
++	if (!msm8998_gicr_pe) {
++		printf("sagit gic report: not mapped\n");
++		return;
++	}
++	vm_offset_t sgi = msm8998_gicr_pe + GICR_SGI_BASE;
++	printf("sagit gic report: ready=%d gicd_ctlr=0x%x ISENABLER0=0x%x IGROUPR0=0x%x ICFGR1=0x%x\n",
++	    msm8998_ready, msm8998_rd32(msm8998_gicd, GICD_CTLR),
++	    msm8998_rd32(sgi, GICR_ISENABLER0), msm8998_rd32(sgi, GICR_IGROUPR0),
++	    msm8998_rd32(sgi, GICR_ICFGR1));
++	printf("sagit gic report: IGRPEN1=%llu PMR=%llu CTLR=%llu CNTV_CTL=%llu CNTV_TVAL=%llu\n",
++	    (unsigned long long)__builtin_arm_rsr64("ICC_IGRPEN1_EL1"),
++	    (unsigned long long)__builtin_arm_rsr64("ICC_PMR_EL1"),
++	    (unsigned long long)__builtin_arm_rsr64("ICC_CTLR_EL1"),
++	    (unsigned long long)__builtin_arm_rsr64("CNTV_CTL_EL0"),
++	    (unsigned long long)__builtin_arm_rsr64("CNTV_TVAL_EL0"));
++}
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+index c40c6ea..4fd06bc 100644
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -1859,6 +1859,12 @@ sleh_irq(arm_saved_state_t *state)
+ 
+ #if USE_APPLEARMSMP
+ 	PE_handle_ext_interrupt();
++#elif defined(ARM64_BOARD_CONFIG_BCM2837)
++	/* LOCAL (sagit): MSM8998 delivers the timer as a GICv3 Group1 IRQ. */
++	{
++		extern void pe_msm8998_handle_irq(void);
++		pe_msm8998_handle_irq();
++	}
+ #else
+ 	/* Run the registered interrupt handler. */
+ 	cdp->interrupt_handler(cdp->interrupt_target,
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+index 6bfc3cd..9310093 100644
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -453,6 +453,99 @@ start_cpu:
+ 2:
+ .endmacro
+ 
++/*
++ * Sagit bring-up ladder, assembler half.
++ *
++ * XNU acquires the screen only late in kernel_bootstrap(), so a fault anywhere
++ * between the loader branch and that point leaves no output at all. Paint the
++ * square for \stage directly into the handoff framebuffer instead: one 64x64
++ * block at y=140, x=64+stage*80.
++ *
++ * The boot_args structure lives at physical address x20 for the whole of
++ * start.s. The framebuffer is not inside the 256 MB boot window (the loader
++ * hands over window 0x44c04000..0x54c04000 while SimpleFb lives at
++ * 0x9d400000), so Lbootstrap_tables_ready gives it its own L2 table in the V=P
++ * map. Without that the first store after the MMU comes on takes a
++ * translation fault and the ladder stops at stage 2.
++ *
++ * SAGIT_FILL takes x17 as the pixel address of the square's top-left corner,
++ * x10 as v_rowBytes and w15 as the colour. It clobbers x11-x13 and w16 and
++ * cleans every line it touched, because the V=P map is write-back while the
++ * display controller scans DRAM.
++ */
++.macro SAGIT_FILL
++	mov		x12, x17
++	mov		w11, #64
++1:	mov		w16, #32
++2:	stp		w15, w15, [x17], #8
++	subs		w16, w16, #1
++	b.ne		2b
++	add		x17, x17, x10
++	sub		x17, x17, #256
++	subs		w11, w11, #1
++	b.ne		1b
++
++	/*
++	 * A row is 256 bytes but rows are only 32-byte aligned (rowBytes is
++	 * 4320), hence six lines from the rounded-down address; over-cleaning
++	 * is harmless.
++	 */
++	mov		x17, x12
++	mov		w11, #64
++1:	mov		x13, x17
++	bic		x13, x13, #63
++	mov		w16, #6
++2:	dc		civac, x13
++	add		x13, x13, #64
++	subs		w16, w16, #1
++	b.ne		2b
++	add		x17, x17, x10
++	subs		w11, w11, #1
++	b.ne		1b
++	dsb		sy
++.endmacro
++
++.macro SAGIT_LADDER stage
++	ldr		x9, [x20, #0x28]			// boot_args.Video.v_baseAddr
++	bic		x9, x9, #3
++	cbz		x9, 9f
++	ldr		x10, [x20, #0x38]			// boot_args.Video.v_rowBytes
++	cbz		x10, 9f
++	add		x17, x9, #(4 * (64 + (\stage) * 80))	// square origin, bytes
++	mov		x11, #140
++	madd	x17, x11, x10, x17
++	SAGIT_FILL
++9:
++.endmacro
++
++/*
++ * Translate \reg with the MMU still off. AT S1E1R consults TTBR0/TCR_EL1
++ * whatever SCTLR_EL1.M says, so this is the pre-flight check for the tables
++ * the MMU is about to use: PAR_EL1.F clear means the address resolves, set
++ * means it would fault. Green square for resolve, red for fault, at \yy.
++ */
++.macro SAGIT_PROBE reg, xoff, yy
++	at		s1e1r, \reg
++	isb
++	mrs		x16, PAR_EL1
++	tst		x16, #1					// PAR_EL1.F
++	movz	w15, #0xFF00
++	movk	w15, #0xFF00, lsl #16			// green: TTBR0 reaches it
++	b.eq		8f
++	movz	w15, #0x0000
++	movk	w15, #0xFFFF, lsl #16			// red: translation fault
++8:	ldr		x9, [x20, #0x28]
++	bic		x9, x9, #3
++	cbz		x9, 9f
++	ldr		x10, [x20, #0x38]
++	cbz		x10, 9f
++	add		x17, x9, #(4 * (\xoff))			// probe origin, bytes
++	mov		x11, #(\yy)
++	madd	x17, x11, x10, x17
++	SAGIT_FILL
++9:
++.endmacro
++
+ /*
+  * _start_first_cpu
+  * Cold boot init routine.  Called from __start
+@@ -511,6 +604,11 @@ LEXT(start_first_cpu)
+ 	msr		SPSel, #0							// Set SP_EL0 to interrupt stack
+ 	mov		sp, x0
+ 
++	// Ladder 0: the loader's branch landed and the stacks exist. White.
++	movz	w15, #0xFFFF
++	movk	w15, #0xFFFF, lsl #16
++	SAGIT_LADDER 0
++
+ 	// Load address to the C init routine into link register
+ 	adrp	lr, EXT(arm_init)@page
+ 	add		lr, lr, EXT(arm_init)@pageoff
+@@ -624,6 +722,79 @@ Lbootstrap_tables_ready:
+ 	/* Ensure TTEs are visible */
+ 	dsb		ish
+ 
++	// Ladder 1: both bootstrap maps were built without exhausting the pool.
++	// Yellow.
++	movz	w15, #0xFF00
++	movk	w15, #0xFFFF, lsl #16
++	SAGIT_LADDER 1
++
++	/*
++	 * The loader keeps the framebuffer outside the kernel window (SimpleFb
++	 * lives at 0x9d400000 on this SoC while the window is at 0x44c04000),
++	 * but the later checkpoints paint into it with the MMU on. Add block
++	 * entries for it to the V=P map while the tables are still writable.
++	 * It is normally in a different 1 GB region than the kernel window, so
++	 * its L1 slot is still empty; in that case take the last page of the
++	 * reserved bootstrap pool, which the allocator (it starts at the fourth
++	 * page and needs one L2 per gigabyte of window) does not reach for the
++	 * 256 MB window.
++	 */
++	ldr		x6, [x20, #0x28]			// boot_args.Video.v_baseAddr
++	bic		x6, x6, #3
++	cbz		x6, 9f
++	ldr		w7, [x20, #0x38]			// v_rowBytes
++	ldr		w8, [x20, #0x48]			// v_height
++	mul		w7, w7, w8				// framebuffer bytes
++	cbz		w7, 9f
++
++	/* Round [base, base + size) up to whole L2 blocks. */
++	movz	x13, #(ARM_TT_L2_SIZE >> 16), lsl #16
++	sub		x13, x13, #1
++	add		x7, x7, x13
++	mov		x9, x6
++	and		x6, x6, #(ARM_TTE_BLOCK_L2_MASK)
++	sub		x9, x9, x6
++	add		x7, x7, x9
++	lsr		x7, x7, #(ARM_TT_L2_SHIFT)
++
++	and		x9, x6, #(ARM_TT_L1_INDEX_MASK)
++	lsr		x9, x9, #(ARM_TT_L1_SHIFT)
++	lsl		x9, x9, #(TTE_SHIFT)
++	add		x9, x25, x9
++	ldr		x10, [x9]
++	and		x10, x10, #(ARM_TTE_TABLE_MASK)
++	cbnz		x10, 8f
++
++	mov		x10, #(BOOTSTRAP_TABLE_BYTES - PGBYTES)
++	add		x10, x25, x10
++	mov		x12, xzr
++	mov		w11, #(TTE_PGENTRIES)
++7:	str		x12, [x10], #(1 << TTE_SHIFT)
++	subs		w11, w11, #1
++	b.ne		7b
++	mov		x10, #(BOOTSTRAP_TABLE_BYTES - PGBYTES)
++	add		x10, x25, x10
++	mov		x12, #(ARM_TTE_BOOT_TABLE)
++	orr		x12, x12, x10
++	str		x12, [x9]
++	dsb		ish
++8:
++
++	and		x11, x6, #(ARM_TT_L2_INDEX_MASK)
++	lsr		x11, x11, #(ARM_TT_L2_SHIFT)
++	lsl		x11, x11, #(TTE_SHIFT)
++	add		x10, x10, x11
++
++	mov		x12, #(ARM_TTE_BOOT_BLOCK)
++	and		x13, x6, #(ARM_TTE_BLOCK_L2_MASK)
++	orr		x12, x12, x13
++	movz	x13, #(ARM_TT_L2_SIZE >> 16), lsl #16
++1:	str		x12, [x10], #(1 << TTE_SHIFT)
++	add		x12, x12, x13
++	subs		w7, w7, #1
++	b.ne		1b
++	dsb		ish
++9:
+ 
+ 	b		common_start
+ 
+@@ -752,11 +923,38 @@ common_start:
+ 	PAC_INIT_KEY_STATE tmp=x0, tmp2=x1
+ #endif /* HAS_APPLE_PAC */
+ 
++	// Ladder 2: translation registers and vectors set, about to turn the MMU
++	// on. Cyan; still running with the MMU off.
++	movz	w15, #0xFFFF
++	movk	w15, #0xFF00, lsl #16
++	SAGIT_LADDER 2
++
++	/*
++	 * Pre-flight the tables with the MMU still off. Green at y=240 means
++	 * TTBR0 resolves the address, red means the first access after the MMU
++	 * comes on would fault. Left to right: this instruction, the
++	 * framebuffer, the boot args. A red framebuffer square here (the third
++	 * failed attempt at stage 3) would mean the block entries did not reach
++	 * the L2 table, which is exactly what the L1 fallback above prevents.
++	 */
++	adr		x14, .
++	SAGIT_PROBE x14, 64, 240
++	ldr		x14, [x20, #0x28]
++	bic		x14, x14, #3
++	SAGIT_PROBE x14, 144, 240
++	SAGIT_PROBE x20, 224, 240
++
+ 	// Enable caches, MMU, ROP and JOP
+ 	MOV64   x0, SCTLR_EL1_DEFAULT
+ 	MSR_SCTLR_EL1_X0
+ 	isb		sy
+ 
++	// Ladder 3: the MMU is on and execution continued through the new tables.
++	// Green; painted through the V=P map.
++	movz	w15, #0xFF00
++	movk	w15, #0xFF00, lsl #16
++	SAGIT_LADDER 3
++
+ #if !VMAPPLE
+ 	MOV64   x1, SCTLR_EL1_DEFAULT
+ 	cmp		x0, x1
+@@ -801,6 +999,19 @@ common_start:
+ 	msr		CPU_OVRD, x9
+ #endif
+ 
++	// Ladder 4: end of the assembler path, about to call into C. Blue.
++	movz	w15, #0x00FF
++	movk	w15, #0xFF00, lsl #16
++	SAGIT_LADDER 4
++
++	// Ladder 5: hand over to C, which also records the framebuffer for the
++	// later checkpoints. Orange.
++	mov		x19, lr
++	mov		x0, x20
++	mov		w1, #5
++	bl		EXT(sagit_mark_args)
++	mov		lr, x19
++
+ 	// If x21 != 0, we're doing a warm reset, so we need to trampoline to the kernel pmap.
+ 	cbnz	x21, Ltrampoline
+ 
+diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
+index ccccb50..b3f10e9 100644
+--- a/osfmk/conf/files.arm64
++++ b/osfmk/conf/files.arm64
+@@ -50,6 +50,7 @@ osfmk/arm64/iofilter.c	optional nos_arm_asm
+ osfmk/arm64/gxf_exceptions.s	optional nos_arm_asm
+ osfmk/arm64/lowmem_vectors.c	standard
+ osfmk/arm64/sleh.c			standard
++osfmk/arm64/sdm835_gic.c	standard
+ osfmk/arm64/start.s	optional nos_arm_asm config_pmap_ppl
+ osfmk/arm64/pinst.s	optional nos_arm_asm
+ osfmk/arm64/cswitch.s	optional nos_arm_asm
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+index b790d0d..f7fd1f1 100644
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -131,6 +131,13 @@
+ #include <mach/host_info.h>
+ #include <pthread/workqueue_internal.h>
+ 
++/* Bring-up ladder checkpoint, painted into the framebuffer from arm_vm_init.c. */
++extern void sagit_step(void);
++extern void sagit_pmap_ready(void);
++/* Sub-step marks for bisecting a failed startup hook batch. */
++extern void sagit_dbg(unsigned step);
++extern void sagit_dbg_clear(void);
++
+ #if CONFIG_XNUPOST
+ #include <tests/ktest.h>
+ #include <tests/xnupost.h>
+@@ -405,12 +412,18 @@ kernel_startup_initialize_upto(startup_subsystem_id_t upto)
+ 			kprintf("%s[%d, rank %d]: %p(%p)\n", __func__,
+ 			    cur->subsystem, cur->rank, cur->func, cur->arg);
+ 		}
++		sagit_dbg_clear();
++		sagit_dbg(9);		/* about to log the subsystem */
+ 		startup_phase = cur->subsystem - 1;
+ 		kernel_startup_log(cur->subsystem);
++		sagit_dbg(10);		/* about to call the hook */
+ 		cur->func(cur->arg);
++		sagit_dbg(11);		/* hook returned */
+ 		startup_entry_cur = ++cur;
+ 	}
++	sagit_dbg(12);			/* about to log the target phase */
+ 	kernel_startup_log(upto);
++	sagit_dbg(13);			/* target phase logged */
+ 
+ 	if ((startup_debug & STARTUP_DEBUG_VERBOSE) &&
+ 	    upto >= STARTUP_SUB_KPRINTF) {
+@@ -708,6 +721,9 @@ kernel_bootstrap_thread(void)
+ 	 */
+ 	initialize_screen(NULL, kPEAcquireScreen);
+ 
++	sagit_pmap_ready();
++	sagit_step();		/* startup: screen acquired */
++
+ 	/*
+ 	 *	Initialize the shared region module.
+ 	 */
+diff --git a/osfmk/kern/thread_act.c b/osfmk/kern/thread_act.c
+index aae7a0c..0478092 100644
+--- a/osfmk/kern/thread_act.c
++++ b/osfmk/kern/thread_act.c
+@@ -422,6 +422,26 @@ thread_resume(thread_t thread)
+ 		if (thread->user_stop_count > 0) {
+ 			if (--thread->user_stop_count == 0) {
+ 				thread_release(thread);
++				/* LOCAL (sagit): if the thread has never run, start it and
++				 * pin it to the processor that is actually executing this
++				 * call; on this bring-up only one CPU is available, and a
++				 * run-queue that points at an offline processor leaves the
++				 * new pthread永远不被调度. */
++				if (!thread->started) {
++					thread_start(thread);
++				}
++				if (thread->bound_processor == PROCESSOR_NULL) {
++					thread->bound_processor = current_processor();
++				}
++				{
++					extern unsigned int ml_get_cpu_count(void);
++					extern uint32_t processor_avail_count;
++					printf("sagit resume: started=%d state=%x suspend=%d runq=%p bound=%p cur=%p pcpus=%u ncpu=%u\n",
++					    thread->started, thread->state, thread->suspend_count,
++					    (void *)thread->runq, (void *)thread->bound_processor,
++					    (void *)current_processor(), processor_avail_count,
++					    ml_get_cpu_count());
++				}
+ 			}
+ 		} else {
+ 			result = KERN_FAILURE;
+diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
+index 3ad743f..239239b 100644
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -173,5 +173,9 @@ pe_init_fiq()
+ void
+ pe_init_fiq()
+ {
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++	extern void pe_msm8998_init_interrupts(void);
++	pe_msm8998_init_interrupts();
++#endif
+ }
+ #endif
