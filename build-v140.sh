@@ -10,6 +10,10 @@ BUILD="$SRC/out/sagit/ios-16.7.16-20H392/sagit"
 SAGIT_OWNED_MEMORY_SIZE="${SAGIT_OWNED_MEMORY_SIZE:-0x38000000}"
 SAGIT_SMP_CPUS="${SAGIT_SMP_CPUS:-1}"
 SAGIT_ARMCPU_GIC="${SAGIT_ARMCPU_GIC:-0}"
+SAGIT_INCLUDE_PROBES="${SAGIT_INCLUDE_PROBES:-1}"
+SAGIT_UFS_PROBE="${SAGIT_UFS_PROBE:-0}"
+SAGIT_INPUT_PROBE="${SAGIT_INPUT_PROBE:-0}"
+SAGIT_DISP_PROBE="${SAGIT_DISP_PROBE:-0}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -46,11 +50,32 @@ case "$SAGIT_ARMCPU_GIC" in
   0|1) ;;
   *) echo "SAGIT_ARMCPU_GIC must be 0 or 1" >&2; exit 2 ;;
 esac
+case "$SAGIT_INCLUDE_PROBES" in
+  0|1) ;;
+  *) echo "SAGIT_INCLUDE_PROBES must be 0 or 1" >&2; exit 2 ;;
+esac
+case "$SAGIT_UFS_PROBE" in
+  0|1) ;;
+  *) echo "SAGIT_UFS_PROBE must be 0 or 1" >&2; exit 2 ;;
+esac
+case "$SAGIT_INPUT_PROBE" in
+  0|1) ;;
+  *) echo "SAGIT_INPUT_PROBE must be 0 or 1" >&2; exit 2 ;;
+esac
+case "$SAGIT_DISP_PROBE" in
+  0|1|2|3) ;;
+  *) echo "SAGIT_DISP_PROBE must be 0, 1, 2, or 3" >&2; exit 2 ;;
+esac
+if [ "$SAGIT_INCLUDE_PROBES" = 0 ] &&
+   { [ "$SAGIT_UFS_PROBE" != 0 ] || [ "$SAGIT_INPUT_PROBE" != 0 ] || [ "$SAGIT_DISP_PROBE" != 0 ]; }; then
+  echo "SAGIT_UFS_PROBE/SAGIT_INPUT_PROBE/SAGIT_DISP_PROBE require SAGIT_INCLUDE_PROBES=1" >&2
+  exit 2
+fi
 if [ "$SAGIT_SMP_CPUS" -gt 1 ]; then
   SAGIT_ARMCPU_GIC=1
 fi
 SAGIT_OWNED_MEMORY_SIZE="$(python3 "$ROOT/scripts/patch-sagit-adt-memory.py" --validate-size "$SAGIT_OWNED_MEMORY_SIZE")"
-echo "Stage 2B config: STAGE1B_RAMROOT=$STAGE1B_RAMROOT SAGIT_OWNED_MEMORY_SIZE=$SAGIT_OWNED_MEMORY_SIZE SAGIT_ARMCPU_GIC=$SAGIT_ARMCPU_GIC SAGIT_SMP_CPUS=$SAGIT_SMP_CPUS"
+echo "Stage 2B config: STAGE1B_RAMROOT=$STAGE1B_RAMROOT SAGIT_OWNED_MEMORY_SIZE=$SAGIT_OWNED_MEMORY_SIZE SAGIT_ARMCPU_GIC=$SAGIT_ARMCPU_GIC SAGIT_SMP_CPUS=$SAGIT_SMP_CPUS SAGIT_INCLUDE_PROBES=$SAGIT_INCLUDE_PROBES SAGIT_UFS_PROBE=$SAGIT_UFS_PROBE SAGIT_INPUT_PROBE=$SAGIT_INPUT_PROBE SAGIT_DISP_PROBE=$SAGIT_DISP_PROBE"
 export DONOR
 export TMPDIR="${RUNNER_TEMP:-/tmp}"
 export UNIXNU_TOOLCHAIN="$PREFIX"
@@ -133,9 +158,19 @@ cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 echo "== Sagit telemetry, DWC3 console and ladder patches on ilertnost base =="
 cp "$ROOT/rebased/0055-sagit-ramoops-wdt.patch" "$DEV/patches/"
 cp "$ROOT/rebased/0056-sagit-dwc3-console.patch" "$DEV/patches/"
-sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /0056-sagit-dwc3-console/d; /v2-extras.patch/d' \
+sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /0056-sagit-dwc3-console/d; /0057-sagit-ufs-ro-probe/d; /0058-sagit-spmi-touch-probe/d; /0059-sagit-mdss-display-probe/d; /v2-extras.patch/d' \
   "$DEV/patches/xnu/series"
 printf '\n../0055-sagit-ramoops-wdt.patch\n../0056-sagit-dwc3-console.patch\n' >> "$DEV/patches/xnu/series"
+if [ "$SAGIT_INCLUDE_PROBES" = 1 ]; then
+  for probe_patch in \
+    0057-sagit-ufs-ro-probe.patch \
+    0058-sagit-spmi-touch-probe.patch \
+    0059-sagit-mdss-display-probe.patch
+  do
+    cp "$ROOT/rebased/$probe_patch" "$DEV/patches/"
+    printf '../%s\n' "$probe_patch" >> "$DEV/patches/xnu/series"
+  done
+fi
 if [ "${V140_VARIANT:-}" = "extra" ]; then
   LADDER=v2-extras.patch
 else
@@ -229,7 +264,7 @@ PY
   export XNU_EXTRA_LD_ARCHIVES XNU_EXTRA_ARCHIVE_DEPENDENCIES
 fi
 printf '../%s\n' "$LADDER" >> "$DEV/patches/xnu/series"
-tail -8 "$DEV/patches/xnu/series"
+tail -12 "$DEV/patches/xnu/series"
 
 echo "== IPSW =="
 IPSW_URL="https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw"
@@ -328,6 +363,15 @@ fi
 if [ "$SAGIT_SMP_CPUS" -gt 1 ]; then
   BOOT_ARGS="$BOOT_ARGS smp=1 cpus=$SAGIT_SMP_CPUS"
 fi
+if [ "$SAGIT_UFS_PROBE" = 1 ]; then
+  BOOT_ARGS="$BOOT_ARGS sagit_ufs_probe=1"
+fi
+if [ "$SAGIT_INPUT_PROBE" = 1 ]; then
+  BOOT_ARGS="$BOOT_ARGS sagit_input_probe=1"
+fi
+if [ "$SAGIT_DISP_PROBE" != 0 ]; then
+  BOOT_ARGS="$BOOT_ARGS sagit_disp_probe=$SAGIT_DISP_PROBE"
+fi
 python3 "$STRIPPER" "$KERNEL" "$STAGE/kernel.stripped.macho"
 UNIXNU_SRC="$SRC" python3 "$ADT_GENERATOR" \
   --output "$STAGE/kernel.macho.adt" --unique-chip-id 0x80150001A7FEC139
@@ -340,7 +384,7 @@ python3 "$ROOT/tools/mksagit-payload-lzma.py" \
   --kernel "$STAGE/kernel.stripped.macho" --adt "$STAGE/kernel.macho.adt" \
   --size-mib 56 --timeout 3 --args="$BOOT_ARGS" "${INITRD[@]}"
 
-python3 - "$STAGE" "$BOOT_ARGS" "$STAGE1B_RAMROOT" "$SAGIT_OWNED_MEMORY_SIZE" "$SAGIT_ARMCPU_GIC" "$SAGIT_SMP_CPUS" <<'PY'
+python3 - "$STAGE" "$BOOT_ARGS" "$STAGE1B_RAMROOT" "$SAGIT_OWNED_MEMORY_SIZE" "$SAGIT_ARMCPU_GIC" "$SAGIT_SMP_CPUS" "$SAGIT_INCLUDE_PROBES" "$SAGIT_UFS_PROBE" "$SAGIT_INPUT_PROBE" "$SAGIT_DISP_PROBE" <<'PY'
 import hashlib
 import json
 import sys
@@ -363,6 +407,10 @@ manifest = {
     'owned_memory_size': sys.argv[4],
     'armcpu_gic': sys.argv[5] == '1',
     'smp_cpus': int(sys.argv[6]),
+    'include_probes': sys.argv[7] == '1',
+    'ufs_probe': int(sys.argv[8]),
+    'input_probe': int(sys.argv[9]),
+    'disp_probe': int(sys.argv[10]),
     'files': files,
 }
 (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
