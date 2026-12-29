@@ -1216,10 +1216,10 @@ index 76582da..4ebd44b 100644
  const ml_topology_info_t *
 diff --git a/osfmk/arm64/sdm835_gic.c b/osfmk/arm64/sdm835_gic.c
 new file mode 100644
-index 0000000..aca1ab9
+index 0000000..74e96bc
 --- /dev/null
 +++ b/osfmk/arm64/sdm835_gic.c
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,382 @@
 +/*
 + * pe_msm8998.c - minimal non-secure GICv3 + EL1 virtual timer bring-up.
 + *
@@ -1227,16 +1227,14 @@ index 0000000..aca1ab9
 + * expects the Raspberry Pi local controller. On the real MSM8998 hardware the
 + * timer interrupt arrives as a normal GICv3 Group1 IRQ (Qualcomm routes the
 + * virtual timer PPI at INTID 19), so this file maps the Qualcomm GIC, enables
-+ * only that PPI and SGI 0, and dispatches the IRQ path to rtclock_intr().
-+ *
-+ * Reference: MC-XiaoXiao/ios_sagit osfmk/arm64/sdm835.c (validated values:
-+ * GICD 0x17a00000, GICR 0x17b00000/1 MiB, 19.2 MHz, VTIMER INTID 19, SGI 0).
++ * PPIs 19 and 27 plus SGI 0, and dispatches timer IRQs to rtclock_intr().
 + */
 +#include <stdint.h>
 +#include <machine/machine_routines.h>
 +#include <pexpert/pexpert.h>
 +#include <pexpert/arm64/board_config.h>
 +#include <kern/clock.h>
++#include <kern/misc_protos.h>
 +#include <arm/cpu_data.h>
 +#include <arm/cpu_data_internal.h>
 +#include <arm/misc_protos.h>
@@ -1258,8 +1256,11 @@ index 0000000..aca1ab9
 +#define GICD_CTLR        0x0000
 +#define GICD_CTLR_ARE_NS 0x10
 +#define GICD_CTLR_GRP1NS 0x02
++#define GICD_CTLR_DS     0x40
++#define GICD_CTLR_RWP    (1U << 31)
 +/* Redistributor, RD_base */
 +#define GICR_CTLR        0x0000
++#define GICR_CTLR_RWP    (1U << 3)
 +#define GICR_TYPER       0x0008
 +#define GICR_WAKER       0x0014
 +#define GICR_WAKER_SLEEP 0x2
@@ -1269,17 +1270,30 @@ index 0000000..aca1ab9
 +#define GICR_IGROUPR0    0x0080
 +#define GICR_ISENABLER0  0x0100
 +#define GICR_ICENABLER0  0x0180
++#define GICR_ISPENDR0    0x0200
 +#define GICR_ICPENDR0    0x0280
++#define GICR_ISACTIVER0  0x0300
 +#define GICR_ICACTIVER0  0x0380
 +#define GICR_IPRIORITYR0 0x0400
++#define GICR_IPRIORITYR4 0x0410
 +#define GICR_ICFGR1      0x0c04
 +
 +#define GIC_SPURIOUS_ID_START 1020
 +#define GIC_CPU_MASK 0xffffffULL
++#define GIC_POLL_LIMIT 1000000U
 +
 +static vm_offset_t msm8998_gicd;
 +static vm_offset_t msm8998_gicr_pe;
 +static boolean_t msm8998_ready;
++
++static uint64_t g_sagit_irq_cnt, g_sagit_fiq_cnt, g_sagit_vtimer_cnt;
++static uint64_t g_sagit_rtclock_cnt, g_sagit_unexpected_irq_cnt;
++static uint64_t g_sagit_last_iar;
++static unsigned int g_sagit_last_unexpected_id;
++
++extern void sagit_ramoops_puts_raw(const char *s);
++void sagit_gic_record_fiq(void);
++void sagit_gic_diag_snapshot(const char *tag);
 +
 +static inline uint32_t
 +msm8998_rd32(vm_offset_t base, uint32_t off)
@@ -1298,6 +1312,18 @@ index 0000000..aca1ab9
 +{
 +	*(volatile uint32_t *)(base + off) = value;
 +	__builtin_arm_dsb(DSB_SY);
++}
++
++static boolean_t
++msm8998_wait32(vm_offset_t base, uint32_t off, uint32_t mask, uint32_t expected)
++{
++	for (unsigned int i = 0; i < GIC_POLL_LIMIT; i++) {
++		if ((msm8998_rd32(base, off) & mask) == expected) {
++			return TRUE;
++		}
++		__asm__ volatile("yield");
++	}
++	return FALSE;
 +}
 +
 +static uint32_t
@@ -1323,86 +1349,114 @@ index 0000000..aca1ab9
 +	return 0;
 +}
 +
-+static boolean_t
-+msm8998_enable_local_interrupts(void)
++static void
++msm8998_set_priority(vm_offset_t sgi, unsigned int id)
 +{
-+	uint32_t mask = (1U << MSM8998_VTIMER_INTID) |
++	uint32_t off = GICR_IPRIORITYR0 + (id & ~3U);
++	uint32_t shift = (id & 3U) * 8U;
++	uint32_t value = msm8998_rd32(sgi, off);
++	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
++}
++
++static boolean_t
++msm8998_enable_local_interrupts(uint32_t initial_ctlr)
++{
++	const uint32_t mask = (1U << MSM8998_VTIMER_INTID) |
 +	    (1U << MSM8998_VTIMER_INTID_ALT) | (1U << MSM8998_IPI_INTID);
++	const uint32_t ppi_cfg_mask = (3U << ((MSM8998_VTIMER_INTID - 16) * 2)) |
++	    (3U << ((MSM8998_VTIMER_INTID_ALT - 16) * 2));
 +	vm_offset_t sgi = msm8998_gicr_pe + GICR_SGI_BASE;
-+	uint32_t ctlr, value, off, shift;
 +
-+	/* Wake the redistributor. */
-+	value = msm8998_rd32(msm8998_gicr_pe, GICR_WAKER);
++	uint32_t value = msm8998_rd32(msm8998_gicr_pe, GICR_WAKER);
 +	msm8998_wr32(msm8998_gicr_pe, GICR_WAKER, value & ~GICR_WAKER_SLEEP);
-+	for (int i = 0; i < 1000000; i++) {
-+		if ((msm8998_rd32(msm8998_gicr_pe, GICR_WAKER) & GICR_WAKER_ASLEEP) == 0) {
-+			break;
-+		}
-+		__asm__ volatile("yield");
-+	}
-+
-+	if (msm8998_rd32(msm8998_gicr_pe, GICR_WAKER) & GICR_WAKER_ASLEEP) {
++	if (!msm8998_wait32(msm8998_gicr_pe, GICR_WAKER, GICR_WAKER_ASLEEP, 0)) {
 +		printf("sagit gic: redistributor wake timed out\n");
 +		return FALSE;
 +	}
 +
-+	/* Clean any firmware state, then enable only our two PPIs. */
 +	msm8998_wr32(sgi, GICR_ICENABLER0, mask);
++	if (!msm8998_wait32(msm8998_gicr_pe, GICR_CTLR, GICR_CTLR_RWP, 0)) {
++		printf("sagit gic: GICR_CTLR.RWP timed out after local disable\n");
++		return FALSE;
++	}
 +	msm8998_wr32(sgi, GICR_ICPENDR0, mask);
 +	msm8998_wr32(sgi, GICR_ICACTIVER0, mask);
 +
-+	ctlr = msm8998_rd32(msm8998_gicd, GICD_CTLR);
-+	printf("sagit gic: GICD_CTLR=0x%x\n", ctlr);
-+	if ((ctlr & GICD_CTLR_ARE_NS) == 0) {
-+		printf("sagit gic: affinity routing (ARE_NS) not enabled by firmware\n");
-+	}
-+	msm8998_wr32(msm8998_gicd, GICD_CTLR, ctlr | GICD_CTLR_GRP1NS | GICD_CTLR_ARE_NS);
-+	msm8998_wr32(msm8998_gicd, GICD_CTLR,
-+	    msm8998_rd32(msm8998_gicd, GICD_CTLR) | GICD_CTLR_GRP1NS);
-+
-+	/* Group1 for timer and IPI when the distributor is not in DS mode. */
-+	if ((ctlr & 0x40) != 0) { /* DS=1: IGROUPR writable */
++	/* With DS clear, leave interrupt groups under firmware control. */
++	if ((initial_ctlr & GICD_CTLR_DS) != 0) {
 +		value = msm8998_rd32(sgi, GICR_IGROUPR0);
 +		msm8998_wr32(sgi, GICR_IGROUPR0, value | mask);
++		value = msm8998_rd32(sgi, GICR_IGROUPR0);
++		if ((value & mask) != mask) {
++			printf("sagit gic: IGROUPR0 readback 0x%x missing mask 0x%x\n",
++			    value, mask);
++			return FALSE;
++		}
 +	}
 +
-+	/* Priority 0x80 for both, virtual timer stays level-sensitive. */
-+	off = GICR_IPRIORITYR0 + (MSM8998_VTIMER_INTID & ~3U);
-+	shift = (MSM8998_VTIMER_INTID & 3) * 8;
-+	value = msm8998_rd32(sgi, off);
-+	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
-+	off = GICR_IPRIORITYR0 + (MSM8998_VTIMER_INTID_ALT & ~3U);
-+	shift = (MSM8998_VTIMER_INTID_ALT & 3) * 8;
-+	value = msm8998_rd32(sgi, off);
-+	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
-+	off = GICR_IPRIORITYR0 + (MSM8998_IPI_INTID & ~3U);
-+	shift = (MSM8998_IPI_INTID & 3) * 8;
-+	value = msm8998_rd32(sgi, off);
-+	msm8998_wr32(sgi, off, (value & ~(0xffU << shift)) | (0x80U << shift));
-+
-+	for (unsigned int t = 0; t < 2; t++) {
-+		unsigned int tid = t ? MSM8998_VTIMER_INTID_ALT : MSM8998_VTIMER_INTID;
-+		shift = (tid - 16) * 2;
-+		value = msm8998_rd32(sgi, GICR_ICFGR1);
-+		msm8998_wr32(sgi, GICR_ICFGR1, value & ~(3U << shift));
-+	}
++	msm8998_set_priority(sgi, MSM8998_VTIMER_INTID);
++	msm8998_set_priority(sgi, MSM8998_VTIMER_INTID_ALT);
++	msm8998_set_priority(sgi, MSM8998_IPI_INTID);
++	value = msm8998_rd32(sgi, GICR_ICFGR1);
++	msm8998_wr32(sgi, GICR_ICFGR1, value & ~ppi_cfg_mask);
 +
 +	msm8998_wr32(sgi, GICR_ISENABLER0, mask);
-+	for (int i = 0; i < 1000000; i++) {
-+		if ((msm8998_rd32(sgi, GICR_ISENABLER0) & mask) == mask) {
-+			break;
-+		}
-+		__asm__ volatile("yield");
-+	}
-+	value = msm8998_rd32(sgi, GICR_ISENABLER0);
-+	if ((value & mask) != mask) {
++	boolean_t enabled = msm8998_wait32(sgi, GICR_ISENABLER0, mask, mask);
++	boolean_t synced = msm8998_wait32(msm8998_gicr_pe, GICR_CTLR, GICR_CTLR_RWP, 0);
++	if (!enabled || !synced) {
 +		msm8998_wr32(sgi, GICR_ICENABLER0, mask);
-+		printf("sagit gic: local interrupt enable timed out\n");
++		printf("sagit gic: local enable timed out (enabled=%d RWP clear=%d)\n",
++		    enabled, synced);
 +		return FALSE;
 +	}
-+	printf("sagit gic: ISENABLER0=0x%x IGROUPR0=0x%x ICFGR1=0x%x\n",
-+	    value, msm8998_rd32(sgi, GICR_IGROUPR0), msm8998_rd32(sgi, GICR_ICFGR1));
 +	return TRUE;
++}
++
++void
++sagit_gic_record_fiq(void)
++{
++	__atomic_fetch_add(&g_sagit_fiq_cnt, 1, __ATOMIC_RELAXED);
++}
++
++void
++sagit_gic_diag_snapshot(const char *tag)
++{
++	vm_offset_t rd = msm8998_gicr_pe;
++	vm_offset_t sgi = rd ? rd + GICR_SGI_BASE : 0;
++	boolean_t sre = (__builtin_arm_rsr64("ICC_SRE_EL1") & 1) != 0;
++	char line[512];
++
++	snprintf(line, sizeof(line),
++	    "sagit gic[%s]: GICD_CTLR=%x WAKER=%x ISENABLER0=%x ISPENDR0=%x "
++	    "ISACTIVER0=%x IGROUPR0=%x ICFGR1=%x IPRIORITYR4=%x "
++	    "IGRPEN1=%llx PMR=%llx HPPIR1=%llx RPR=%llx "
++	    "CNTV_CTL=%llx CNTV_CVAL=%llx CNTV_TVAL=%llx CNTVCT=%llx DAIF=%llx "
++	    "irq=%llu fiq=%llu vt=%llu rtc=%llu unexp=%llu last_iar=%llx last_uid=%u\n",
++	    tag, msm8998_gicd ? msm8998_rd32(msm8998_gicd, GICD_CTLR) : 0,
++	    rd ? msm8998_rd32(rd, GICR_WAKER) : 0,
++	    sgi ? msm8998_rd32(sgi, GICR_ISENABLER0) : 0,
++	    sgi ? msm8998_rd32(sgi, GICR_ISPENDR0) : 0,
++	    sgi ? msm8998_rd32(sgi, GICR_ISACTIVER0) : 0,
++	    sgi ? msm8998_rd32(sgi, GICR_IGROUPR0) : 0,
++	    sgi ? msm8998_rd32(sgi, GICR_ICFGR1) : 0,
++	    sgi ? msm8998_rd32(sgi, GICR_IPRIORITYR4) : 0,
++	    sre ? (unsigned long long)__builtin_arm_rsr64("ICC_IGRPEN1_EL1") : 0,
++	    sre ? (unsigned long long)__builtin_arm_rsr64("ICC_PMR_EL1") : 0,
++	    sre ? (unsigned long long)__builtin_arm_rsr64("ICC_HPPIR1_EL1") : 0,
++	    sre ? (unsigned long long)__builtin_arm_rsr64("ICC_RPR_EL1") : 0,
++	    (unsigned long long)__builtin_arm_rsr64("CNTV_CTL_EL0"),
++	    (unsigned long long)__builtin_arm_rsr64("CNTV_CVAL_EL0"),
++	    (unsigned long long)__builtin_arm_rsr64("CNTV_TVAL_EL0"),
++	    (unsigned long long)__builtin_arm_rsr64("CNTVCT_EL0"),
++	    (unsigned long long)__builtin_arm_rsr64("DAIF"),
++	    (unsigned long long)__atomic_load_n(&g_sagit_irq_cnt, __ATOMIC_RELAXED),
++	    (unsigned long long)__atomic_load_n(&g_sagit_fiq_cnt, __ATOMIC_RELAXED),
++	    (unsigned long long)__atomic_load_n(&g_sagit_vtimer_cnt, __ATOMIC_RELAXED),
++	    (unsigned long long)__atomic_load_n(&g_sagit_rtclock_cnt, __ATOMIC_RELAXED),
++	    (unsigned long long)__atomic_load_n(&g_sagit_unexpected_irq_cnt, __ATOMIC_RELAXED),
++	    (unsigned long long)__atomic_load_n(&g_sagit_last_iar, __ATOMIC_RELAXED),
++	    __atomic_load_n(&g_sagit_last_unexpected_id, __ATOMIC_RELAXED));
++	sagit_ramoops_puts_raw(line);
 +}
 +
 +void
@@ -1418,14 +1472,6 @@ index 0000000..aca1ab9
 +		    (unsigned long)msm8998_gicd, (unsigned long)gicr);
 +		return;
 +	}
-+	uint32_t affinity = msm8998_affinity();
-+	msm8998_gicr_pe = msm8998_find_gicr(gicr, affinity);
-+	printf("sagit gic: affinity=0x%x gicr_pe=0x%lx\n", affinity,
-+	    (unsigned long)msm8998_gicr_pe);
-+	if (!msm8998_gicr_pe) {
-+		return;
-+	}
-+
 +	/* GICv3 system register interface. */
 +	__builtin_arm_wsr64("ICC_SRE_EL1", __builtin_arm_rsr64("ICC_SRE_EL1") | 1);
 +	__builtin_arm_isb(ISB_SY);
@@ -1435,12 +1481,50 @@ index 0000000..aca1ab9
 +	}
 +	__builtin_arm_wsr64("ICC_IGRPEN1_EL1", 0);
 +	__builtin_arm_isb(ISB_SY);
++	uint32_t initial_ctlr = msm8998_rd32(msm8998_gicd, GICD_CTLR);
++	printf("sagit gic: initial GICD_CTLR=0x%x\n", initial_ctlr);
++	if ((initial_ctlr & GICD_CTLR_ARE_NS) == 0) {
++		uint32_t ctlr = initial_ctlr & ~GICD_CTLR_GRP1NS;
++		msm8998_wr32(msm8998_gicd, GICD_CTLR, ctlr);
++		if (!msm8998_wait32(msm8998_gicd, GICD_CTLR, GICD_CTLR_RWP, 0)) {
++			printf("sagit gic: GICD_CTLR.RWP timed out after Group1NS disable\n");
++			return;
++		}
++		msm8998_wr32(msm8998_gicd, GICD_CTLR, ctlr | GICD_CTLR_ARE_NS);
++		boolean_t synced = msm8998_wait32(msm8998_gicd, GICD_CTLR, GICD_CTLR_RWP, 0);
++		printf("sagit gic: GICD_CTLR after ARE_NS write=0x%x\n",
++		    msm8998_rd32(msm8998_gicd, GICD_CTLR));
++		if (!synced) {
++			printf("sagit gic: GICD_CTLR.RWP timed out after ARE_NS write\n");
++			return;
++		}
++	}
++
++	uint32_t affinity = msm8998_affinity();
++	msm8998_gicr_pe = msm8998_find_gicr(gicr, affinity);
++	printf("sagit gic: affinity=0x%x gicr_pe=0x%lx\n", affinity,
++	    (unsigned long)msm8998_gicr_pe);
++	if (!msm8998_gicr_pe) {
++		return;
++	}
++
++	if (!msm8998_enable_local_interrupts(initial_ctlr)) {
++		return;
++	}
++
++	uint32_t ctlr = msm8998_rd32(msm8998_gicd, GICD_CTLR);
++	msm8998_wr32(msm8998_gicd, GICD_CTLR, ctlr | GICD_CTLR_GRP1NS);
++	boolean_t synced = msm8998_wait32(msm8998_gicd, GICD_CTLR, GICD_CTLR_RWP, 0);
++	printf("sagit gic: final GICD_CTLR=0x%x\n",
++	    msm8998_rd32(msm8998_gicd, GICD_CTLR));
++	if (!synced) {
++		printf("sagit gic: GICD_CTLR.RWP timed out after Group1NS enable\n");
++		return;
++	}
++
 +	__builtin_arm_wsr64("ICC_PMR_EL1", 0xff);
 +	__builtin_arm_wsr64("ICC_BPR1_EL1", 0);
 +	__builtin_arm_wsr64("ICC_CTLR_EL1", __builtin_arm_rsr64("ICC_CTLR_EL1") & ~2ULL);
-+	if (!msm8998_enable_local_interrupts()) {
-+		return;
-+	}
 +
 +	/* MSM8998's counter runs at 19.2 MHz; make mach time consistent. */
 +	gPEClockFrequencyInfo.timebase_frequency_hz = MSM8998_TIMER_HZ;
@@ -1451,6 +1535,7 @@ index 0000000..aca1ab9
 +	__builtin_arm_isb(ISB_SY);
 +	printf("sagit gic: interrupt controller initialized (timer INTID %u)\n",
 +	    MSM8998_VTIMER_INTID);
++	sagit_gic_diag_snapshot("init");
 +}
 +
 +void
@@ -1459,16 +1544,20 @@ index 0000000..aca1ab9
 +	uint64_t iar;
 +	unsigned int id;
 +
++	__atomic_fetch_add(&g_sagit_irq_cnt, 1, __ATOMIC_RELAXED);
 +	if (!msm8998_ready) {
 +		return;
 +	}
 +	iar = __builtin_arm_rsr64("ICC_IAR1_EL1");
++	__atomic_store_n(&g_sagit_last_iar, iar, __ATOMIC_RELAXED);
 +	id = (unsigned int)(iar & GIC_CPU_MASK);
 +	if (id >= GIC_SPURIOUS_ID_START) {
 +		return;
 +	}
 +	if (id == MSM8998_VTIMER_INTID || id == MSM8998_VTIMER_INTID_ALT) {
++		__atomic_fetch_add(&g_sagit_vtimer_cnt, 1, __ATOMIC_RELAXED);
 +		getCpuDatap()->cpu_decrementer = -1;
++		__atomic_fetch_add(&g_sagit_rtclock_cnt, 1, __ATOMIC_RELAXED);
 +		rtclock_intr(TRUE);
 +	} else if (id == MSM8998_IPI_INTID) {
 +		__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
@@ -1476,7 +1565,8 @@ index 0000000..aca1ab9
 +		cpu_signal_handler();
 +		return;
 +	} else {
-+		printf("sagit gic: unexpected IRQ %u\n", id);
++		__atomic_fetch_add(&g_sagit_unexpected_irq_cnt, 1, __ATOMIC_RELAXED);
++		__atomic_store_n(&g_sagit_last_unexpected_id, id, __ATOMIC_RELAXED);
 +	}
 +	__builtin_arm_dsb(DSB_SY);
 +	__builtin_arm_wsr64("ICC_EOIR1_EL1", iar);
@@ -1513,7 +1603,6 @@ index 0000000..aca1ab9
 +	    (unsigned long long)__builtin_arm_rsr64("CNTV_TVAL_EL0"));
 +}
 diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
-index c40c6ea..4fd06bc 100644
 --- a/osfmk/arm64/sleh.c
 +++ b/osfmk/arm64/sleh.c
 @@ -1859,6 +1859,12 @@ sleh_irq(arm_saved_state_t *state)
@@ -1529,6 +1618,18 @@ index c40c6ea..4fd06bc 100644
  #else
  	/* Run the registered interrupt handler. */
  	cdp->interrupt_handler(cdp->interrupt_target,
+@@ -1918,8 +1924,11 @@ sleh_fiq(arm_saved_state_t *state)
+ 	sleh_interrupt_handler_prologue(state, type);
+ 
+ #if APPLEVIRTUALPLATFORM
+ 	uint64_t iar = __builtin_arm_rsr64("ICC_IAR0_EL1");
++#elif defined(ARM64_BOARD_CONFIG_BCM2837)
++	extern void sagit_gic_record_fiq(void);
++	sagit_gic_record_fiq();
+ #endif
+ 
+ #if defined(HAS_IPI)
+ 	if (type == DBG_INTR_TYPE_IPI) {
 diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
 index 6bfc3cd..9310093 100644
 --- a/osfmk/arm64/start.s

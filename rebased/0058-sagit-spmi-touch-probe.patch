@@ -13,7 +13,7 @@ diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_input_probe.c
-@@ -0,0 +1,1833 @@
+@@ -0,0 +1,1941 @@
 +/*
 + * Clean-room read-only PM8998 SPMI button probe and BLSP1 QUP5 I2C
 + * Synaptics DSX RMI4 touch probe for Xiaomi Mi 6 (sagit, MSM8998).
@@ -21,7 +21,8 @@ new file mode 100644
 + * Safety invariants:
 + * - Disabled by default; requires boot-arg sagit_input_probe=1.
 + * - SPMI uses the observer aperture (0x09400000) only; chnls/intr are never mapped.
-+ * - TLMM GPIO 87/88/89/125 are read-only; RESET_N (GPIO 89) is never toggled.
++ * - GPIO 89 (RESET_N) and 125 (INT_N) are read-only.
++ * - sagit_qup5_clk_enable=1 opts into GCC setup and SDA/SCL muxing (GPIO 87/88).
 + * - QUP5 I2C uses bounded PIO polling with zero IRQs and safe clock/bus bailout.
 + * - RMI4 scans PDT and reads F01/F12/F34 without modifying device configuration.
 + */
@@ -111,7 +112,7 @@ new file mode 100644
 +	PMIC_GPIO_EN_BIT      = 0x80U,
 +	BTN_DEBOUNCE_SAMPLES  = 2U,
 +
-+	/* TLMM South tile pin pages (read-only) */
++	/* TLMM South tile pin pages */
 +	TLMM_BASE_PA          = 0x03400000U,
 +	TLMM_GPIO87_PA        = TLMM_BASE_PA + 0x957000U, /* TS_I2C_SDA */
 +	TLMM_GPIO88_PA        = TLMM_BASE_PA + 0x958000U, /* TS_I2C_SCL */
@@ -122,7 +123,7 @@ new file mode 100644
 +	TLMM_OFF_CTL          = 0x00U,
 +	TLMM_OFF_IO           = 0x04U,
 +
-+	/* GCC BLSP1 / QUP5 clock pages (read-only preflight) */
++	/* GCC BLSP1 / QUP5 clock pages */
 +	GCC_BLSP1_AHB_PAGE    = 0x00117000U,
 +	GCC_BLSP1_AHB_CBCR    = 0x004U, /* 0x17004 */
 +	GCC_BLSP1_VOTE_PAGE   = 0x00152000U,
@@ -133,6 +134,7 @@ new file mode 100644
 +	GCC_QUP5_I2C_CBCR     = 0x008U, /* 0x21008 */
 +	GCC_QUP5_I2C_CMD_RCGR = 0x020U, /* 0x21020 */
 +	GCC_QUP5_I2C_CFG_RCGR = 0x024U, /* 0x21024 */
++	GCC_RCGR_UPDATE       = (1U << 0),
 +	GCC_CBCR_ENABLE       = (1U << 0),
 +	GCC_CBCR_CLK_OFF      = (1U << 31),
 +
@@ -205,6 +207,7 @@ new file mode 100644
 +	/* Bounded polling policy */
 +	POLL_INTERVAL_MS      = 10U,
 +	MAX_POLL_TICKS        = 30000U, /* 5 minutes @ 10 ms */
++	MAX_BUSY_TICKS        = 2500U,  /* 25 seconds of pauses @ 10 ms */
 +	MAX_LOG_LINES         = 2000U,
 +	MAX_TOUCH_ERRS        = 5U,
 +	IDLE_TOUCH_DIVIDER    = 10U,    /* read touch every 100 ms when INT_N high */
@@ -1445,6 +1448,71 @@ new file mode 100644
 +}
 +
 +static void
++dump_qup5_state(const char *phase, struct mmio_ctx *ahb, struct mmio_ctx *vote,
++    struct mmio_ctx *qup5)
++{
++	SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 %s\n", phase);
++	dump_tlmm_pin_ro("TS_I2C_SDA", 87U, &g_input.tlmm_87_89, 0x0000U);
++	dump_tlmm_pin_ro("TS_I2C_SCL", 88U, &g_input.tlmm_87_89, 0x1000U);
++	dump_tlmm_pin_ro("TS_RESET_N", 89U, &g_input.tlmm_87_89, 0x2000U);
++	dump_tlmm_pin_ro("TS_INT_N", 125U, &g_input.tlmm_125, 0x0000U);
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input M0: GCC QUP5 bcr=0x%08x ahb_cbcr=0x%08x ahb_vote=0x%08x "
++	    "i2c_cbcr=0x%08x cmd_rcgr=0x%08x cfg_rcgr=0x%08x\n",
++	    mmio_read32(qup5, GCC_QUP5_BCR),
++	    mmio_read32(ahb, GCC_BLSP1_AHB_CBCR),
++	    mmio_read32(vote, GCC_BLSP1_AHB_VOTE),
++	    mmio_read32(qup5, GCC_QUP5_I2C_CBCR),
++	    mmio_read32(qup5, GCC_QUP5_I2C_CMD_RCGR),
++	    mmio_read32(qup5, GCC_QUP5_I2C_CFG_RCGR));
++}
++
++static bool
++qup5_wait_clear(struct mmio_ctx *mmio, uint32_t offset, uint32_t mask)
++{
++	for (unsigned spin = 0; spin < 100000U; spin++) {
++		uint32_t value = mmio_read32(mmio, offset);
++		if ((value & mask) == 0U) {
++			return true;
++		}
++		__asm__ volatile("yield");
++	}
++	return false;
++}
++
++static bool
++enable_qup5_clocks(struct mmio_ctx *ahb, struct mmio_ctx *vote, struct mmio_ctx *qup5)
++{
++	mmio_write32(vote, GCC_BLSP1_AHB_VOTE,
++	    mmio_read32(vote, GCC_BLSP1_AHB_VOTE) | GCC_BLSP1_AHB_VBIT);
++	if (!qup5_wait_clear(ahb, GCC_BLSP1_AHB_CBCR, GCC_CBCR_CLK_OFF)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: BLSP1 AHB clock enable timed out\n");
++		return false;
++	}
++
++	/* Source 0 is XO. A zero divider selects bypass. */
++	mmio_write32(qup5, GCC_QUP5_I2C_CFG_RCGR, 0);
++	mmio_write32(qup5, GCC_QUP5_I2C_CMD_RCGR,
++	    mmio_read32(qup5, GCC_QUP5_I2C_CMD_RCGR) | GCC_RCGR_UPDATE);
++	if (!qup5_wait_clear(qup5, GCC_QUP5_I2C_CMD_RCGR, GCC_RCGR_UPDATE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 I2C root clock update timed out\n");
++		return false;
++	}
++
++	mmio_write32(qup5, GCC_QUP5_I2C_CBCR,
++	    mmio_read32(qup5, GCC_QUP5_I2C_CBCR) | GCC_CBCR_ENABLE);
++	if (!qup5_wait_clear(qup5, GCC_QUP5_I2C_CBCR, GCC_CBCR_CLK_OFF)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 I2C apps clock enable timed out\n");
++		return false;
++	}
++
++	/* BLSP I2C function 3, 2 mA, no pull, GPIO output disabled. */
++	mmio_write32(&g_input.tlmm_87_89, TLMM_OFF_CTL, 3U << 2);
++	mmio_write32(&g_input.tlmm_87_89, 0x1000U + TLMM_OFF_CTL, 3U << 2);
++	return true;
++}
++
++static void
 +probe_module_b_touch(void)
 +{
 +	if (!xnu_map_mmio(&g_input.tlmm_87_89, TLMM_GPIO87_PA, TLMM_PIN_PAIR_SIZE) ||
@@ -1452,10 +1520,6 @@ new file mode 100644
 +		SAGIT_INPUT_PRINTF("sagit_input M0: TLMM pin map failed\n");
 +		return;
 +	}
-+	dump_tlmm_pin_ro("TS_I2C_SDA", 87U, &g_input.tlmm_87_89, 0x0000U);
-+	dump_tlmm_pin_ro("TS_I2C_SCL", 88U, &g_input.tlmm_87_89, 0x1000U);
-+	dump_tlmm_pin_ro("TS_RESET_N", 89U, &g_input.tlmm_87_89, 0x2000U);
-+	dump_tlmm_pin_ro("TS_INT_N", 125U, &g_input.tlmm_125, 0x0000U);
 +
 +	struct mmio_ctx gcc_ahb, gcc_vote, gcc_qup5;
 +	if (!xnu_map_mmio(&gcc_ahb, GCC_BLSP1_AHB_PAGE, TLMM_SINGLE_PAGE) ||
@@ -1464,17 +1528,21 @@ new file mode 100644
 +		SAGIT_INPUT_PRINTF("sagit_input M0: GCC BLSP1/QUP5 map failed\n");
 +		return;
 +	}
-+	uint32_t bcr = mmio_read32(&gcc_qup5, GCC_QUP5_BCR);
-+	uint32_t ahb_cbcr = mmio_read32(&gcc_ahb, GCC_BLSP1_AHB_CBCR);
-+	uint32_t ahb_vote = mmio_read32(&gcc_vote, GCC_BLSP1_AHB_VOTE);
-+	uint32_t i2c_cbcr = mmio_read32(&gcc_qup5, GCC_QUP5_I2C_CBCR);
-+	uint32_t cmd_rcgr = mmio_read32(&gcc_qup5, GCC_QUP5_I2C_CMD_RCGR);
-+	uint32_t cfg_rcgr = mmio_read32(&gcc_qup5, GCC_QUP5_I2C_CFG_RCGR);
-+	SAGIT_INPUT_PRINTF(
-+	    "sagit_input M0: GCC QUP5 bcr=0x%08x ahb_cbcr=0x%08x ahb_vote=0x%08x "
-+	    "i2c_cbcr=0x%08x cmd_rcgr=0x%08x cfg_rcgr=0x%08x\n",
-+	    bcr, ahb_cbcr, ahb_vote, i2c_cbcr, cmd_rcgr, cfg_rcgr);
-+	if (!sagit_qup_gcc_clocks_ready(bcr, ahb_cbcr, ahb_vote, i2c_cbcr)) {
++	int enable_arg = 0;
++	(void)PE_parse_boot_argn("sagit_qup5_clk_enable", &enable_arg, sizeof(enable_arg));
++	dump_qup5_state(enable_arg == 1 ? "pre-enable" : "preflight",
++	    &gcc_ahb, &gcc_vote, &gcc_qup5);
++	if (enable_arg == 1) {
++		bool enabled = enable_qup5_clocks(&gcc_ahb, &gcc_vote, &gcc_qup5);
++		dump_qup5_state("post-enable", &gcc_ahb, &gcc_vote, &gcc_qup5);
++		if (!enabled) {
++			return;
++		}
++	}
++	if (!sagit_qup_gcc_clocks_ready(mmio_read32(&gcc_qup5, GCC_QUP5_BCR),
++	    mmio_read32(&gcc_ahb, GCC_BLSP1_AHB_CBCR),
++	    mmio_read32(&gcc_vote, GCC_BLSP1_AHB_VOTE),
++	    mmio_read32(&gcc_qup5, GCC_QUP5_I2C_CBCR))) {
 +		SAGIT_INPUT_PRINTF("sagit_input M0: BLSP1 QUP5 clocks/power off; bailing safely\n");
 +		return;
 +	}
@@ -1757,7 +1825,25 @@ new file mode 100644
 +	g_input.prev_frame = frame;
 +}
 +
-+extern void sagit_ramoops_puts(const char *s);
++extern void sagit_ramoops_puts_raw(const char *s) __attribute__((weak_import));
++extern void sagit_gic_diag_snapshot(const char *tag) __attribute__((weak_import));
++
++static void
++trace_input_wait(unsigned tick, const char *phase, int result)
++{
++	if (sagit_ramoops_puts_raw == NULL) {
++		return;
++	}
++
++	char line[128];
++	uint64_t now;
++	clock_get_uptime(&now);
++	snprintf(line, sizeof(line),
++	    "sagit_input wait[%u]: %s=%d abs=%llu DAIF=%llx\n",
++	    tick, phase, result, (unsigned long long)now,
++	    (unsigned long long)__builtin_arm_rsr64("DAIF"));
++	sagit_ramoops_puts_raw(line);
++}
 +
 +static void
 +sagit_input_poll_thread(void *parameter, wait_result_t result)
@@ -1765,7 +1851,16 @@ new file mode 100644
 +	(void)parameter;
 +	(void)result;
 +
-+	SAGIT_INPUT_PRINTF("sagit_input: probe thread entered\n");
++	trace_input_wait(0, "thread-entry", 0);
++	int busy_arg = 0;
++	uint64_t interval_abs = 0;
++	(void)PE_parse_boot_argn("sagit_input_busy", &busy_arg, sizeof(busy_arg));
++	bool busy = busy_arg == 1;
++	if (busy) {
++		nanoseconds_to_absolutetime(POLL_INTERVAL_MS * NSEC_PER_MSEC, &interval_abs);
++	}
++	unsigned max_ticks = busy ? MAX_BUSY_TICKS : MAX_POLL_TICKS;
++	SAGIT_INPUT_PRINTF("sagit_input: probe thread entered (busy=%u)\n", (unsigned)busy);
 +	probe_module_b_touch();
 +	probe_module_a_spmi();
 +
@@ -1778,9 +1873,9 @@ new file mode 100644
 +	SAGIT_INPUT_PRINTF("sagit_input: polling started (spmi=%u touch=%u max_ticks=%u)\n",
 +	    g_input.spmi_active ? 1U : 0U,
 +	    g_input.touch_active ? 1U : 0U,
-+	    (unsigned)MAX_POLL_TICKS);
++	    max_ticks);
 +
-+	while (g_input.ticks < MAX_POLL_TICKS &&
++	while (g_input.ticks < max_ticks &&
 +	    (g_input.spmi_active || g_input.touch_active)) {
 +		unsigned tick = g_input.ticks + 1U;
 +		bool trace = tick == 1U || tick == 2U || tick == 5U;
@@ -1793,26 +1888,39 @@ new file mode 100644
 +		poll_module_a_spmi();
 +		poll_module_b_touch();
 +		g_input.ticks = tick;
++		if (busy) {
++			if (tick == 5U && sagit_gic_diag_snapshot != NULL) {
++				sagit_gic_diag_snapshot("input-busy5");
++			}
++			uint64_t start;
++			clock_get_uptime(&start);
++			do {
++				__asm__ volatile("yield");
++				clock_get_uptime(&now);
++			} while (now - start < interval_abs);
++			continue;
++		}
++
++		bool snapshot = trace && sagit_gic_diag_snapshot != NULL;
++		if (snapshot) {
++			sagit_gic_diag_snapshot(tick == 1U ? "input-pre1" :
++			    tick == 2U ? "input-pre2" : "input-pre5");
++		}
 +		if (trace) {
-+			clock_get_uptime(&now);
-+			SAGIT_INPUT_PRINTF("sagit_input wait[%u]: pre-assert abs=%llu\n",
-+			    tick, (unsigned long long)now);
++			trace_input_wait(tick, "pre-assert", 0);
 +		}
 +		wait_result_t armed = assert_wait_timeout((event_t)&g_input, THREAD_UNINT,
 +		    POLL_INTERVAL_MS, NSEC_PER_MSEC);
 +		if (trace) {
-+			/* The wait is armed. Use the nonblocking ramoops writer. */
-+			char line[96];
-+			clock_get_uptime(&now);
-+			snprintf(line, sizeof(line), "sagit_input wait[%u]: pre-block armed=%d abs=%llu\n",
-+			    tick, armed, (unsigned long long)now);
-+			sagit_ramoops_puts(line);
++			trace_input_wait(tick, "pre-block armed", armed);
 +		}
 +		wait_result_t wr = thread_block(THREAD_CONTINUE_NULL);
 +		if (trace) {
-+			clock_get_uptime(&now);
-+			SAGIT_INPUT_PRINTF("sagit_input wait[%u]: wr=%d abs=%llu\n",
-+			    tick, wr, (unsigned long long)now);
++			trace_input_wait(tick, "wr", wr);
++		}
++		if (snapshot) {
++			sagit_gic_diag_snapshot(tick == 1U ? "input-post1" :
++			    tick == 2U ? "input-post2" : "input-post5");
 +		}
 +	}
 +

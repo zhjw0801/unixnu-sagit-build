@@ -158,7 +158,7 @@ cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 echo "== Sagit telemetry, DWC3 console and ladder patches on ilertnost base =="
 cp "$ROOT/rebased/0055-sagit-ramoops-wdt.patch" "$DEV/patches/"
 cp "$ROOT/rebased/0056-sagit-dwc3-console.patch" "$DEV/patches/"
-sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /0056-sagit-dwc3-console/d; /0057-sagit-ufs-ro-probe/d; /0058-sagit-spmi-touch-probe/d; /0059-sagit-mdss-display-probe/d; /v2-extras.patch/d' \
+sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /0056-sagit-dwc3-console/d; /0057-sagit-ufs-ro-probe/d; /0058-sagit-spmi-touch-probe/d; /0059-sagit-mdss-display-probe/d; /v2-extras.patch/d; /sagit-v6-gic.patch/d' \
   "$DEV/patches/xnu/series"
 printf '\n../0055-sagit-ramoops-wdt.patch\n../0056-sagit-dwc3-console.patch\n' >> "$DEV/patches/xnu/series"
 if [ "$SAGIT_INCLUDE_PROBES" = 1 ]; then
@@ -181,6 +181,14 @@ if [ "$LADDER" = "v2-extras.patch" ] && [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
     "$ROOT/rebased/$LADDER" "$DEV/patches/$LADDER"
 else
   cp "$ROOT/rebased/$LADDER" "$DEV/patches/"
+fi
+if [ "$LADDER" != "v2-extras.patch" ] && [ "$SAGIT_ARMCPU_GIC" = 0 ]; then
+  # ArmCpu skips GIC setup in this mode, so the plain ladder also needs the XNU GIC.
+  awk '/^diff --git / {
+    keep = $4 ~ /^b\/(osfmk\/arm64\/(sdm835_gic|sleh)\.c|osfmk\/conf\/files\.arm64|pexpert\/arm\/pe_fiq\.c)$/
+  }
+  keep' "$ROOT/rebased/v2-extras.patch" > "$DEV/patches/sagit-v6-gic.patch"
+  printf "../sagit-v6-gic.patch\n" >> "$DEV/patches/xnu/series"
 fi
 
 RAMROOT_PATCHES=(
@@ -359,6 +367,8 @@ if [ "$STAGE1B_RAMROOT" = 1 ]; then
 fi
 if [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
   BOOT_ARGS="$BOOT_ARGS armcpu-timer-intid=19"
+else
+  BOOT_ARGS="$BOOT_ARGS armcpu-skip-gic=1"
 fi
 if [ "$SAGIT_SMP_CPUS" -gt 1 ]; then
   BOOT_ARGS="$BOOT_ARGS smp=1 cpus=$SAGIT_SMP_CPUS"
@@ -406,6 +416,7 @@ manifest = {
     'inner_initrd': inner_initrd,
     'owned_memory_size': sys.argv[4],
     'armcpu_gic': sys.argv[5] == '1',
+    'armcpu_skip_gic': 'armcpu-skip-gic=1' in sys.argv[2].split(),
     'smp_cpus': int(sys.argv[6]),
     'include_probes': sys.argv[7] == '1',
     'ufs_probe': int(sys.argv[8]),
