@@ -59,9 +59,16 @@ cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 echo "== donor patches: ladder 0006 + reserved-page log mirror 0033 on ilertnost base =="
 cp "$ROOT/rebased/0006-sagit-boot-ladder.patch" "$DEV/patches/0006-sagit-boot-ladder.patch"
 cp "$DONOR/patches/0033-sagit-log-to-reserved-page.patch" "$DEV/patches/"
-sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d' "$DEV/patches/xnu/series"
-printf '\n../0033-sagit-log-to-reserved-page.patch\n../0006-sagit-boot-ladder.patch\n' >> "$DEV/patches/xnu/series"
-tail -6 "$DEV/patches/xnu/series"
+sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /v2-extras.patch/d' "$DEV/patches/xnu/series"
+printf '\n../0033-sagit-log-to-reserved-page.patch\n' >> "$DEV/patches/xnu/series"
+if [ "${V140_VARIANT:-}" = "extra" ]; then
+  cp "$ROOT/rebased/v2-extras.patch" "$DEV/patches/v2-extras.patch"
+  printf '../v2-extras.patch\n' >> "$DEV/patches/xnu/series"
+  echo "V140_VARIANT=extra: ladder + extras 0032 0041 0046 0049 0051 0052 0053 0054"
+else
+  printf '../0006-sagit-boot-ladder.patch\n' >> "$DEV/patches/xnu/series"
+fi
+tail -8 "$DEV/patches/xnu/series"
 
 echo "== IPSW =="
 IPSW_URL="https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw"
