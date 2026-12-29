@@ -468,6 +468,17 @@ fi
 python3 "$STRIPPER" "$KERNEL" "$STAGE/kernel.stripped.macho"
 UNIXNU_SRC="$SRC" python3 "$ADT_GENERATOR" \
   --output "$STAGE/kernel.macho.adt" --unique-chip-id 0x80150001A7FEC139
+if [ "$STAGE3_WAVE2" = 1 ]; then
+  if [ -n "${STAGE3_BOOT_NONCE:-}" ]; then
+    ADT_NONCE_ARGS=(--boot-nonce "$STAGE3_BOOT_NONCE")
+  else
+    ADT_NONCE_ARGS=(--random-nonce)
+  fi
+  python3 "$ROOT/scripts/patch-sagit-adt-security.py" \
+    "$STAGE/kernel.macho.adt" -o "$STAGE/kernel.macho.adt.patched" \
+    "${ADT_NONCE_ARGS[@]}" --report-json "$STAGE/adt-security-report.json"
+  mv "$STAGE/kernel.macho.adt.patched" "$STAGE/kernel.macho.adt"
+fi
 python3 "$ROOT/tools/mksagit-payload-lzma.py" \
   --packer "$PACKER" --image "$STAGE/payload.img" \
   --out "$STAGE/payload.img.lzma" -- \
@@ -494,6 +505,11 @@ for name in names:
 manifest = {'boot_args': sys.argv[2], 'inner_initrd': inner_initrd, 'files': files}
 (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 PY
+if [ "$STAGE3_WAVE2" = 1 ]; then
+  python3 "$ROOT/scripts/check-stage3-closure.py" \
+    --kernel "$KERNEL" --adt "$STAGE/kernel.macho.adt" \
+    --manifest "$STAGE/manifest.json" --target-wave 2 --strict
+fi
 mv "$STAGE/payload.img" "$DEV/out/payload.img"
 if [ "$STAGE1B_RAMROOT" = 1 ]; then
   mv "$STAGE/rootfs.hfs" "$OUT/"
