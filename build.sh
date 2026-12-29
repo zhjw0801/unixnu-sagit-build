@@ -376,7 +376,7 @@ python3 - "$ROOT/unixnu-src/package/UniXNUPkg/Library/UniXNULib/Main.c" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path).read()
-if 'SagitRamoopsReserveAndLog (' in text:
+if 'SagitConfigurePm8998WarmReset (' in text:
     print('Main.c: diagnostics already instrumented')
     sys.exit(0)
 
@@ -437,7 +437,8 @@ SagitRamoopsClean (
   __asm__ volatile ("dsb sy" ::: "memory");
 }
 
-STATIC
+VOID SagitRamoopsReserveAndLog (CONST CHAR8 *Text);
+
 VOID
 SagitRamoopsReserveAndLog (
   IN CONST CHAR8  *Text
@@ -499,7 +500,8 @@ SagitFormatHex32 (
   }
 }
 
-STATIC
+VOID SagitLogHex32 (CONST CHAR8 *Prefix, UINT32 Value);
+
 VOID
 SagitLogHex32 (
   IN CONST CHAR8  *Prefix,
@@ -511,6 +513,84 @@ SagitLogHex32 (
   SagitFormatHex32 (Line, Value);
   SagitRamoopsReserveAndLog (Prefix);
   SagitRamoopsReserveAndLog (Line);
+}
+
+STATIC
+UINT32
+SpmiWriteByte (
+  IN UINT32  Apid,
+  IN UINT8   RegOff,
+  IN UINT8   Val
+  )
+{
+  CONST UINTN  SpmiChnls = 0x08400000UL;
+  CONST UINTN  ChBase = SpmiChnls + 0x8000UL * Apid;
+  UINT32       Status;
+  UINT32       Poll;
+
+  *(volatile UINT32 *)(ChBase + 0x10UL) = (UINT32)Val;
+  __asm__ volatile ("dsb sy" ::: "memory");
+  // EXT_WRITEL (opcode 0), priority 0, one byte (count minus one = 0).
+  *(volatile UINT32 *)(ChBase + 0x00UL) = ((UINT32)RegOff << 4);
+  __asm__ volatile ("dsb sy" ::: "memory");
+
+  for (Poll = 0; Poll < 100000U; ++Poll) {
+    Status = *(volatile UINT32 *)(ChBase + 0x08UL);
+    if ((Status & 1U) != 0U) {
+      return ((Status & 0x0EU) == 0U) ? 0U : Status;
+    }
+  }
+
+  return 0xFFFFFFFFU;
+}
+
+STATIC
+VOID
+SagitConfigurePm8998WarmReset (
+  VOID
+  )
+{
+  CONST UINTN  SpmiCore = 0x0800F000UL;
+  CONST UINTN  SpmiCnfg = 0x0800A000UL;
+  UINT32       Apid;
+  UINT32       Entry;
+  UINT32       Status;
+  UINT32       EnableStatus;
+  CHAR8        Error[] = "EDK2: spmi_warm=err status=0x00000000 apid=0x";
+
+  for (Apid = 0; Apid < 512U; ++Apid) {
+    Entry = *(volatile UINT32 *)(SpmiCore + 0x800UL + 4UL * Apid);
+    // PM8998 PON is SID 0, peripheral 0x08. APPS owns EE 0.
+    if ((((Entry >> 8) & 0xFFFU) == 0x008U) &&
+        ((*(volatile UINT32 *)(SpmiCnfg + 0x700UL + 4UL * Apid) & 7U) == 0U))
+    {
+      break;
+    }
+  }
+
+  Status = 0xFFFFFFFEU; // No APPS-owned PON channel.
+  if (Apid < 512U) {
+    Status = SpmiWriteByte (Apid, 0x5BU, 0x00U); // Disable S2_RESET_EN.
+    if (Status == 0U) {
+      gST->BootServices->Stall (200);
+      Status = SpmiWriteByte (Apid, 0x5AU, 0x01U); // Select WARM_RESET.
+      // Restore S2_RESET_EN even after a completed write reports an error.
+      // A timeout leaves the channel's command in an unknown state.
+      if (Status != 0xFFFFFFFFU) {
+        EnableStatus = SpmiWriteByte (Apid, 0x5BU, 0x80U);
+        if (Status == 0U) {
+          Status = EnableStatus;
+        }
+      }
+    }
+  }
+
+  if (Status == 0U) {
+    SagitLogHex32 ("EDK2: spmi_warm=ok apid=0x", Apid);
+  } else {
+    SagitFormatHex32 (Error + sizeof ("EDK2: spmi_warm=err status=0x") - 1U, Status);
+    SagitLogHex32 (Error, Apid);
+  }
 }
 
 STATIC
@@ -580,8 +660,9 @@ DiagStage (
   )
 {
   if (Stage == 1U) {
-    SagitArmWatchdog (30);
     SagitRamoopsReserveAndLog ("\n=== SAGIT-EDK2-UNIXNU-START ===\n");
+    SagitConfigurePm8998WarmReset ();
+    SagitArmWatchdog (30);
   } else if (Stage == 5U) {
     SagitArmWatchdog (30);
   }
@@ -629,6 +710,33 @@ for old, new in pairs:
     text = text.replace(old, new, 1)
 open(path, 'w').write(text)
 print('Main.c: stage diagnostics instrumented')
+PY
+python3 - "$ROOT/unixnu-src/package/UniXNUPkg/Library/UniXNULib/Boot.c" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+if 'SagitRamoopsReserveAndLog' not in text:
+    include = '#include <Protocol/UniXNULoader.h>\n'
+    call = '    Status = RunXnu (Config, Entry, Fdt, FdtSize, Initrd, InitrdSize);\n'
+    for anchor in (include, call):
+        if text.count(anchor) != 1:
+            sys.exit('Boot.c: expected one anchor: ' + anchor.strip())
+
+    text = text.replace(include, include + '''
+extern VOID SagitRamoopsReserveAndLog (CONST CHAR8 *Text);
+extern VOID SagitLogHex32 (CONST CHAR8 *Prefix, UINT32 Value);
+''', 1)
+    text = text.replace(call, r'''    CHAR8  StatusPrefix[sizeof ("EDK2: RunXnu status=0x00000000")];
+
+    SagitRamoopsReserveAndLog ("EDK2: RunXnu enter\n");
+    Status = RunXnu (Config, Entry, Fdt, FdtSize, Initrd, InitrdSize);
+    AsciiSPrint (StatusPrefix, sizeof (StatusPrefix), "EDK2: RunXnu status=0x%08x", (UINT32)((UINT64)Status >> 32));
+    SagitLogHex32 (StatusPrefix, (UINT32)Status);
+''', 1)
+    open(path, 'w').write(text)
+    print('Boot.c: RunXnu diagnostics instrumented')
+else:
+    print('Boot.c: RunXnu diagnostics already instrumented')
 PY
 python3 - "$DSC" "$FDF" <<'PY'
 import re
