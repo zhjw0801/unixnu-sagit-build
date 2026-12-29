@@ -6,6 +6,17 @@ SRC="$ROOT/unixnu-src"
 DEV="$ROOT/unixnu-sagit"
 DONOR="$ROOT/unixnu-sagit-donor"
 PREFIX=/opt/unixnu-linux
+BUILD="$SRC/out/sagit/ios-16.7.16-20H392/sagit"
+if [ "${V140_VARIANT:-}" = extra ]; then
+  STAGE1B_RAMROOT="${STAGE1B_RAMROOT:-1}"
+else
+  STAGE1B_RAMROOT="${STAGE1B_RAMROOT:-0}"
+fi
+case "$STAGE1B_RAMROOT" in
+  0|1) ;;
+  *) echo "STAGE1B_RAMROOT must be 0 or 1" >&2; exit 2 ;;
+esac
+export DONOR
 export TMPDIR="${RUNNER_TEMP:-/tmp}"
 export UNIXNU_TOOLCHAIN="$PREFIX"
 
@@ -69,6 +80,87 @@ else
   LADDER=0006-sagit-boot-ladder.patch
 fi
 cp "$ROOT/rebased/$LADDER" "$DEV/patches/"
+
+RAMROOT_PATCHES=(
+  0034-sagit-ramblock-personality.patch
+  0035-sagit-hfs-register.patch
+  0036-sagit-root-media-match.patch
+  0040-sagit-no-mockfs-mountroot.patch
+)
+for patch in "${RAMROOT_PATCHES[@]}"; do
+  sed -i "\|^../$patch$|d" "$DEV/patches/xnu/series"
+done
+
+python3 - "$DEV" "$STAGE1B_RAMROOT" <<'PY'
+from pathlib import Path
+import re
+import sys
+import tomllib
+
+device = Path(sys.argv[1])
+enabled = sys.argv[2] == "1"
+builders = (
+    "build-sagit-ramblock-stub.py",
+    "build-source-storage-arm64.py",
+    "build-sagit-hfs.py",
+)
+board = device / "board.toml"
+text = board.read_text()
+for script in builders:
+    text = re.sub(rf'^[ \t]*"{re.escape(script)}",[ \t]*\n', "", text, flags=re.MULTILINE)
+if enabled:
+    anchor = '  "component:RamBlock",\n'
+    if text.count(anchor) != 1:
+        raise SystemExit(f"{board}: expected one component:RamBlock archive entry")
+    text = text.replace(anchor, anchor + "".join(f'  "{script}",\n' for script in builders))
+tomllib.loads(text)
+board.write_text(text)
+
+config = device / "configs/sagit_defconfig"
+text = config.read_text()
+text, count = re.subn(r"^CONFIG_XNU_NATIVE_RAM_BLOCK=[ny]$",
+                      f"CONFIG_XNU_NATIVE_RAM_BLOCK={'y' if enabled else 'n'}",
+                      text, flags=re.MULTILINE)
+if count != 1 or "CONFIG_XNU_NATIVE_UFS=n" not in text.splitlines():
+    raise SystemExit(f"{config}: expected one RAM block toggle and native UFS disabled")
+config.write_text(text)
+PY
+
+if [ "$STAGE1B_RAMROOT" = 1 ]; then
+  echo "== Stage 1B RAM-root archives and XNU patches =="
+  install -d "$DEV/scripts" "$DEV/overlay"
+  install -m 0644 "$ROOT/scripts/"*.py "$DEV/scripts/"
+  cp -a "$ROOT/overlay/hfs-stub" "$DEV/overlay/"
+  for patch in "${RAMROOT_PATCHES[@]}"; do
+    cp "$ROOT/rebased/$patch" "$DEV/patches/"
+    printf '../%s\n' "$patch" >> "$DEV/patches/xnu/series"
+  done
+
+  # 8542980d passes extra linker flags to LD_KERNEL_ARCHIVES. Feed the
+  # same archive files into its XNU_EXTERNAL_KERNEL_ARCHIVES make argument.
+  python3 - "$SRC/scripts/build-xnu-4k-baseline.sh" <<'PY'
+from pathlib import Path
+import sys
+
+baseline = Path(sys.argv[1])
+text = baseline.read_text()
+anchor = '  EXTRA_MAKE_ARGS+=("XNU_EXTERNAL_KERNEL_ARCHIVES=$KERNEL_ARCHIVE_DEPENDENCIES")'
+entry = '  KERNEL_ARCHIVE_DEPENDENCIES="$KERNEL_ARCHIVE_DEPENDENCIES ${XNU_EXTRA_ARCHIVE_DEPENDENCIES:-}"'
+if text.count(anchor) != 1:
+    raise SystemExit(f"{baseline}: expected the pinned XNU archive dependency argument")
+if entry not in text:
+    baseline.write_text(text.replace(anchor, entry + "\n" + anchor))
+PY
+  export XNU_SOURCE_STORAGE=1
+  ARCHIVES=(
+    "$BUILD/tree/build/source-storage-arm64/libSourceStorage.a"
+    "$BUILD/tree/build/ram-block/libRamBlock.a"
+    "$BUILD/tree/build/hfs-src-arm64/libHfsSource.a"
+  )
+  printf -v XNU_EXTRA_LD_ARCHIVES ' -Wl,-force_load,%s' "${ARCHIVES[@]}"
+  printf -v XNU_EXTRA_ARCHIVE_DEPENDENCIES ' %s' "${ARCHIVES[@]}"
+  export XNU_EXTRA_LD_ARCHIVES XNU_EXTRA_ARCHIVE_DEPENDENCIES
+fi
 printf '../%s\n' "$LADDER" >> "$DEV/patches/xnu/series"
 tail -8 "$DEV/patches/xnu/series"
 
@@ -106,7 +198,7 @@ echo "== XNU kernel (xiahaor build script on ilertnost base) =="
 cd "$ROOT"
 mkdir -p "$DEV/tools"
 # - drop pre-created tree/patches/libpthread (8542980d resolver links it; mkdir makes _link fail)
-# - drop XNU_SOURCE_STORAGE / XNU_EXTRA_LD_ARCHIVES (they belong to the absent HFS/storage archives)
+# - use the archive selection from this entry point
 # - keep the corrected OS profile installed above and select the device explicitly
 sed -e '\|tree/patches/libpthread|d' \
     -e '/^export XNU_SOURCE_STORAGE=/d' -e '/^export XNU_EXTRA_LD_ARCHIVES=/d' \
@@ -117,16 +209,27 @@ sed -e '\|tree/patches/libpthread|d' \
 bash -n "$DEV/tools/build-xnu-sagit.ci.sh"
 SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"
 
-echo "== Stage 1A payload (no inner initrd) =="
+echo "== Sagit payload (STAGE1B_RAMROOT=$STAGE1B_RAMROOT) =="
+packages=()
 if ! command -v mkfs.fat >/dev/null; then
+  packages+=(dosfstools)
+fi
+if [ "$STAGE1B_RAMROOT" = 1 ] &&
+   { ! command -v mkfs.hfsplus >/dev/null || ! command -v fsck.hfsplus >/dev/null; }; then
+  packages+=(hfsprogs)
+fi
+if [ "${#packages[@]}" -ne 0 ]; then
   sudo apt-get update -qq
-  sudo apt-get install -y --no-install-recommends dosfstools
+  sudo apt-get install -y --no-install-recommends "${packages[@]}"
 fi
 
-BUILD="$SRC/out/sagit/ios-16.7.16-20H392/sagit"
 OUT="$BUILD/kernel"
 KERNEL="$OUT/kernel.macho"
 if [ ! -s "$KERNEL" ]; then
+  if [ "$STAGE1B_RAMROOT" = 1 ]; then
+    echo "Stage 1B requires the completed prelinked kernel at $KERNEL" >&2
+    exit 1
+  fi
   KERNEL="$BUILD/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
   echo "Prelinked kernel missing. Packaging the native .noctf fallback at $KERNEL." >&2
 fi
@@ -135,34 +238,52 @@ STRIPPER="$DONOR/tools/strip-prelinked-kernel.py"
 [ -f "$STRIPPER" ] || { echo "Kernel repacker missing at $STRIPPER" >&2; exit 1; }
 
 mkdir -p "$OUT" "$DEV/out"
-STAGE="$(mktemp -d "$DEV/out/.stage1a.XXXXXX")"
+STAGE="$(mktemp -d "$OUT/.payload.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 BOOT_ARGS="-v -enable_kprintf_spam debug=0x14e sagit_wdt=25"
+ADT_GENERATOR="$DEV/tools/make-sagit-adt.py"
+PACKER="$DEV/tools/mksagit-payload.py"
+INITRD=()
+if [ "$STAGE1B_RAMROOT" = 1 ]; then
+  bash "$ROOT/tools/build-rootfs-hfs.sh" "$STAGE/rootfs.hfs"
+  ADT_GENERATOR="$DONOR/tools/make-sagit-adt.py"
+  PACKER="$DONOR/tools/mksagit-payload.py"
+  INITRD=(--initrd "$STAGE/rootfs.hfs")
+fi
 python3 "$STRIPPER" "$KERNEL" "$STAGE/kernel.stripped.macho"
-UNIXNU_SRC="$SRC" python3 "$DEV/tools/make-sagit-adt.py" \
+UNIXNU_SRC="$SRC" python3 "$ADT_GENERATOR" \
   --output "$STAGE/kernel.macho.adt" --unique-chip-id 0x80150001A7FEC139
 python3 "$ROOT/tools/mksagit-payload-lzma.py" \
-  --packer "$DEV/tools/mksagit-payload.py" --image "$STAGE/payload.img" \
+  --packer "$PACKER" --image "$STAGE/payload.img" \
   --out "$STAGE/payload.img.lzma" -- \
   --kernel "$STAGE/kernel.stripped.macho" --adt "$STAGE/kernel.macho.adt" \
-  --size-mib 56 --timeout 3 --args="$BOOT_ARGS"
+  --size-mib 56 --timeout 3 --args="$BOOT_ARGS" "${INITRD[@]}"
 
-python3 - "$STAGE" "$BOOT_ARGS" <<'PY'
+python3 - "$STAGE" "$BOOT_ARGS" "$STAGE1B_RAMROOT" <<'PY'
 import hashlib
 import json
 import sys
 from pathlib import Path
 
 stage = Path(sys.argv[1])
+inner_initrd = sys.argv[3] == '1'
+names = ['kernel.stripped.macho', 'kernel.macho.adt', 'payload.img', 'payload.img.lzma']
+if inner_initrd:
+    names.append('rootfs.hfs')
 files = {}
-for name in ('kernel.stripped.macho', 'kernel.macho.adt', 'payload.img', 'payload.img.lzma'):
+for name in names:
     artifact = stage / name
     with artifact.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     files[name] = {'sha256': digest, 'bytes': artifact.stat().st_size}
-manifest = {'boot_args': sys.argv[2], 'inner_initrd': False, 'files': files}
+manifest = {'boot_args': sys.argv[2], 'inner_initrd': inner_initrd, 'files': files}
 (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 PY
 mv "$STAGE/payload.img" "$DEV/out/payload.img"
+if [ "$STAGE1B_RAMROOT" = 1 ]; then
+  mv "$STAGE/rootfs.hfs" "$OUT/"
+else
+  rm -f "$OUT/rootfs.hfs"
+fi
 mv "$STAGE"/{kernel.stripped.macho,kernel.macho.adt,payload.img.lzma,manifest.json} "$OUT/"
 cat "$OUT/manifest.json"
