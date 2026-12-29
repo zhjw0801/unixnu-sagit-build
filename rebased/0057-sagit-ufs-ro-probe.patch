@@ -151,7 +151,7 @@ diff --git a/osfmk/arm64/sagit_ufs_ro_probe.c b/osfmk/arm64/sagit_ufs_ro_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_ufs_ro_probe.c
-@@ -0,0 +1,1485 @@
+@@ -0,0 +1,1509 @@
 +/*
 + * Clean-room, opt-in, strictly read-only MSM8998 UFSHCI warm-link probe.
 + * Hardware addresses, offsets, and bit positions come from the Mi 6 Stage 2C
@@ -957,6 +957,11 @@ new file mode 100644
 +			ctx->cmds_rejected++;
 +			return false;
 +		}
++		if (dd == SAGIT_UFS_DD_NONE &&
++		    (req[1] != 0U || ufs_get_be32(req + 12) != 0U)) {
++			ctx->cmds_rejected++;
++			return false;
++		}
 +	} else if (req[0] == UFS_UPIU_QUERY_REQ) {
 +		if (dd != SAGIT_UFS_DD_NONE ||
 +		    !sagit_ufs_query_allowed(req[5], req[12], req[13], req[14], req[15])) {
@@ -1177,8 +1182,27 @@ new file mode 100644
 +		return false;
 +	}
 +	if (resp[0] != UFS_UPIU_RESPONSE || resp[6] != 0U) {
-+		UFS_LOG_LINE(ctx, "sagit_ufs: SCSI lun=%u op=%#x bad resp type=%#x resp=%#x",
-+		    lun, cdb[0], resp[0], resp[6]);
++		uint16_t dslen = ufs_get_be16(resp + 10);
++		UFS_LOG_LINE(ctx,
++		    "sagit_ufs: SCSI lun=%u op=%#x bad resp type=%#x fl=%#x lun=%#x tag=%#x cs=%#x resp=%#x st=%#x ehs=%#x dslen=%u res=%#x",
++		    lun, cdb[0], resp[0], resp[1], resp[2], resp[3], resp[4],
++		    resp[6], resp[7], resp[8], (unsigned)dslen, ufs_get_be32(resp + 12));
++		if (dslen >= 2U && (size_t)dslen <= UFS_UCD_UPIU_BYTES - 32U) {
++			uint16_t slen = ufs_get_be16(resp + 32);
++			size_t show = slen < 18U ? slen : 18U;
++			if (show > (size_t)(dslen - 2U)) {
++				show = (size_t)(dslen - 2U);
++			}
++			char hex[18 * 2 + 1];
++			static const char hx[] = "0123456789abcdef";
++			for (size_t i = 0; i < show; i++) {
++				hex[i * 2] = hx[resp[34 + i] >> 4];
++				hex[i * 2 + 1] = hx[resp[34 + i] & 0x0fU];
++			}
++			hex[show * 2] = '\0';
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun=%u op=%#x resp_sense[%u]=%s",
++			    lun, cdb[0], (unsigned)slen, hex);
++		}
 +		return false;
 +	}
 +	uint8_t status = resp[7];
@@ -1416,8 +1440,8 @@ new file mode 100644
 +		uint8_t tur_cdb[6] = { UFS_SCSI_TUR, 0U, 0U, 0U, 0U, 0U };
 +		if (!ufs_scsi_exec(ctx, lun, tur_cdb, sizeof(tur_cdb), 0U,
 +		    SAGIT_UFS_DD_NONE, NULL, NULL)) {
-+			UFS_LOG_LINE(ctx, "sagit_ufs: lun%u TUR failed", lun);
-+			continue;
++			/* Diagnostic only: do not abort read-only discovery on TUR failure. */
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun%u TUR failed (continuing RO probe)", lun);
 +		}
 +
 +		uint8_t inq_cdb[6] = { UFS_SCSI_INQUIRY, 0U, 0U, 0U, 96U, 0U };

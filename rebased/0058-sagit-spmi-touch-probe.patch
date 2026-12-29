@@ -13,7 +13,7 @@ diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_input_probe.c
-@@ -0,0 +1,1729 @@
+@@ -0,0 +1,1745 @@
 +/*
 + * Clean-room read-only PM8998 SPMI button probe and BLSP1 QUP5 I2C
 + * Synaptics DSX RMI4 touch probe for Xiaomi Mi 6 (sagit, MSM8998).
@@ -342,6 +342,10 @@ new file mode 100644
 +	}
 +	if (ch->faulted) {
 +		return SPMI_ERR_FAULT;
++	}
++	if (obs_ops->read32(ch->io_ctx, SPMI_OBS_STATUS) == UINT32_MAX) {
++		ch->faulted = true;
++		return SPMI_ERR_BUS;
 +	}
 +
 +	uint32_t cmd = SPMI_CMD_EXT_READL | ((uint32_t)reg_off << 4) | (count - 1U);
@@ -1305,6 +1309,9 @@ new file mode 100644
 +	vm_offset_t pa = (vm_offset_t)(SPMI_OBSRVR_PA +
 +	    SPMI_APID_STRIDE * (uint32_t)ch->apid +
 +	    SPMI_EE_STRIDE * SPMI_EE_APPS);
++	SAGIT_INPUT_PRINTF("sagit_input M0: ppid=0x%03x apid=%u owner=%u mapping obs pa=0x%llx\n",
++	    (unsigned)ppid, (unsigned)ch->apid, (unsigned)ch->owner,
++	    (unsigned long long)pa);
 +	if (!xnu_map_mmio(mmio, pa, SPMI_OBSRVR_PAGE_SIZE)) {
 +		SAGIT_INPUT_PRINTF("sagit_input M0: ppid=0x%03x obs map failed pa=0x%llx\n",
 +		    (unsigned)ppid, (unsigned long long)pa);
@@ -1328,7 +1335,14 @@ new file mode 100644
 +	uint32_t ver = mmio_read32(&core_mmio, 0x00U);
 +	int rc = sagit_spmi_build_map(&g_input.spmi_map, &g_mmio_ops, &core_mmio,
 +	    &g_mmio_ops, &cnfg_mmio);
-+	SAGIT_INPUT_PRINTF("sagit_input M0: SPMI core_ver=0x%08x map_rc=%d\n", ver, rc);
++	unsigned mapped_apids = 0U;
++	for (uint32_t p = 0U; p < SPMI_PPID_SPACE; p++) {
++		if (g_input.spmi_map.apid_plus1[p] != 0U) {
++			mapped_apids++;
++		}
++	}
++	SAGIT_INPUT_PRINTF("sagit_input M0: SPMI core_ver=0x%08x map_rc=%d apids=%u\n",
++	    ver, rc, mapped_apids);
 +	if (rc != SPMI_OK) {
 +		return;
 +	}
@@ -1338,6 +1352,8 @@ new file mode 100644
 +	bool has_g6 = init_spmi_channel(PM8998_PPID_GPIO6, &g_input.obs_gpio6_mmio, &g_input.ch_gpio6);
 +
 +	if (has_pon) {
++		uint32_t pre_st = mmio_read32(&g_input.obs_pon_mmio, SPMI_OBS_STATUS);
++		SAGIT_INPUT_PRINTF("sagit_input M0: PON obs pre_st=0x%08x; reading regs\n", pre_st);
 +		uint8_t type = 0, sub = 0, sts = 0, pull = 0;
 +		int rt = sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops, PMIC_REG_TYPE, &type, 1U);
 +		int rs = sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops, PMIC_REG_SUBTYPE, &sub, 1U);
@@ -1688,8 +1704,8 @@ new file mode 100644
 +	(void)parameter;
 +	(void)result;
 +
-+	probe_module_a_spmi();
 +	probe_module_b_touch();
++	probe_module_a_spmi();
 +
 +	if (!g_input.spmi_active && !g_input.touch_active) {
 +		SAGIT_INPUT_PRINTF("sagit_input: no active input module; thread exiting\n");
