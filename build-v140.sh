@@ -266,11 +266,12 @@ STRIPPER="$DONOR/tools/strip-prelinked-kernel.py"
 mkdir -p "$OUT" "$DEV/out"
 STAGE="$(mktemp -d "$OUT/.payload.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
-BOOT_ARGS="-v -enable_kprintf_spam debug=0x14e sagit_wdt=25"
+BOOT_ARGS="-v -enable_kprintf_spam debug=0x14e sagit_wdt=31"
 ADT_GENERATOR="$DEV/tools/make-sagit-adt.py"
 PACKER="$DEV/tools/mksagit-payload.py"
 INITRD=()
 if [ "$STAGE1B_RAMROOT" = 1 ]; then
+  BOOT_ARGS="$BOOT_ARGS rd=md0"
   bash "$ROOT/tools/build-rootfs-hfs.sh" "$STAGE/rootfs.hfs"
   ADT_GENERATOR="$DONOR/tools/make-sagit-adt.py"
   PACKER="$DONOR/tools/mksagit-payload.py"
