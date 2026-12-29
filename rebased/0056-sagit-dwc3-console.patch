@@ -16,7 +16,7 @@ diff --git a/osfmk/arm64/sagit_dwc3_console.c b/osfmk/arm64/sagit_dwc3_console.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_dwc3_console.c
-@@ -0,0 +1,1182 @@
+@@ -0,0 +1,1334 @@
 +/*
 + * Polled MSM8998 USB2 device console for the Sagit XNU bring-up.
 + * Register and board data are from the Stage 2A hardware specification.
@@ -37,6 +37,7 @@ new file mode 100644
 +#include <string.h>
 +#include <mach/clock_types.h>
 +#include <machine/machine_routines.h>
++#include <pexpert/pexpert.h>
 +#include <vm/pmap.h>
 +#include <vm/vm_map.h>
 +
@@ -45,6 +46,7 @@ new file mode 100644
 +enum {
 +	GCC_BASE = 0x00100000,   GCC_SIZE = 0x94000,
 +	SMMU_BASE = 0x01680000,  SMMU_SIZE = 0x10000,
++	SMMU2_BASE = 0x016c0000, SMMU2_SIZE = 0x1000,
 +	TCSR_BASE = 0x01fcb000,  TCSR_CLAMP = 0x24c,
 +	CORE_BASE = 0x0a800000,  CORE_SIZE = 0x10000,
 +	SCRATCH_BASE = 0x0a8f8000, SCRATCH_USB = 0x800,
@@ -92,6 +94,7 @@ new file mode 100644
 +
 +enum {
 +	TX_SIZE = 0x40000, RX_SIZE = 0x1000,
++	DMA_SIZE = 0x10000U, DMA_PAGE = 0x1000,
 +	EVENT_OFFSET = 0x1000, EVENT_SIZE = 0x1000,
 +	TRB_OFFSET = 0x2000, TRB_STRIDE = 0x100,
 +	SETUP_OFFSET = 0x2500, CONTROL_OFFSET = 0x2600,
@@ -100,10 +103,25 @@ new file mode 100644
 +	COMMAND_LIMIT = 128, DUMP_LIMIT = 4096,
 +};
 +
++enum {
++	SMMU_SCR0 = 0x00, SMMU_ID0 = 0x20, SMMU_ID1 = 0x24, SMMU_ID2 = 0x28,
++	SMMU_SGFAR = 0x40, SMMU_SGFSR = 0x48, SMMU_SGFSYNR0 = 0x50, SMMU_SGFSYNR1 = 0x54,
++	SMMU_SMR = 0x800, SMMU_S2CR = 0xc00, SMMU_MAX_SMRG = 128,
++	SMMU_USB_STREAM = 0x1400,
++};
++
++_Static_assert(SMMU_S2CR + sizeof(uint32_t) * SMMU_MAX_SMRG <= SMMU2_SIZE,
++    "SMMU stream registers must fit in the anoc2 mapping");
++
 +enum smmu_mode {
 +	SMMU_TRANSLATE = 0, SMMU_BYPASS = 1, SMMU_FAULT = 2,
 +	SMMU_UNMATCHED_BYPASS = 3, SMMU_UNMATCHED_FAULT = 4,
 +	SMMU_GLOBAL_BYPASS = 5, SMMU_UNSAFE = 6,
++};
++
++struct smmu_info {
++	unsigned matches;
++	int free_slot;
 +};
 +
 +enum control_stage {
@@ -123,7 +141,8 @@ new file mode 100644
 +	bool active;
 +};
 +
-+static uint8_t g_sagit_dwc3_dma[0x10000] __attribute__((aligned(0x10000)));
++static uint8_t g_sagit_dwc3_dma_raw[DMA_SIZE * 2] __attribute__((aligned(0x1000)));
++static uint8_t *g_sagit_dwc3_dma;
 +static uint8_t tx_ring[TX_SIZE];
 +static uint8_t rx_ring[RX_SIZE];
 +
@@ -134,6 +153,9 @@ new file mode 100644
 +static struct {
 +	volatile uint32_t *core;
 +	volatile uint32_t *wdt;
++	volatile uint32_t *smmu1;
++	volatile uint32_t *smmu2;
++	uint32_t smmu1_last_gfsr, smmu2_last_gfsr;
 +	uint32_t dma_pa;
 +	unsigned event_buffers, event_pos;
 +	enum smmu_mode smmu_mode;
@@ -298,42 +320,77 @@ new file mode 100644
 +	return (volatile uint32_t *)ml_io_map_unmappable(address, size, VM_WIMG_IO);
 +}
 +
-+static enum smmu_mode
-+probe_smmu(volatile uint32_t *smmu)
++static unsigned long long
++smmu_fault_address(volatile uint32_t *smmu)
 +{
-+	uint32_t scr0 = reg_read(smmu, 0);
-+	uint32_t id0 = reg_read(smmu, 0x20);
-+	unsigned matches = 0;
-+	enum smmu_mode mode = (scr0 & BIT(10)) ? SMMU_UNMATCHED_FAULT :
-+	    SMMU_UNMATCHED_BYPASS;
++	uint32_t low = reg_read(smmu, SMMU_SGFAR);
++	uint32_t high = reg_read(smmu, SMMU_SGFAR + 4);
++	return ((unsigned long long)high << 32) | low;
++}
 +
-+	printf("sagit_dwc3 M0: SMMU SCR0=%#x ID0=%#x\n", scr0, id0);
-+	if (scr0 == UINT32_MAX || id0 == UINT32_MAX) {
-+		printf("sagit_dwc3 M0: SMMU registers unreadable, smmu_mode=%u\n",
-+		    (unsigned)SMMU_UNSAFE);
-+		return SMMU_UNSAFE;
++static enum smmu_mode
++probe_smmu(const char *name, volatile uint32_t *smmu, struct smmu_info *info)
++{
++	unsigned valid_count = 0;
++	enum smmu_mode mode = SMMU_UNSAFE;
++	*info = (struct smmu_info){ .free_slot = -1 };
++	if (smmu == NULL) {
++		printf("sagit_dwc3 M0: %s SMMU mapping unavailable\n", name);
++		goto summary;
 +	}
-+	for (unsigned i = 0; i < (id0 & 0xff); i++) {
-+		uint32_t smr = reg_read(smmu, 0x800 + 4 * i);
-+		uint32_t mask = (smr >> 16) & 0x7fff;
-+		if ((smr & BIT(31)) == 0 || ((smr ^ 0x1400) & 0xffff & ~mask) != 0) {
++
++	uint32_t scr0 = reg_read(smmu, SMMU_SCR0);
++	uint32_t id0 = reg_read(smmu, SMMU_ID0);
++	printf("sagit_dwc3 M0: %s SCR0=%#x ID0=%#x ID1=%#x ID2=%#x\n",
++	    name, scr0, id0, reg_read(smmu, SMMU_ID1), reg_read(smmu, SMMU_ID2));
++	printf("sagit_dwc3 M0: %s sGFAR=%#llx sGFSR=%#x sGFSYNR0=%#x sGFSYNR1=%#x\n",
++	    name, smmu_fault_address(smmu), reg_read(smmu, SMMU_SGFSR),
++	    reg_read(smmu, SMMU_SGFSYNR0), reg_read(smmu, SMMU_SGFSYNR1));
++	if (scr0 == UINT32_MAX || id0 == UINT32_MAX) {
++		printf("sagit_dwc3 M0: %s SMMU registers unreadable\n", name);
++		goto summary;
++	}
++	unsigned num_smrg = id0 & 0xff;
++	bool truncated = num_smrg > SMMU_MAX_SMRG;
++	if (truncated) {
++		printf("sagit_dwc3 M0: %s warning: NUMSMRG=%u capped at %u\n",
++		    name, num_smrg, (unsigned)SMMU_MAX_SMRG);
++		num_smrg = SMMU_MAX_SMRG;
++	}
++	mode = (scr0 & BIT(10)) ? SMMU_UNMATCHED_FAULT : SMMU_UNMATCHED_BYPASS;
++	for (unsigned i = 0; i < num_smrg; i++) {
++		uint32_t smr = reg_read(smmu, SMMU_SMR + 4 * i);
++		if ((smr & BIT(31)) == 0) {
++			if (info->free_slot < 0) {
++				info->free_slot = (int)i;
++			}
 +			continue;
 +		}
-+		uint32_t s2cr = reg_read(smmu, 0xc00 + 4 * i);
++		uint32_t s2cr = reg_read(smmu, SMMU_S2CR + 4 * i);
++		printf("sagit_dwc3 M0: %s SMR[%u]=%#x S2CR[%u]=%#x\n", name, i, smr, i, s2cr);
++		valid_count++;
++		uint32_t mask = (smr >> 16) & 0x7fff;
++		if (((smr ^ SMMU_USB_STREAM) & 0xffff & ~mask) != 0) {
++			continue;
++		}
 +		unsigned type = (s2cr >> 16) & 3;
-+		printf("sagit_dwc3 M0: SMR[%u]=%#x S2CR=%#x\n", i, smr, s2cr);
-+		matches++;
++		info->matches++;
 +		mode = type <= SMMU_FAULT ? (enum smmu_mode)type : SMMU_UNSAFE;
 +	}
-+	if (matches == 0) {
-+		printf("sagit_dwc3 M0: no SMR match for stream 0x1400\n");
-+	} else if (matches > 1) {
-+		mode = SMMU_UNSAFE;
++	if (info->matches == 0) {
++		printf("sagit_dwc3 M0: %s no SMR match for stream %#x in scanned entries\n",
++		    name, (unsigned)SMMU_USB_STREAM);
 +	}
 +	if (scr0 & BIT(0)) {
 +		mode = SMMU_GLOBAL_BYPASS;
++	} else if (info->matches > 1 || truncated) {
++		/* A partial table cannot establish a unique match or a safe miss. */
++		mode = SMMU_UNSAFE;
 +	}
-+	printf("sagit_dwc3 M0: smmu_mode=%u matches=%u\n", (unsigned)mode, matches);
++
++summary:
++	printf("sagit_dwc3 M0: %s valid_count=%u free_slot=%d matches=%u smmu_mode=%u\n",
++	    name, valid_count, info->free_slot, info->matches, (unsigned)mode);
 +	return mode;
 +}
 +
@@ -342,6 +399,73 @@ new file mode 100644
 +{
 +	return mode == SMMU_BYPASS || mode == SMMU_GLOBAL_BYPASS ||
 +	       mode == SMMU_UNMATCHED_BYPASS;
++}
++
++static bool
++allow_smmu_dma(int policy, const struct smmu_info *info)
++{
++	if (smmu_dma_safe(usb.smmu_mode)) {
++		return true;
++	}
++	if (usb.smmu_mode != SMMU_UNMATCHED_FAULT) {
++		return false;
++	}
++	if (policy == 1) {
++		printf("sagit_dwc3: boot-arg sagit_dwc3_smmu=1 allowing DMA despite anoc1 smmu_mode=4\n");
++		return true;
++	}
++	if (policy != 2 || info->matches != 0 || info->free_slot < 0 || usb.smmu1 == NULL) {
++		return false;
++	}
++
++	unsigned slot = (unsigned)info->free_slot;
++	uint32_t bypass = (unsigned)SMMU_BYPASS << 16;
++	uint32_t valid_stream = BIT(31) | SMMU_USB_STREAM;
++	/* reg_write executes dsb sy before each readback or following write. */
++	reg_write(usb.smmu1, SMMU_S2CR + 4 * slot, bypass);
++	uint32_t s2cr = reg_read(usb.smmu1, SMMU_S2CR + 4 * slot);
++	if ((s2cr & 0x3ffffU) != bypass) {
++		printf("sagit_dwc3: anoc1 S2CR[%u] readback mismatch: got %#x expected %#x\n",
++		    slot, s2cr, bypass);
++		return false;
++	}
++	reg_write(usb.smmu1, SMMU_SMR + 4 * slot, valid_stream);
++	uint32_t smr = reg_read(usb.smmu1, SMMU_SMR + 4 * slot);
++	if ((smr & 0x8000ffffU) != valid_stream) {
++		printf("sagit_dwc3: anoc1 SMR[%u] readback mismatch: got %#x expected %#x\n",
++		    slot, smr, valid_stream);
++		return false;
++	}
++	printf("sagit_dwc3: anoc1 bypass installed at slot %u S2CR=%#x SMR=%#x\n", slot, s2cr, smr);
++	usb.smmu_mode = SMMU_BYPASS;
++	return true;
++}
++
++static void
++log_smmu_faults(const char *tag)
++{
++	volatile uint32_t *const smmus[] = { usb.smmu1, usb.smmu2 };
++	for (unsigned i = 0; i < sizeof(smmus) / sizeof(smmus[0]); i++) {
++		volatile uint32_t *smmu = smmus[i];
++		if (smmu != NULL) {
++			printf("sagit_dwc3 %s: anoc%u sGFSR=%#x sGFAR=%#llx sGFSYNR0=%#x\n",
++			    tag, i + 1, reg_read(smmu, SMMU_SGFSR),
++			    smmu_fault_address(smmu), reg_read(smmu, SMMU_SGFSYNR0));
++		}
++	}
++	printf("sagit_dwc3 %s: DSTS=%#x DCTL=%#x\n", tag,
++	    reg_read(usb.core, DSTS), reg_read(usb.core, DCTL));
++}
++
++static bool
++smmu_fault_changed(volatile uint32_t *smmu, uint32_t *last_gfsr)
++{
++	uint32_t gfsr = smmu != NULL ? reg_read(smmu, SMMU_SGFSR) : 0;
++	if (gfsr == 0 || gfsr == *last_gfsr) {
++		return false;
++	}
++	*last_gfsr = gfsr;
++	return true;
 +}
 +
 +static bool
@@ -927,6 +1051,13 @@ new file mode 100644
 +static bool
 +sagit_dwc3_poll(void)
 +{
++	if (usb.smmu1 != NULL) {
++		bool anoc1_changed = smmu_fault_changed(usb.smmu1, &usb.smmu1_last_gfsr);
++		bool anoc2_changed = smmu_fault_changed(usb.smmu2, &usb.smmu2_last_gfsr);
++		if (anoc1_changed || anoc2_changed) {
++			log_smmu_faults("poll-fault");
++		}
++	}
 +	unsigned bytes = reg_read(usb.core, GEVNTCOUNT) & EVENT_COUNT_MASK;
 +	if (bytes > EVENT_SIZE) {
 +		printf("sagit_dwc3: invalid event byte count %u\n", bytes);
@@ -960,6 +1091,7 @@ new file mode 100644
 +
 +	for (;;) {
 +		if (usb.running && !sagit_dwc3_poll()) {
++			log_smmu_faults("poll-error");
 +			stop_controller();
 +			printf("sagit_dwc3: polling stopped after controller error\n");
 +			thread_terminate_self();
@@ -1038,8 +1170,8 @@ new file mode 100644
 +	reg_write(usb.core, DALEPENA, 0);
 +	clear_event_buffers();
 +
-+	memset(g_sagit_dwc3_dma, 0, sizeof(g_sagit_dwc3_dma));
-+	dma_cache(g_sagit_dwc3_dma, sizeof(g_sagit_dwc3_dma), false);
++	memset(g_sagit_dwc3_dma, 0, DMA_SIZE);
++	dma_cache(g_sagit_dwc3_dma, DMA_SIZE, false);
 +	reg_write(usb.core, GEVNTSIZ, EVENT_MASK | EVENT_SIZE);
 +	reg_write(usb.core, GEVNTCOUNT, 0);
 +	reg_write(usb.core, GEVNTADRLO, usb.dma_pa + EVENT_OFFSET);
@@ -1103,13 +1235,13 @@ new file mode 100644
 +}
 +
 +static bool
-+check_dma_address(uint64_t pa)
++check_dma_address(uint64_t raw_pa, uint64_t pa)
 +{
-+	if (pa == 0 || (pa & (sizeof(g_sagit_dwc3_dma) - 1)) != 0 ||
-+	    pa > 0x80000000ULL - sizeof(g_sagit_dwc3_dma)) {
++	if (raw_pa == 0 || g_sagit_dwc3_dma == NULL || pa == 0 ||
++	    (pa & (DMA_SIZE - 1)) != 0 || pa > 0x80000000ULL - DMA_SIZE) {
 +		return false;
 +	}
-+	for (unsigned offset = 0x1000; offset < sizeof(g_sagit_dwc3_dma); offset += 0x1000) {
++	for (unsigned offset = 0; offset < DMA_SIZE; offset += DMA_PAGE) {
 +		if (kvtophys((vm_offset_t)&g_sagit_dwc3_dma[offset]) != pa + offset) {
 +			return false;
 +		}
@@ -1126,12 +1258,20 @@ new file mode 100644
 +	}
 +	attempted = true;
 +
-+	uint64_t pa = kvtophys((vm_offset_t)g_sagit_dwc3_dma);
-+	printf("sagit_dwc3 M0: dma_pa=%#llx size=%#x\n",
-+	    (unsigned long long)pa, (unsigned)sizeof(g_sagit_dwc3_dma));
++	uint64_t raw_pa = kvtophys((vm_offset_t)g_sagit_dwc3_dma_raw);
++	unsigned align_off = 0;
++	uint64_t pa = 0;
++	if (raw_pa != 0) {
++		align_off = (DMA_SIZE - (raw_pa & (DMA_SIZE - 1))) & (DMA_SIZE - 1);
++		g_sagit_dwc3_dma = g_sagit_dwc3_dma_raw + align_off;
++		pa = kvtophys((vm_offset_t)g_sagit_dwc3_dma);
++	}
++	printf("sagit_dwc3 M0: raw_pa=%#llx dma_pa=%#llx align_off=%#x size=%#x\n",
++	    (unsigned long long)raw_pa, (unsigned long long)pa, align_off, (unsigned)DMA_SIZE);
 +
 +	volatile uint32_t *gcc = map_registers(GCC_BASE, GCC_SIZE);
-+	volatile uint32_t *smmu = map_registers(SMMU_BASE, SMMU_SIZE);
++	usb.smmu1 = map_registers(SMMU_BASE, SMMU_SIZE);
++	usb.smmu2 = map_registers(SMMU2_BASE, SMMU2_SIZE);
 +	volatile uint32_t *tcsr = map_registers(TCSR_BASE, MMIO_PAGE);
 +	volatile uint32_t *scratch = map_registers(SCRATCH_BASE, MMIO_PAGE);
 +	volatile uint32_t *phy = map_registers(QUSB2_BASE, MMIO_PAGE);
@@ -1150,19 +1290,25 @@ new file mode 100644
 +		if (phy != NULL) {
 +			printf("sagit_dwc3 M0: QUSB2 Status=%#x\n", reg_read(phy, QUSB2_STATUS));
 +		}
++		if (scratch != NULL) {
++			printf("sagit_dwc3 M0: QScratch General=%#x HSControl=%#x\n",
++			    reg_read(scratch, SCRATCH_USB + 0x08), reg_read(scratch, SCRATCH_USB + 0x10));
++		}
 +	} else {
-+		printf("sagit_dwc3 M0: DWC3 and QUSB2 registers unavailable without USB power\n");
++		printf("sagit_dwc3 M0: DWC3, QUSB2 and QScratch registers unavailable without USB power\n");
 +	}
-+	usb.smmu_mode = smmu != NULL ? probe_smmu(smmu) : SMMU_UNSAFE;
++	struct smmu_info anoc1_info, anoc2_info;
++	usb.smmu_mode = probe_smmu("anoc1", usb.smmu1, &anoc1_info);
++	(void)probe_smmu("anoc2", usb.smmu2, &anoc2_info);
 +
-+	if (!check_dma_address(pa)) {
++	if (!check_dma_address(raw_pa, pa)) {
 +		printf("sagit_dwc3: DMA arena must be contiguous, 64 KiB aligned and below 2 GiB\n");
 +		return;
 +	}
-+	if (gcc == NULL || smmu == NULL || tcsr == NULL || scratch == NULL ||
++	if (gcc == NULL || usb.smmu1 == NULL || tcsr == NULL || scratch == NULL ||
 +	    phy == NULL || usb.core == NULL || usb.wdt == NULL) {
 +		printf("sagit_dwc3: MMIO mapping failed (gcc=%u smmu=%u tcsr=%u scratch=%u phy=%u core=%u wdt=%u)\n",
-+		    gcc != NULL, smmu != NULL, tcsr != NULL, scratch != NULL,
++		    gcc != NULL, usb.smmu1 != NULL, tcsr != NULL, scratch != NULL,
 +		    phy != NULL, usb.core != NULL, usb.wdt != NULL);
 +		return;
 +	}
@@ -1175,13 +1321,19 @@ new file mode 100644
 +		    id, usb.event_buffers);
 +		return;
 +	}
-+	if (!smmu_dma_safe(usb.smmu_mode)) {
++	int smmu_policy = 0;
++	(void)PE_parse_boot_argn("sagit_dwc3_smmu", &smmu_policy, sizeof(smmu_policy));
++	if (!allow_smmu_dma(smmu_policy, &anoc1_info)) {
 +		printf("sagit_dwc3: DMA blocked by SMMU mode %u\n", (unsigned)usb.smmu_mode);
 +		return;
 +	}
 +
 +	usb.dma_pa = (uint32_t)pa;
-+	if (!initialize_controller(gcc, tcsr, scratch, phy)) {
++	bool initialized = initialize_controller(gcc, tcsr, scratch, phy);
++	if (smmu_policy == 1 && usb.smmu_mode == SMMU_UNMATCHED_FAULT) {
++		log_smmu_faults("post-init");
++	}
++	if (!initialized) {
 +		stop_controller();
 +		return;
 +	}
