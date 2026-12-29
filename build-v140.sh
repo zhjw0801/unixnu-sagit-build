@@ -236,7 +236,7 @@ sed -e '\|tree/patches/libpthread|d' \
 bash -n "$DEV/tools/build-xnu-sagit.ci.sh"
 if ! SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"; then
   echo "=== kernel-bootstrap.log error summary ===" >&2
-  grep -n -C 3 -E 'error:|fatal error:' "$BUILD/logs/kernel-bootstrap.log" 2>/dev/null | tail -n 80 >&2 || true
+  grep -n -C 3 -E ': (fatal )?error:' "$BUILD/logs/kernel-bootstrap.log" 2>/dev/null | tail -n 80 >&2 || true
   exit 1
 fi
 

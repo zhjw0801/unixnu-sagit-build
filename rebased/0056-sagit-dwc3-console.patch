@@ -34,7 +34,7 @@ new file mode 100644
 +#include <kern/misc_protos.h>
 +#include <kern/sched_prim.h>
 +#include <kern/thread.h>
-+#include <libkern/libkern.h>
++#include <string.h>
 +#include <mach/clock_types.h>
 +#include <machine/machine_routines.h>
 +#include <vm/pmap.h>
