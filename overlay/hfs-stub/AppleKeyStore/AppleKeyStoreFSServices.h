@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/content_protection.h>
+#include <sys/cprotect.h>
 #include <sys/types.h>
 #include <uuid/uuid.h>
 
