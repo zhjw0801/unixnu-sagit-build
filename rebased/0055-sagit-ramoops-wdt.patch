@@ -1,7 +1,7 @@
 diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 --- a/osfmk/kern/printf.c
 +++ b/osfmk/kern/printf.c
-@@ -856,9 +856,102 @@
+@@ -856,9 +856,131 @@
  #endif
  }
  
@@ -12,6 +12,8 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +#define SAGIT_STATIC_CAP  0x8000U
 +
 +extern vm_offset_t sagit_ramoops_address(void);
++void sagit_ramoops_puts(const char *s);
++void sagit_ramoops_flush(void);
 +
 +struct sagit_console_zone {
 +	uint32_t sig;
@@ -53,23 +55,11 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +	sagit_ramoops_clean(zone, cached);
 +}
 +
-+/* cons_putc_locked serializes the marker, the fallback ring and the cursor. */
 +static void
-+sagit_log_putc(unsigned char c)
++sagit_ramoops_ensure_and_drain(volatile struct sagit_console_zone *zone,
++    boolean_t cached)
 +{
 +	static const char marker[] = "\n=== SAGIT-XNU-BOOT-START ===\n";
-+	vm_offset_t address = sagit_ramoops_address();
-+	volatile struct sagit_console_zone *zone = (volatile void *)address;
-+	boolean_t cached = address == SAGIT_RAMOOPS_PA;
-+
-+	if (zone == NULL) {
-+		sagit_static_log[sagit_static_start] = c;
-+		sagit_static_start = (sagit_static_start + 1) % SAGIT_STATIC_CAP;
-+		if (sagit_static_size < SAGIT_STATIC_CAP) {
-+			sagit_static_size++;
-+		}
-+		return;
-+	}
 +
 +	if (!sagit_ramoops_started) {
 +		if (zone->sig != SAGIT_RAMOOPS_SIG || zone->start > SAGIT_RAMOOPS_CAP ||
@@ -94,7 +84,46 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_ramoops_append(zone, sagit_static_log[oldest], cached);
 +	}
 +	sagit_static_size = 0;
++}
++
++/* Early checkpoints run on the boot CPU. Console callers use the console lock. */
++static void
++sagit_log_putc(unsigned char c)
++{
++	vm_offset_t address = sagit_ramoops_address();
++	volatile struct sagit_console_zone *zone = (volatile void *)address;
++	boolean_t cached = address == SAGIT_RAMOOPS_PA;
++
++	if (zone == NULL) {
++		sagit_static_log[sagit_static_start] = c;
++		sagit_static_start = (sagit_static_start + 1) % SAGIT_STATIC_CAP;
++		if (sagit_static_size < SAGIT_STATIC_CAP) {
++			sagit_static_size++;
++		}
++		return;
++	}
++
++	sagit_ramoops_ensure_and_drain(zone, cached);
 +	sagit_ramoops_append(zone, c, cached);
++}
++
++void
++sagit_ramoops_puts(const char *s)
++{
++	while (*s != '\0') {
++		sagit_log_putc((unsigned char)*s++);
++	}
++}
++
++void
++sagit_ramoops_flush(void)
++{
++	vm_offset_t address = sagit_ramoops_address();
++	volatile struct sagit_console_zone *zone = (volatile void *)address;
++
++	if (zone != NULL) {
++		sagit_ramoops_ensure_and_drain(zone, address == SAGIT_RAMOOPS_PA);
++	}
 +}
 +
  void
