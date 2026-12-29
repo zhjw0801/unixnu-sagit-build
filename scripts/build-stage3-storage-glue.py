@@ -35,6 +35,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -118,7 +119,9 @@ def scan_kernel_markers(kernel_path: Path, plan: dict[str, Any]) -> dict[str, An
     }
 
 
-def read_object_symbols(path: Path, *, is_symbol_file: bool = False) -> tuple[set[str], set[str]]:
+def read_object_symbols(
+    path: Path, *, is_symbol_file: bool = False, nm_command: tuple[str, ...] = ("nm",)
+) -> tuple[set[str], set[str]]:
     """Return (undefined_symbols, defined_symbols) from a .o/.a file or plain text list."""
     if is_symbol_file:
         undef: set[str] = set()
@@ -138,10 +141,10 @@ def read_object_symbols(path: Path, *, is_symbol_file: bool = False) -> tuple[se
                 raise GlueError(f"{path}: unrecognized symbol-file line: {raw!r}")
         return undef, defn
 
-    nm = shutil.which("nm")
+    nm = shutil.which(nm_command[0])
     if not nm:
         raise GlueError("nm is required to inspect object/archive files (or use --check-symbol-file)")
-    proc = subprocess.run([nm, "-g", str(path)], capture_output=True, text=True)
+    proc = subprocess.run([nm, *nm_command[1:], "-g", str(path)], capture_output=True, text=True)
     if proc.returncode != 0:
         raise GlueError(f"nm failed on {path}: {proc.stderr.strip()}")
     undef = set()
@@ -161,6 +164,7 @@ def read_object_symbols(path: Path, *, is_symbol_file: bool = False) -> tuple[se
 def audit_driver_symbols(
     inputs: list[tuple[Path, bool]],
     allowed_bindings: dict[str, str],
+    *, nm_command: tuple[str, ...] = ("nm",),
 ) -> dict[str, Any]:
     """Verify driver objects/archives against the 16 safe bindings and detect duplicates."""
     per_input: list[dict[str, Any]] = []
@@ -169,7 +173,7 @@ def audit_driver_symbols(
     errors: list[str] = []
 
     for path, is_symfile in inputs:
-        undef, defn = read_object_symbols(path, is_symbol_file=is_symfile)
+        undef, defn = read_object_symbols(path, is_symbol_file=is_symfile, nm_command=nm_command)
         iobsd_undef = sorted(s for s in undef if "IOBlockStorageDevice" in s)
         iobsd_defn = sorted(s for s in defn if "IOBlockStorageDevice" in s)
 
@@ -260,7 +264,7 @@ def build_wave2_checklist(
                 f"ApplePMGRNub refs={markers['apple_pmgr_nub_refs']}"
             ),
             "required_action": (
-                "Enable sagit_pmgr_nub=1 (rebased/0060-sagit-pmgr-nub.patch) to publish provider-less ApplePMGRNub (nub+0x88 == NULL, classSize=0x740). "
+                "Enable sagit_pmgr_nub=1 (rebased/0061-sagit-pmgr-nub.patch) to publish provider-less ApplePMGRNub (nub+0x88 == NULL, classSize=0x740). "
                 "Verified 20H392 ApplePMGR provider slots are +0x9c0/+0x9c8 (312/313, NOT 21H461 320/321)."
             ),
         },
@@ -324,10 +328,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--asm-subset", choices=("core11", "all16"), default="core11")
     parser.add_argument("--check-object", type=Path, action="append", default=[], help="Audit undefined/defined IOBlockStorageDevice symbols in .o/.a via nm")
     parser.add_argument("--check-symbol-file", type=Path, action="append", default=[], help="Audit plain-text symbol file (offline test helper)")
+    parser.add_argument("--build-archive", action="store_true", help="Compile one libSagitStorageBindings.a after auditing the driver archives")
     parser.add_argument("--fail-on-source-storage", action="store_true", help="Exit 1 if libSourceStorage.a duplicates remain in __kernel__")
     parser.add_argument("--fail-on-missing-early-init", action="store_true", help="Exit 1 if AMFI early_security_initializers is absent")
     parser.add_argument("--json", action="store_true", help="Print full manifest JSON to stdout")
     args = parser.parse_args(argv)
+    if args.build_archive and (args.out_dir is None or not args.check_object):
+        parser.error("--build-archive requires --out-dir and at least one --check-object")
 
     plan_path = args.plan or default_plan_path(args.kernel)
     extractor = _load_sibling("extract_20h392_storage_bindings", "extract-20h392-storage-bindings.py")
@@ -344,7 +351,10 @@ def main(argv: list[str] | None = None) -> int:
         (p, True) for p in args.check_symbol_file
     ]
     symbol_audit = (
-        audit_driver_symbols(symbol_inputs, storage_report["all_bindable_16_symbols"])
+        audit_driver_symbols(
+            symbol_inputs, storage_report["all_bindable_16_symbols"],
+            nm_command=("xcrun", "nm") if args.build_archive else ("nm",),
+        )
         if symbol_inputs
         else None
     )
@@ -366,6 +376,11 @@ def main(argv: list[str] | None = None) -> int:
         "asm_subset": args.asm_subset,
         "bindings_count": len(chosen_bindings),
         "dedup_rule": "Link original-bindings.o exactly once (e.g. libSagitStorageBindings.a) when force-loading both RamBlock and NativeUfs.",
+        "archive_plan": {
+            "archive": "libSagitStorageBindings.a",
+            "members": ["original-bindings.o"],
+            "driver_inputs": [str(path) for path in args.check_object],
+        },
         "excluded_trapping_destructors": storage_report["excluded_trapping_destructors"],
         "lib_source_storage_duplicates": storage_report["lib_source_storage_duplicates"],
         "wave2_markers": markers,
@@ -375,6 +390,32 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.out_dir:
         args.out_dir.mkdir(parents=True, exist_ok=True)
+        if args.build_archive:
+            from kernel_target import TRIPLE, check_object
+            from sagit_kernel_archive import create_archive
+
+            errors = list(symbol_audit["errors"])
+            missing = set(symbol_audit["union_needed_bindings"]) - chosen_bindings.keys()
+            if missing:
+                errors.append(f"selected assembly omits driver imports: {sorted(missing)}")
+            for entry in symbol_audit["inputs"]:
+                if entry["defined_iobsd_bindings"]:
+                    errors.append(f"{entry['path']}: original storage bindings must live in the shared archive")
+            for path in args.check_object:
+                if path.suffix == ".a":
+                    members = subprocess.check_output(["xcrun", "ar", "t", path], text=True).splitlines()
+                    if "original-bindings.o" in members:
+                        errors.append(f"{path}: embeds original-bindings.o")
+            if errors:
+                raise GlueError("\n".join(errors))
+
+            with tempfile.TemporaryDirectory(dir=args.out_dir) as temporary:
+                assembly = Path(temporary) / "original-bindings.S"
+                object_file = assembly.with_suffix(".o")
+                assembly.write_text(asm_text)
+                subprocess.run(["xcrun", "clang", "-target", TRIPLE, "-c", assembly, "-o", object_file], check=True)
+                check_object(object_file.read_bytes(), object_file.name)
+                create_archive(args.out_dir / manifest["archive_plan"]["archive"], [object_file])
         (args.out_dir / "original-bindings.S").write_text(asm_text)
         (args.out_dir / "sagit-20h392-storage-bindings.h").write_text(header_text)
         (args.out_dir / "storage-glue-manifest.json").write_text(
@@ -411,6 +452,6 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (GlueError, ValueError) as exc:
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(2)

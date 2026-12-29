@@ -214,6 +214,11 @@ def main() -> int:
             assert (g1 / fn).read_bytes() == (g2 / fn).read_bytes(), f"non-deterministic {fn}"
         gm = json.loads(r_g1.stdout)
         assert gm["bindings_count"] == 11
+        assert gm["archive_plan"] == {
+            "archive": "libSagitStorageBindings.a",
+            "members": ["original-bindings.o"],
+            "driver_inputs": [],
+        }
         assert gm["wave2_markers"]["apple_pmgr_nub_refs"] == [
             "com.apple.driver.AppleMobileFileIntegrity", "com.apple.driver.ApplePMGR"
         ]

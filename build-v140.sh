@@ -7,6 +7,7 @@ DEV="$ROOT/unixnu-sagit"
 DONOR="$ROOT/unixnu-sagit-donor"
 PREFIX=/opt/unixnu-linux
 BUILD="$SRC/out/sagit/ios-16.7.16-20H392/sagit"
+IPSW_SHA256="601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
 if [ "${V140_VARIANT:-}" = extra ]; then
   STAGE1B_RAMROOT="${STAGE1B_RAMROOT:-1}"
 else
@@ -16,6 +17,66 @@ case "$STAGE1B_RAMROOT" in
   0|1) ;;
   *) echo "STAGE1B_RAMROOT must be 0 or 1" >&2; exit 2 ;;
 esac
+STAGE3_WAVE2="${STAGE3_WAVE2:-0}"
+case "$STAGE3_WAVE2" in
+  0|1) ;;
+  *) echo "STAGE3_WAVE2 must be 0 or 1" >&2; exit 2 ;;
+esac
+if [ "$STAGE3_WAVE2" = 1 ]; then
+  if [ "$STAGE1B_RAMROOT" != 1 ]; then
+    echo "STAGE3_WAVE2=1 requires STAGE1B_RAMROOT=1" >&2
+    exit 2
+  fi
+  STAGE3_PROFILE="$ROOT/docs/stage3-20h392-waves.toml"
+  BOOT_ARGS="${BOOT_ARGS:--v -enable_kprintf_spam debug=0x14e sagit_wdt=31} rd=md0"
+  STAGE3_AES_AUDIT="$SRC/build/image4-ignition/aes-interface-audit.json"
+  STAGE3_CANDIDATE="$SRC/build/xnu-prelink/native-defaults-candidate"
+  python3 - "$STAGE3_PROFILE" "$BOOT_ARGS" "$STAGE3_AES_AUDIT" "$STAGE3_CANDIDATE" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tomllib
+
+waves = tomllib.loads(Path(sys.argv[1]).read_text())
+hits = [arg for arg in waves["security"]["forbidden_boot_args"] if arg in sys.argv[2].lower()]
+if hits:
+    print(f"STAGE3_WAVE2 forbids boot arguments matching: {', '.join(hits)}", file=sys.stderr)
+    raise SystemExit(2)
+
+audit_path = Path(sys.argv[3])
+candidate = Path(sys.argv[4])
+bundle = "com.apple.iokit.IOCryptoAcceleratorFamily"
+expected = "03d2f6495e9429fe3ccd4cbba6e790026ed324b3a8e9a25bf4487a10064d7bf4"
+try:
+    audit = json.loads(audit_path.read_text())
+    audit_digests = audit.get("original_executable_sha256", {})
+    if bundle in audit_digests and audit_digests[bundle] != expected:
+        raise ValueError(f"expected 20H392 {bundle} SHA-256 {expected}")
+    if audit["original_sha256"] != waves["meta"]["kernelcache_sha256"]:
+        raise ValueError("audit does not identify the 20H392 kernelcache")
+    # The upstream audit records the candidate hash. Its matching prelink plan records per-kext hashes.
+    plan = json.loads(candidate.with_suffix(".json").read_text())
+    if plan["original_executable_sha256"][bundle] != expected:
+        raise ValueError(f"expected 20H392 {bundle} SHA-256 {expected} in the matching prelink plan")
+    if (plan["original_sha256"] != audit["original_sha256"]
+            or plan["candidate_sha256"] != audit["candidate_sha256"]):
+        raise ValueError("prelink plan does not match the pinned AES audit")
+    with candidate.with_suffix(".macho").open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != audit["candidate_sha256"]:
+            raise ValueError("prelinked candidate does not match the pinned AES audit")
+except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+    raise SystemExit(f"STAGE3_WAVE2 requires a matching 20H392 AES interface audit at {audit_path}: {error}")
+PY
+  IPSW="${STAGE3_WAVE2_IPSW:-$ROOT/iphone8.ipsw}"
+  if [ ! -f "$IPSW" ]; then
+    echo "STAGE3_WAVE2 requires a local 20H392 IPSW at $IPSW" >&2
+    exit 1
+  fi
+  IPSW="$(cd "$(dirname "$IPSW")" && pwd)/$(basename "$IPSW")"
+  echo "$IPSW_SHA256  $IPSW" | sha256sum -c -
+  export GIT_ALLOW_PROTOCOL=file
+fi
 export DONOR
 export TMPDIR="${RUNNER_TEMP:-/tmp}"
 export UNIXNU_TOOLCHAIN="$PREFIX"
@@ -60,10 +121,54 @@ PY
 
 echo "== OS profile fixes for 8542980d =="
 PROF="$DEV/profiles/os/ios-16.7.16-20H392/profile.toml"
+if [ "$STAGE3_WAVE2" = 1 ]; then
+  # Restore the device inputs on exit so a later v140 build starts with its usual recipes.
+  STAGE3_DEVICE_FILES=("$PROF" "$DEV/board.toml" "$DEV/configs/sagit_defconfig" "$DEV/patches/xnu/series")
+  STAGE3_SAVED="$(mktemp -d "$ROOT/.stage3-wave2.XXXXXX")"
+  restore_stage3_device_files() {
+    local file
+    for file in "${STAGE3_DEVICE_FILES[@]}"; do
+      if [ -f "$STAGE3_SAVED/${file##*/}" ]; then
+        mv -f "$STAGE3_SAVED/${file##*/}" "$file" || return
+      fi
+    done
+    rmdir "$STAGE3_SAVED"
+  }
+  trap 'restore_stage3_device_files' EXIT
+  cp -p "${STAGE3_DEVICE_FILES[@]}" "$STAGE3_SAVED/"
+fi
 sed -i 's/"chip_id" = 32785/"chip_id" = 32789/' "$PROF"
 grep -q '^"ios_version"' "$PROF" || sed -i 's/^"sdk" = "16.0"$/"sdk" = "16.0"\n"ios_version" = "16.0"/' "$PROF"
 sed -i 's/^"target" = "arm64-apple-ios16.0"$/"target" = "ios"/' "$PROF"
-if [ "$STAGE1B_RAMROOT" = 1 ]; then
+if [ "$STAGE3_WAVE2" = 1 ]; then
+  python3 - "$PROF" "$STAGE3_PROFILE" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+import tomllib
+
+path = Path(sys.argv[1])
+text = path.read_text()
+contract = tomllib.loads(Path(sys.argv[2]).read_text())
+roots = contract["waves"]["wave1"]["required_roots"] + contract["waves"]["wave2"]["required_roots"]
+security = contract["security"]
+bundle = security["early_security_init_bundle"]
+address = security["early_security_init_candidate_unslid"]
+if len(roots) != 14 or len(set(roots)) != 14 or bundle not in roots or not re.fullmatch(r"0x[0-9a-f]{16}", address):
+    raise SystemExit("Stage 3 Wave 2 requires 14 unique roots and a valid early security initializer")
+
+# The UniXNU driver forwards [kernel.prelink] early_security_init as --early-security-init.
+pin = f"{bundle}={address}"
+text = re.sub(r'^\s*"?early_security_init"?[ \t]*=.*\n', '', text, flags=re.M)
+entries = f'"roots" = {json.dumps(roots)}\n"early_security_init" = {json.dumps(pin)}'
+text, count = re.subn(r'^"roots"\s*=\s*\[[^\n]*\]$', entries, text, flags=re.M)
+prelink = tomllib.loads(text)["kernel"]["prelink"]
+if count != 1 or prelink.get("roots") != roots or prelink.get("early_security_init") != pin:
+    raise SystemExit(f"{path}: expected Wave 2 roots and early_security_init under [kernel.prelink]")
+path.write_text(text)
+PY
+elif [ "$STAGE1B_RAMROOT" = 1 ]; then
   python3 - "$PROF" <<'PY'
 from pathlib import Path
 import re
@@ -118,7 +223,7 @@ for patch in "${RAMROOT_PATCHES[@]}"; do
   sed -i "\|^../$patch$|d" "$DEV/patches/xnu/series"
 done
 
-python3 - "$DEV" "$STAGE1B_RAMROOT" <<'PY'
+python3 - "$DEV" "$STAGE1B_RAMROOT" "$STAGE3_WAVE2" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -126,6 +231,7 @@ import tomllib
 
 device = Path(sys.argv[1])
 enabled = sys.argv[2] == "1"
+wave2 = sys.argv[3] == "1"
 builders = (
     "build-sagit-ramblock-stub.py",
     "build-source-storage-arm64.py",
@@ -139,7 +245,26 @@ if enabled:
     anchor = '  "component:RamBlock",\n'
     if text.count(anchor) != 1:
         raise SystemExit(f"{board}: expected one component:RamBlock archive entry")
-    text = text.replace(anchor, anchor + "".join(f'  "{script}",\n' for script in builders))
+    selected = builders if not wave2 else (builders[0], builders[2])
+    text = text.replace(anchor, anchor + "".join(f'  "{script}",\n' for script in selected))
+if wave2:
+    include = tomllib.loads(text)["components"]["include"]
+    if "SoftwareAES" not in include:
+        text, count = re.subn(r'^include[ \t]*=[ \t]*\[[^\n]*\]$',
+                              'include = [' + ', '.join(f'"{name}"' for name in [*include, "SoftwareAES"]) + ']',
+                              text, flags=re.MULTILINE)
+        if count != 1:
+            raise SystemExit(f"{board}: expected one components.include entry")
+    storage_recipe = (
+        "build-stage3-storage-glue.py --build-archive --asm-subset all16"
+        " --kernel build/xnu-prelink/native-defaults-candidate.macho"
+        " --out-dir build/stage3-storage-bindings --check-object build/ram-block/libRamBlock.a"
+    )
+    wave2_recipes = ("component:SoftwareAES", "build-software-aes-bindings.py", storage_recipe)
+    for recipe in wave2_recipes:
+        text = re.sub(rf'^[ \t]*"{re.escape(recipe)}",[ \t]*\n', '', text, flags=re.MULTILINE)
+    anchor = '  "build-sagit-hfs.py",\n'
+    text = text.replace(anchor, anchor + "".join(f'  "{recipe}",\n' for recipe in wave2_recipes))
 tomllib.loads(text)
 board.write_text(text)
 
@@ -150,6 +275,11 @@ text, count = re.subn(r"^CONFIG_XNU_NATIVE_RAM_BLOCK=[ny]$",
                       text, flags=re.MULTILINE)
 if count != 1 or "CONFIG_XNU_NATIVE_UFS=n" not in text.splitlines():
     raise SystemExit(f"{config}: expected one RAM block toggle and native UFS disabled")
+if wave2:
+    for name in ("XNU_SOURCE_STORAGE", "XNU_NATIVE_AES", "XNU_TRUST_CACHE_RUNTIME", "XNU_NATIVE_CS_HASH_CACHE"):
+        pattern = rf"^(?:CONFIG_{name}=.*|# CONFIG_{name} is not set)\n"
+        text = re.sub(pattern, "", text, flags=re.MULTILINE)
+        text = text.rstrip() + f"\nCONFIG_{name}={'n' if name == 'XNU_SOURCE_STORAGE' else 'y'}\n"
 config.write_text(text)
 PY
 
@@ -178,12 +308,28 @@ if text.count(anchor) != 1:
 if entry not in text:
     baseline.write_text(text.replace(anchor, entry + "\n" + anchor))
 PY
-  export XNU_SOURCE_STORAGE=1
-  ARCHIVES=(
-    "$BUILD/tree/build/source-storage-arm64/libSourceStorage.a"
-    "$BUILD/tree/build/ram-block/libRamBlock.a"
-    "$BUILD/tree/build/hfs-src-arm64/libHfsSource.a"
-  )
+  if [ "$STAGE3_WAVE2" = 1 ]; then
+    sed -i -E '/^[[:space:]]*([^#[:space:]]*\/)?006[01]-sagit-pmgr-nub\.patch[[:space:]]*$/d' "$DEV/patches/xnu/series"
+    cp "$ROOT/rebased/0061-sagit-pmgr-nub.patch" "$DEV/patches/"
+    printf '../0061-sagit-pmgr-nub.patch\n' >> "$DEV/patches/xnu/series"
+    export XNU_SOURCE_STORAGE=0 XNU_NATIVE_AES=1 XNU_TRUST_CACHE_RUNTIME=1 XNU_NATIVE_CS_HASH_CACHE=1
+    # The baseline force-loads libRamBlock.a and libSoftwareAES.a itself in this mode.
+    ARCHIVES=(
+      "$BUILD/tree/build/stage3-storage-bindings/libSagitStorageBindings.a"
+      "$BUILD/tree/build/hfs-src-arm64/libHfsSource.a"
+    )
+    install -D -m 0644 "$STAGE3_AES_AUDIT" "$BUILD/tree/build/image4-ignition/aes-interface-audit.json"
+    for extension in macho json; do
+      install -D -m 0644 "$STAGE3_CANDIDATE.$extension" "$BUILD/tree/build/xnu-prelink/native-defaults-candidate.$extension"
+    done
+  else
+    export XNU_SOURCE_STORAGE=1
+    ARCHIVES=(
+      "$BUILD/tree/build/source-storage-arm64/libSourceStorage.a"
+      "$BUILD/tree/build/ram-block/libRamBlock.a"
+      "$BUILD/tree/build/hfs-src-arm64/libHfsSource.a"
+    )
+  fi
   printf -v XNU_EXTRA_LD_ARCHIVES ' -Wl,-force_load,%s' "${ARCHIVES[@]}"
   printf -v XNU_EXTRA_ARCHIVE_DEPENDENCIES ' %s' "${ARCHIVES[@]}"
   export XNU_EXTRA_LD_ARCHIVES XNU_EXTRA_ARCHIVE_DEPENDENCIES
@@ -193,13 +339,20 @@ tail -8 "$DEV/patches/xnu/series"
 
 echo "== IPSW =="
 IPSW_URL="https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw"
-IPSW_SHA256="601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
-curl -fL --retry 3 -o "$ROOT/iphone8.ipsw" "$IPSW_URL"
-echo "$IPSW_SHA256  $ROOT/iphone8.ipsw" | sha256sum -c -
+if [ "$STAGE3_WAVE2" = 0 ]; then
+  IPSW="$ROOT/iphone8.ipsw"
+  curl -fL --retry 3 -o "$IPSW" "$IPSW_URL"
+  echo "$IPSW_SHA256  $IPSW" | sha256sum -c -
+fi
 
 echo "== unixnu fetch =="
 cd "$SRC"
 python3 ./unixnu fetch -D "$DEV"
+if [ "$STAGE3_WAVE2" = 1 ] &&
+   ! grep -Fq -- '--early-security-init' "$SRC/kits/XnuPrelink/emit_prelink.py"; then
+  echo "STAGE3_WAVE2 requires XnuPrelink emit_prelink.py with --early-security-init support" >&2
+  exit 1
+fi
 
 echo "== prelink 0026 guard: upstream 0025 is truncated, 0026 carries libm rows + span shrink =="
 python3 - "$SRC/kits/XnuPrelink/emit_prelink.py" <<'PY'
@@ -216,10 +369,12 @@ else:
 PY
 
 echo "== kernelcache =="
-KC="$(python3 ./unixnu ipsw fetch KernelCache -D "$DEV" --ipsw "$ROOT/iphone8.ipsw" | tail -1)"
+KC="$(python3 ./unixnu ipsw fetch KernelCache -D "$DEV" --ipsw "$IPSW" | tail -1)"
 echo "kernelcache: $KC"
 export UNIXNU_KERNELCACHE="$KC"
-rm -f "$ROOT/iphone8.ipsw"
+if [ "$STAGE3_WAVE2" = 0 ]; then
+  rm -f "$IPSW"
+fi
 
 echo "== XNU kernel (xiahaor build script on ilertnost base) =="
 cd "$ROOT"
@@ -250,6 +405,10 @@ if [ "$STAGE1B_RAMROOT" = 1 ] &&
   packages+=(hfsprogs)
 fi
 if [ "${#packages[@]}" -ne 0 ]; then
+  if [ "$STAGE3_WAVE2" = 1 ]; then
+    echo "STAGE3_WAVE2 requires these host packages to be installed offline: ${packages[*]}" >&2
+    exit 1
+  fi
   sudo apt-get update -qq
   sudo apt-get install -y --no-install-recommends "${packages[@]}"
 fi
@@ -270,13 +429,37 @@ STRIPPER="$DONOR/tools/strip-prelinked-kernel.py"
 
 mkdir -p "$OUT" "$DEV/out"
 STAGE="$(mktemp -d "$OUT/.payload.XXXXXX")"
-trap 'rm -rf "$STAGE"' EXIT
-BOOT_ARGS="-v -enable_kprintf_spam debug=0x14e sagit_wdt=31"
+if [ "$STAGE3_WAVE2" = 1 ]; then
+  trap 'restore_stage3_device_files; rm -rf "$STAGE"' EXIT
+  python3 - "$OUT/kernel.json" "$STAGE3_PROFILE" <<'PY'
+import json
+from pathlib import Path
+import sys
+import tomllib
+
+try:
+    contract = tomllib.loads(Path(sys.argv[2]).read_text())
+    security = contract["security"]
+    expected = int(security["early_security_init_candidate_unslid"], 16) + contract["meta"]["slide"]
+    record = json.loads(Path(sys.argv[1]).read_text())
+    value = record["early_security_initializers"][security["early_security_init_bundle"]]
+    actual = int(value, 16) if isinstance(value, str) else value
+    if actual != expected:
+        raise ValueError(f"expected initializer {expected:#x}, found {value!r}")
+except (OSError, ValueError, KeyError, TypeError) as error:
+    raise SystemExit(f"STAGE3_WAVE2 prelink did not record the pinned early_security_init: {error}")
+PY
+else
+  trap 'rm -rf "$STAGE"' EXIT
+  BOOT_ARGS="-v -enable_kprintf_spam debug=0x14e sagit_wdt=31"
+fi
 ADT_GENERATOR="$DEV/tools/make-sagit-adt.py"
 PACKER="$DEV/tools/mksagit-payload.py"
 INITRD=()
 if [ "$STAGE1B_RAMROOT" = 1 ]; then
-  BOOT_ARGS="$BOOT_ARGS rd=md0"
+  if [ "$STAGE3_WAVE2" = 0 ]; then
+    BOOT_ARGS="$BOOT_ARGS rd=md0"
+  fi
   bash "$ROOT/tools/build-rootfs-hfs.sh" "$STAGE/rootfs.hfs"
   ADT_GENERATOR="$DONOR/tools/make-sagit-adt.py"
   PACKER="$DONOR/tools/mksagit-payload.py"

@@ -65,7 +65,7 @@ Confirmed identical across both `stage1b-fulllog` and `stage2a-dwc3`:
      - `AppleImage4` (`0xfffffff0046e2b40/4c/5c`, `0xfffffff0046e3510`, `0xfffffff0046e2c90`) matches slot `170` descriptor overload cleanly; note key-record `+0x28` word is supplied as zero (past 40-byte `IOAESKeyData`).
      - **Important**: `unixnu-src/scripts/build-software-aes-bindings.py` falls back to `21H461` absolute addresses if audit JSON is missing — always generate a digest-bound `20H392` binding set!
    - Enable `XNU_NATIVE_AES=1` / `CONFIG_XNU_NATIVE_AES=y` and link `libSoftwareAES.a` so `AppleImage4`'s `waitForMatchingService("IOAESAccelerator")` completes.
-3. **Provider-less `ApplePMGRNub` (`rebased/0060-sagit-pmgr-nub.patch`, boot-arg `sagit_pmgr_nub=1`, default `0`):**
+3. **Provider-less `ApplePMGRNub` (`rebased/0061-sagit-pmgr-nub.patch`, boot-arg `sagit_pmgr_nub=1`, default `0`):**
    - Verified directly on `20H392` (`ApplePMGR` `6dc274f0...`, `AMFI` `8af7bb68...`):
      - `ApplePMGRNub`: `superClass = IOService::gMetaClass`, `classSize = 0x740`.
      - `AMFI` calls `serviceMatching("ApplePMGRNub", NULL)` → `waitForMatchingService(dict, 30s)` → `safeMetaCast` → read → `orr w21, w0, #0x4` → write → `"AMFI: PMGRAON latched to: %x\n"`.
@@ -78,7 +78,7 @@ Confirmed identical across both `stage1b-fulllog` and `stage2a-dwc3`:
      - Core registration fn: slid `0xfffffff0046f7c54` / unslid **`0xfffffff0056f7c54`** (`IOLockAlloc` + `_OSCompareAndSwapPtr` idempotent guard + unique caller of `_mac_policy_register("Apple Mobile File Integrity")` at `0xfffffff0046f7fa4`).
      - `kern_return_t(void)` wrapper: slid `0xfffffff0046f8320` / unslid **`0xfffffff0056f8320`** (`bl 0xfffffff0046f7c54; mov w0, #0; ret`).
    - Pin `"early_security_init" = "com.apple.driver.AppleMobileFileIntegrity=0xfffffff0056f8320"` in `profiles/os/ios-16.7.16-20H392/profile.toml` and verify runtime in Gate 3A.
-   - Note: `0060-sagit-pmgr-nub.patch` anchors at `iokit/bsddev/IOKitBSDInit.cpp:566` (same line as `offline-owner-boot-manifest.patch`, non-overlapping with `0036`'s line `848`) and `bsd/kern/bsd_init.c:1282` (same line as `offline-legacy-start.patch`). When enabling both in Stage 3C, merge those 2 anchor lines cleanly.
+   - The device series applies `0061-sagit-pmgr-nub.patch` after `offline-owner-boot-manifest.patch` and `offline-legacy-start.patch`. Its two hunks use the resulting source context.
 5. **ADT Security Alignment:**
    - Run `scripts/patch-sagit-adt-security.py` to populate 48-byte SHA-384 `/chosen/manifest-properties/BNCH`, remove the all-zero `/chosen/boot-manifest-hash` placeholder, and align `/chosen` (`osenvironment="main"`, `crypto-hash-method="sha2-384"`, `certificate-production-status=0`, `effective-production-status-ap=0`, `certificate-security-mode=1`, `effective-security-mode-sep=1`, `amfi-only-platform-code=1`, `mix-n-match-prevention-status=0`).
    - Enable `CONFIG_XNU_OWNER_BOOT_MANIFEST=y` (`unixnu-src/patches/xnu/offline-owner-boot-manifest.patch`) so `native_owner_publish_boot_manifest()` sets the genuine owner manifest hash after OS/SystemOS mount without hitting the `boot-manifest-hash` collision guard.
@@ -90,6 +90,12 @@ Confirmed identical across both `stage1b-fulllog` and `stage2a-dwc3`:
 ---
 
 ## 4. Offline Verification Commands (Gate 3A Pre-Flight)
+
+Run the opt-in v140 build with `STAGE3_WAVE2=1 STAGE1B_RAMROOT=1 bash build-v140.sh`. Supply the local restore with `STAGE3_WAVE2_IPSW` or place it at `iphone8.ipsw` in the build repo. The Wave 2 build uses cached UniXNU dependencies and preinstalled host tools.
+
+Place the AES audit at `unixnu-src/build/image4-ignition/aes-interface-audit.json`. Put its matching 20H392 candidate and plan at `unixnu-src/build/xnu-prelink/native-defaults-candidate.macho` and `native-defaults-candidate.json`. The build ties the audit and plan to the candidate SHA-256 and checks the `IOCryptoAcceleratorFamily` executable digest in the plan. It uses the same candidate to generate `libSagitStorageBindings.a`.
+
+The profile sets `[kernel.prelink] early_security_init` as a single `bundle=address` string. The build checks that the installed prelink kit accepts `--early-security-init` and that the emitted `kernel.json` records the expected slid address.
 
 ```bash
 # 1. Patch ADT security properties (use real per-build --boot-nonce or --random-nonce for hardware)
