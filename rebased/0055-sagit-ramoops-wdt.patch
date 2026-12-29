@@ -1,10 +1,9 @@
 diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 --- a/osfmk/kern/printf.c
 +++ b/osfmk/kern/printf.c
-@@ -856,9 +856,131 @@
- #endif
- }
- 
+@@ -843,2 +843,202 @@
+ extern int disableConsoleOutput;
++
 +/* Linux persistent_ram_buffer, with ECC disabled for the console zone. */
 +#define SAGIT_RAMOOPS_SIG 0x43474244U
 +#define SAGIT_RAMOOPS_PA  0xb0000000UL
@@ -12,6 +11,8 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +#define SAGIT_STATIC_CAP  0x8000U
 +
 +extern vm_offset_t sagit_ramoops_address(void);
++void sagit_ramoops_putc(char c);
++void sagit_ramoops_write(const char *str, int size);
 +void sagit_ramoops_puts(const char *s);
 +void sagit_ramoops_flush(void);
 +
@@ -27,18 +28,51 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +static unsigned sagit_static_size;
 +static boolean_t sagit_ramoops_started;
 +
-+static void
++/* Save the interrupt state before touching either ring. */
++static inline uint64_t
++sagit_ramoops_irq_save(void)
++{
++	uint64_t daif = 0;
++#if defined(__arm64__)
++	__asm__ volatile("mrs %0, daif\n\tmsr daifset, #2" : "=r"(daif) :: "memory");
++#endif
++	return daif;
++}
++
++static inline void
++sagit_ramoops_irq_restore(uint64_t daif)
++{
++#if defined(__arm64__)
++	__asm__ volatile("msr daif, %0" :: "r"(daif) : "memory");
++#else
++	(void)daif;
++#endif
++}
++
++static inline void
 +sagit_ramoops_clean(volatile void *address, boolean_t cached)
 +{
++#if defined(__arm64__)
 +	if (cached) {
 +		__asm__ volatile("dc cvac, %0" :: "r"(address) : "memory");
 +	}
++#else
++	(void)address;
++	(void)cached;
++#endif
++}
++
++static inline void
++sagit_ramoops_sync(void)
++{
++#if defined(__arm64__)
 +	__asm__ volatile("dsb sy" ::: "memory");
++#endif
 +}
 +
 +static void
 +sagit_ramoops_append(volatile struct sagit_console_zone *zone,
-+    unsigned char c, boolean_t cached)
++    const unsigned char *str, size_t count, boolean_t cached)
 +{
 +	uint32_t start = zone->start;
 +	uint32_t size = zone->size;
@@ -46,20 +80,34 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +	if (start >= SAGIT_RAMOOPS_CAP || size > SAGIT_RAMOOPS_CAP) {
 +		return;
 +	}
-+	zone->data[start] = c;
-+	sagit_ramoops_clean(&zone->data[start], cached);
-+	zone->start = (start + 1 == SAGIT_RAMOOPS_CAP) ? 0 : start + 1;
-+	if (size < SAGIT_RAMOOPS_CAP) {
-+		zone->size = size + 1;
++
++	for (size_t i = 0; i < count; i++) {
++		volatile unsigned char *byte = &zone->data[start++];
++		*byte = str[i];
++		/* Align by address because data begins after the 12-byte header. */
++		if (((uintptr_t)byte & 63U) == 63U || start == SAGIT_RAMOOPS_CAP ||
++		    i + 1 == count) {
++			sagit_ramoops_clean(byte, cached);
++		}
++		if (start == SAGIT_RAMOOPS_CAP) {
++			start = 0;
++		}
 +	}
++
++	/* Make the data persistent before publishing the new ring indices. */
++	sagit_ramoops_sync();
++	zone->start = start;
++	zone->size = count < SAGIT_RAMOOPS_CAP - size ? size + (uint32_t)count :
++	    SAGIT_RAMOOPS_CAP;
 +	sagit_ramoops_clean(zone, cached);
++	sagit_ramoops_sync();
 +}
 +
 +static void
 +sagit_ramoops_ensure_and_drain(volatile struct sagit_console_zone *zone,
 +    boolean_t cached)
 +{
-+	static const char marker[] = "\n=== SAGIT-XNU-BOOT-START ===\n";
++	static const unsigned char marker[] = "\n=== SAGIT-XNU-BOOT-START ===\n";
 +
 +	if (!sagit_ramoops_started) {
 +		if (zone->sig != SAGIT_RAMOOPS_SIG || zone->start > SAGIT_RAMOOPS_CAP ||
@@ -71,65 +119,152 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		} else if (zone->start == SAGIT_RAMOOPS_CAP) {
 +			zone->start = 0;
 +		}
-+		sagit_ramoops_clean(zone, cached);
-+		for (unsigned i = 0; i < sizeof(marker) - 1; i++) {
-+			sagit_ramoops_append(zone, marker[i], cached);
-+		}
++		sagit_ramoops_append(zone, marker, sizeof(marker) - 1, cached);
 +		sagit_ramoops_started = TRUE;
 +	}
 +
-+	for (unsigned i = 0; i < sagit_static_size; i++) {
-+		unsigned oldest = (sagit_static_start + SAGIT_STATIC_CAP - sagit_static_size + i) %
++	if (sagit_static_size != 0) {
++		unsigned oldest = (sagit_static_start + SAGIT_STATIC_CAP - sagit_static_size) %
 +		    SAGIT_STATIC_CAP;
-+		sagit_ramoops_append(zone, sagit_static_log[oldest], cached);
++		unsigned first = SAGIT_STATIC_CAP - oldest;
++		if (first >= sagit_static_size) {
++			sagit_ramoops_append(zone, &sagit_static_log[oldest], sagit_static_size, cached);
++		} else {
++			sagit_ramoops_append(zone, &sagit_static_log[oldest], first, cached);
++			sagit_ramoops_append(zone, sagit_static_log, sagit_static_size - first, cached);
++		}
++		sagit_static_size = 0;
 +	}
-+	sagit_static_size = 0;
 +}
 +
-+/* Early checkpoints run on the boot CPU. Console callers use the console lock. */
 +static void
-+sagit_log_putc(unsigned char c)
++sagit_ramoops_record(const unsigned char *str, size_t count)
 +{
-+	vm_offset_t address = sagit_ramoops_address();
-+	volatile struct sagit_console_zone *zone = (volatile void *)address;
-+	boolean_t cached = address == SAGIT_RAMOOPS_PA;
-+
-+	if (zone == NULL) {
-+		sagit_static_log[sagit_static_start] = c;
-+		sagit_static_start = (sagit_static_start + 1) % SAGIT_STATIC_CAP;
-+		if (sagit_static_size < SAGIT_STATIC_CAP) {
-+			sagit_static_size++;
-+		}
++	if (count == 0) {
 +		return;
 +	}
 +
-+	sagit_ramoops_ensure_and_drain(zone, cached);
-+	sagit_ramoops_append(zone, c, cached);
++	uint64_t daif = sagit_ramoops_irq_save();
++	vm_offset_t address = sagit_ramoops_address();
++	volatile struct sagit_console_zone *zone = (volatile void *)address;
++
++	if (zone == NULL) {
++		for (size_t i = 0; i < count; i++) {
++			sagit_static_log[sagit_static_start] = str[i];
++			sagit_static_start = (sagit_static_start + 1) % SAGIT_STATIC_CAP;
++			if (sagit_static_size < SAGIT_STATIC_CAP) {
++				sagit_static_size++;
++			}
++		}
++	} else {
++		boolean_t cached = address == SAGIT_RAMOOPS_PA;
++		sagit_ramoops_ensure_and_drain(zone, cached);
++		sagit_ramoops_append(zone, str, count, cached);
++	}
++	sagit_ramoops_irq_restore(daif);
++}
++
++static void
++sagit_log_putc(unsigned char c)
++{
++	sagit_ramoops_record(&c, 1);
++}
++
++void
++sagit_ramoops_putc(char c)
++{
++	sagit_log_putc((unsigned char)c);
++}
++
++void
++sagit_ramoops_write(const char *str, int size)
++{
++	if (str == NULL || size <= 0) {
++		return;
++	}
++	sagit_ramoops_record((const unsigned char *)str, (size_t)size);
 +}
 +
 +void
 +sagit_ramoops_puts(const char *s)
 +{
-+	while (*s != '\0') {
-+		sagit_log_putc((unsigned char)*s++);
-+	}
++	sagit_ramoops_record((const unsigned char *)s, strlen(s));
 +}
 +
 +void
 +sagit_ramoops_flush(void)
 +{
++	uint64_t daif = sagit_ramoops_irq_save();
 +	vm_offset_t address = sagit_ramoops_address();
 +	volatile struct sagit_console_zone *zone = (volatile void *)address;
 +
 +	if (zone != NULL) {
 +		sagit_ramoops_ensure_and_drain(zone, address == SAGIT_RAMOOPS_PA);
 +	}
++	sagit_ramoops_irq_restore(daif);
 +}
-+
- void
- cons_putc_locked(char c)
+
+@@ -847,5 +1047,7 @@ conslog_putc(char c)
  {
-+	sagit_log_putc((unsigned char)c);
- 	if (!disableConsoleOutput) {
- 		console_write_char(c);
- 	}
+-	if (!disableConsoleOutput) {
+-		console_write_char(c);
+-	}
++	if (!disableConsoleOutput) {
++		console_write_char(c);
++	} else {
++		sagit_log_putc((unsigned char)c);
++	}
+
+@@ -861,5 +1063,7 @@ cons_putc_locked(char c)
+ {
+-	if (!disableConsoleOutput) {
+-		console_write_char(c);
+-	}
++	if (!disableConsoleOutput) {
++		console_write_char(c);
++	} else {
++		sagit_log_putc((unsigned char)c);
++	}
+ }
+@@ -913,5 +1117,7 @@ consdebug_putc(char c)
+ {
+-	if (!disableConsoleOutput) {
+-		console_write_char(c);
+-	}
++	if (!disableConsoleOutput) {
++		console_write_char(c);
++	} else {
++		sagit_log_putc((unsigned char)c);
++	}
+
+@@ -927,5 +1133,7 @@ consdebug_putc_unbuffered(char c)
+ {
+-	if (!disableConsoleOutput) {
+-		console_write_unbuffered(c);
+-	}
++	if (!disableConsoleOutput) {
++		console_write_unbuffered(c);
++	} else {
++		sagit_log_putc((unsigned char)c);
++	}
+
+diff --git a/osfmk/console/serial_console.c b/osfmk/console/serial_console.c
+--- a/osfmk/console/serial_console.c
++++ b/osfmk/console/serial_console.c
+@@ -114,2 +114,4 @@
+ extern void serial_putc_options(char, bool);
++extern void sagit_ramoops_write(const char *str, int size);
++extern void sagit_ramoops_putc(char c);
+
+@@ -514,3 +516,4 @@ console_write(char *str, int size)
+ {
+-	assert(str != NULL);
++	assert(str != NULL);
++	sagit_ramoops_write(str, size);
+
+@@ -592,3 +595,4 @@ console_write_unbuffered(char c)
+ {
+-	_cnputc(c, true);
++	sagit_ramoops_putc(c);
++	_cnputc(c, true);
+ }
