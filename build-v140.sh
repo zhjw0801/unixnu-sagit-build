@@ -95,11 +95,12 @@ mkdir -p "$SRC/profiles/os"
 rm -rf "$SRC/profiles/os/ios-16.7.16-20H392"
 cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 
-echo "== Stage 1A telemetry and ladder patches on ilertnost base =="
+echo "== Sagit telemetry, DWC3 console and ladder patches on ilertnost base =="
 cp "$ROOT/rebased/0055-sagit-ramoops-wdt.patch" "$DEV/patches/"
-sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /v2-extras.patch/d' \
+cp "$ROOT/rebased/0056-sagit-dwc3-console.patch" "$DEV/patches/"
+sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /0056-sagit-dwc3-console/d; /v2-extras.patch/d' \
   "$DEV/patches/xnu/series"
-printf '\n../0055-sagit-ramoops-wdt.patch\n' >> "$DEV/patches/xnu/series"
+printf '\n../0055-sagit-ramoops-wdt.patch\n../0056-sagit-dwc3-console.patch\n' >> "$DEV/patches/xnu/series"
 if [ "${V140_VARIANT:-}" = "extra" ]; then
   LADDER=v2-extras.patch
 else

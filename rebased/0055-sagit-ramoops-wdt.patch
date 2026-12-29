@@ -1,7 +1,7 @@
 diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 --- a/osfmk/kern/printf.c
 +++ b/osfmk/kern/printf.c
-@@ -843,2 +843,202 @@
+@@ -843,2 +843,207 @@
  extern int disableConsoleOutput;
 +
 +/* Linux persistent_ram_buffer, with ECC disabled for the console zone. */
@@ -11,6 +11,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +#define SAGIT_STATIC_CAP  0x8000U
 +
 +extern vm_offset_t sagit_ramoops_address(void);
++extern void sagit_dwc3_write(const char *str, size_t count) __attribute__((weak_import));
 +void sagit_ramoops_putc(char c);
 +void sagit_ramoops_write(const char *str, int size);
 +void sagit_ramoops_puts(const char *s);
@@ -144,6 +145,10 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		return;
 +	}
 +
++	if (sagit_dwc3_write != NULL) {
++		sagit_dwc3_write((const char *)str, count);
++	}
++
 +	uint64_t daif = sagit_ramoops_irq_save();
 +	vm_offset_t address = sagit_ramoops_address();
 +	volatile struct sagit_console_zone *zone = (volatile void *)address;
@@ -204,7 +209,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +	sagit_ramoops_irq_restore(daif);
 +}
 
-@@ -847,5 +1047,7 @@ conslog_putc(char c)
+@@ -847,5 +1052,7 @@ conslog_putc(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -215,7 +220,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
 
-@@ -861,5 +1063,7 @@ cons_putc_locked(char c)
+@@ -861,5 +1068,7 @@ cons_putc_locked(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -226,7 +231,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
  }
-@@ -913,5 +1117,7 @@ consdebug_putc(char c)
+@@ -913,5 +1122,7 @@ consdebug_putc(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -237,7 +242,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
 
-@@ -927,5 +1133,7 @@ consdebug_putc_unbuffered(char c)
+@@ -927,5 +1138,7 @@ consdebug_putc_unbuffered(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_unbuffered(c);
