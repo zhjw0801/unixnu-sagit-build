@@ -17,8 +17,10 @@ SOURCES = (
     "IOGUIDPartitionScheme", "IOMedia", "IOMediaBSDClient", "IOPartitionScheme",
     "IORequest", "IORequestsPool", "IOStorage",
 )
-DRIVERKIT_INCLUDE = re.compile(r'^[ \t]*#\s*include\s*[<"][^>"\n]*IOUserBlockStorageDevice\.h[>"].*\n',
-                               re.MULTILINE)
+DRIVERKIT_INCLUDE = re.compile(
+    r'^[ \t]*#\s*include\s*[<"][^>"\n]*IOUserBlockStorageDevice(?:_kext)?\.h[>"].*\n',
+    re.MULTILINE,
+)
 DRIVERKIT_BRANCH = re.compile(
     r'\bif\s*\(\s*(?:\w+->)*_?userBlockStorageDevice\s*(?:!=\s*(?:NULL|nullptr))?\s*\)\s*\{'
 )
