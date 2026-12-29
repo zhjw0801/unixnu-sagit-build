@@ -3,7 +3,8 @@
 
 Clean-room minimal edits against UniXNU's BSD-2-Clause-Patent ArmCpu.cpp:
 1. Replace hardcoded PPI 27 mask with boot-arg `armcpu-timer-intid` (valid PPI 16..31,
-   default 27; Mi 6 passes `armcpu-timer-intid=19`).
+   default 27; Mi 6 passes `armcpu-timer-intid=19`). Use relaxed atomics so concurrent
+   ArmCpu::start() / interrupt() calls across secondary cores have no C++ data race.
 2. Keep GICD_CTLR bits [1:0] untouched in initDistributor() when ARE_NS (0x10) is
    already active under Qualcomm QTEE, while preserving the RWP timeout guard.
 3. Force the selected timer PPI level-sensitive in GICR_ICFGR1 (sgi + 0xc04).
@@ -49,16 +50,17 @@ REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
     (
         "wakeRedistributor ICFGR1 level-sensitive & gSgiPpiEnable",
         "  if (!local) { write32 (sgi, 0x100, kSgiPpiEnable); }\n",
-        "  if (gTimerIntid >= 16U && gTimerIntid <= 31U) {\n"
-        "    uint32_t cfgrShift = (gTimerIntid - 16U) * 2U;\n"
+        "  uint32_t timerIntid = __atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED);\n"
+        "  if (timerIntid >= 16U && timerIntid <= 31U) {\n"
+        "    uint32_t cfgrShift = (timerIntid - 16U) * 2U;\n"
         "    write32 (sgi, 0xc04, read32 (sgi, 0xc04) & ~(3U << cfgrShift));\n"
         "  }\n"
-        "  if (!local) { write32 (sgi, 0x100, gSgiPpiEnable); }\n",
+        "  if (!local) { write32 (sgi, 0x100, __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED)); }\n",
     ),
     (
         "enableGic gSgiPpiEnable",
         "    write32 (redist + 0x10000, 0x100, kSgiPpiEnable);\n",
-        "    write32 (redist + 0x10000, 0x100, gSgiPpiEnable);\n",
+        "    write32 (redist + 0x10000, 0x100, __atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED));\n",
     ),
     (
         "start() parse armcpu-timer-intid",
@@ -68,25 +70,26 @@ REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
         "    unsigned timerIntid = kVirtualTimerPpi;\n"
         "    if (PE_parse_boot_argn (\"armcpu-timer-intid\", &timerIntid, sizeof (timerIntid)) &&\n"
         "        timerIntid >= 16U && timerIntid <= 31U) {\n"
-        "      gTimerIntid = timerIntid;\n"
-        "      gSgiPpiEnable = 1U | (1U << gTimerIntid);\n"
+        "      __atomic_store_n (&gTimerIntid, timerIntid, __ATOMIC_RELAXED);\n"
+        "      __atomic_store_n (&gSgiPpiEnable, 1U | (1U << timerIntid), __ATOMIC_RELAXED);\n"
         "    }\n"
         "    if ((!skipGic && !prepareGic ()) || !IOCPU::start (provider)) { return false; }\n",
     ),
     (
         "interrupt() dispatch gTimerIntid",
         "    if ((id & 0xffffff) == 27) {\n",
-        "    if ((id & 0xffffff) == gTimerIntid || (id & 0xffffff) == kVirtualTimerPpi) {\n",
+        "    uint32_t timerIntid = __atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED);\n"
+        "    if ((id & 0xffffff) == timerIntid || (id & 0xffffff) == kVirtualTimerPpi) {\n",
     ),
     (
         "sgi selfprobe gSgiPpiEnable",
         "      if (!(kSgiPpiEnable & (1U << intid))) { continue; }\n",
-        "      if (!(gSgiPpiEnable & (1U << intid))) { continue; }\n",
+        "      if (!(__atomic_load_n (&gSgiPpiEnable, __ATOMIC_RELAXED) & (1U << intid))) { continue; }\n",
     ),
     (
         "sleep loop gTimerIntid",
         "    if (intid == kVirtualTimerPpi) {\n",
-        "    if (intid == gTimerIntid || intid == kVirtualTimerPpi) {\n",
+        "    if (intid == __atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED) || intid == kVirtualTimerPpi) {\n",
     ),
 )
 
@@ -96,6 +99,8 @@ def patch_armcpu(text: str) -> str:
         for marker in (
             "gTimerIntid",
             "gSgiPpiEnable",
+            "__atomic_load_n (&gTimerIntid, __ATOMIC_RELAXED)",
+            "__atomic_store_n (&gSgiPpiEnable,",
             "if ((ctl & 0x10U) == 0U)",
             "write32 (sgi, 0xc04,",
         ):
