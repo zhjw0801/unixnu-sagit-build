@@ -91,13 +91,14 @@ def main():
         is_c = source.suffix == ".c"
         language = "c" if is_c else "c++"
         mode = (
-            ("-std=gnu17", "-UXNU_KERNEL_PRIVATE", "-include", str(core / "hfs_cprotect.h"))
+            ("-std=gnu17", "-UXNU_KERNEL_PRIVATE")
             if is_c
             else ("-std=gnu++17", "-Wno-reorder-init-list", "-Wno-c99-designator")
         )
+        cprotect = ("-include", str(core / "hfs_cprotect.h")) if is_c else ()
         output = out / f"{source.stem}.o"
         compile_object(record, source, output, includes=includes, language=language,
-                       flags=(*mode, *forced))
+                       flags=(*mode, *forced, *cprotect))
         objects.append(output)
     create_archive(out / "libHfsSource.a", objects)
 
