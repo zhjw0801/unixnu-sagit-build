@@ -78,10 +78,15 @@ STRICT_20H392_TEMPLATE_DROPS: dict[str, bytes] = {
 
 FORBIDDEN_BYPASS_KEYS = frozenset({
     "amfi_get_out_of_my_way",
+    "amfi_allow_any_signature",
+    "amfi_unrestrict_task_for_pid",
     "skip-cs",
     "sirius-skip-cs",
     "cs_enforcement_disable",
+    "cs_debug",
 })
+
+FORBIDDEN_BOOT_ARG_TOKENS = FORBIDDEN_BYPASS_KEYS
 
 
 class AdtError(ValueError):
@@ -254,11 +259,33 @@ def find_duplicate_siblings(node: AdtNode, path: str = "") -> list[str]:
     return dups
 
 
+def find_forbidden_boot_args(node: AdtNode, path: str = "") -> list[str]:
+    here = f"{path}/{node.name}" if path else f"/{node.name}"
+    hits: list[str] = []
+    if here == "/device-tree/chosen":
+        prop = node.get_prop("boot-args")
+        if prop is not None:
+            raw_text = prop.data.split(b"\0", 1)[0].decode("ascii", "replace")
+            for token in raw_text.split():
+                key = token.split("=", 1)[0].lstrip("-").lower()
+                if key in FORBIDDEN_BOOT_ARG_TOKENS:
+                    hits.append(f"/chosen/boot-args contains {token!r}")
+                else:
+                    lowered = token.lower()
+                    for forbidden in sorted(FORBIDDEN_BOOT_ARG_TOKENS):
+                        if forbidden in lowered:
+                            hits.append(f"/chosen/boot-args contains {token!r} (matches {forbidden})")
+                            break
+    for child in node.children:
+        hits.extend(find_forbidden_boot_args(child, here))
+    return hits
+
+
 def find_forbidden_keys(node: AdtNode, path: str = "") -> list[str]:
     here = f"{path}/{node.name}" if path else f"/{node.name}"
     hits: list[str] = []
     for prop in node.properties:
-        if prop.name in FORBIDDEN_BYPASS_KEYS:
+        if prop.name.lower() in FORBIDDEN_BYPASS_KEYS:
             hits.append(f"{here}/{prop.name}")
     for child in node.children:
         hits.extend(find_forbidden_keys(child, here))
@@ -289,7 +316,7 @@ def format_prop_value(prop: AdtProperty) -> str:
         return f"<empty>{suffix}"
     if prop.name in ("name", "compatible", "model", "target-type", "target-sub-type",
                      "manufacturer", "device_type", "boot-type", "crypto-hash-method",
-                     "osenvironment", "state", "method") and data.endswith(b"\0"):
+                     "osenvironment", "state", "method", "boot-args") and data.endswith(b"\0"):
         parts = [p.decode("ascii", "replace") for p in data[:-1].split(b"\0")]
         return f"{parts if len(parts) > 1 else parts[0]!r}{suffix}"
     if len(data) == 4:
@@ -340,7 +367,13 @@ def print_tree(node: AdtNode, indent: int = 0, *, include_all_props: bool = Fals
         print_tree(child, indent + 1, include_all_props=include_all_props)
 
 
-def check_security_state(root: AdtNode) -> dict[str, Any]:
+def check_security_state(
+    root: AdtNode,
+    *,
+    expected_strings: dict[str, str] | None = None,
+    expected_u32: dict[str, int] | None = None,
+    bnch_len: int = SHA384_LEN,
+) -> dict[str, Any]:
     """Audit security alignment of an ADT without modifying it."""
     issues: list[str] = []
     dups = find_duplicate_siblings(root)
@@ -349,6 +382,9 @@ def check_security_state(root: AdtNode) -> dict[str, Any]:
     forbidden = find_forbidden_keys(root)
     if forbidden:
         issues.append(f"forbidden auth-bypass keys present: {', '.join(forbidden)}")
+    bad_boot_args = find_forbidden_boot_args(root)
+    if bad_boot_args:
+        issues.append(f"forbidden auth-bypass boot-args: {', '.join(bad_boot_args)}")
 
     chosen_nodes = root.find_children("chosen")
     if len(chosen_nodes) != 1:
@@ -366,8 +402,8 @@ def check_security_state(root: AdtNode) -> dict[str, Any]:
             issues.append("missing /chosen/manifest-properties/BNCH (AppleImage4 errno 2 panic)")
         elif bnch.is_reference:
             issues.append("/chosen/manifest-properties/BNCH carries syscfg reference flag")
-        elif bnch.size != SHA384_LEN:
-            issues.append(f"/chosen/manifest-properties/BNCH length is {bnch.size}, expected {SHA384_LEN}")
+        elif bnch.size != bnch_len:
+            issues.append(f"/chosen/manifest-properties/BNCH length is {bnch.size}, expected {bnch_len}")
         else:
             bnch_hex = bnch.data.hex()
 
@@ -375,19 +411,30 @@ def check_security_state(root: AdtNode) -> dict[str, Any]:
     if bmh is not None and all(b == 0 for b in bmh.data):
         issues.append("conflicting all-zero /chosen/boot-manifest-hash placeholder present")
 
-    for key, expected in ALIGNED_CHOSEN_PROPS.items():
+    expected_map: dict[str, bytes] = dict(ALIGNED_CHOSEN_PROPS)
+    if expected_strings is not None:
+        for k, v in expected_strings.items():
+            expected_map[k] = v.encode("ascii") + b"\0"
+    if expected_u32 is not None:
+        for k, v in expected_u32.items():
+            if k != "mix-n-match-prevention-status":
+                expected_map[k] = struct.pack("<I", v)
+
+    for key, expected in expected_map.items():
         prop = chosen.get_prop(key)
         if prop is None:
             issues.append(f"missing /chosen/{key}")
         elif prop.is_reference or prop.data != expected:
             issues.append(f"/chosen/{key}={prop.data.hex()} (expected {expected.hex()})")
 
+    expected_mix_u32 = expected_u32.get("mix-n-match-prevention-status", 0) if expected_u32 else 0
+    expected_mix = struct.pack("<I", expected_mix_u32)
     mix = chosen.get_prop("mix-n-match-prevention-status")
     if mix is None:
         issues.append("missing /chosen/mix-n-match-prevention-status")
-    elif mix.data != struct.pack("<I", 0):
+    elif mix.data != expected_mix:
         issues.append(
-            f"/chosen/mix-n-match-prevention-status={mix.data.hex()} (expected 00000000 for owner boot-manifest bring-up)"
+            f"/chosen/mix-n-match-prevention-status={mix.data.hex()} (expected {expected_mix.hex()} for owner boot-manifest bring-up)"
         )
 
     return {
@@ -414,6 +461,9 @@ def apply_security_patch(
     forbidden = find_forbidden_keys(root)
     if forbidden:
         raise AdtError(f"refusing to process ADT containing forbidden bypass keys: {forbidden}")
+    bad_boot_args = find_forbidden_boot_args(root)
+    if bad_boot_args:
+        raise AdtError(f"refusing to process ADT containing forbidden bypass boot-args: {bad_boot_args}")
 
     chosen_nodes = root.find_children("chosen")
     if len(chosen_nodes) != 1:

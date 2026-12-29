@@ -210,7 +210,12 @@ def check_closure(
     adt_audit: dict[str, Any] | None = None
     if adt_path is not None:
         adt_mod = load_adt_module()
-        adt_audit = adt_mod.check_security_state(adt_mod.parse_adt(adt_path.read_bytes()))
+        adt_audit = adt_mod.check_security_state(
+            adt_mod.parse_adt(adt_path.read_bytes()),
+            expected_strings=security.get("required_chosen_strings"),
+            expected_u32=security.get("required_chosen_u32"),
+            bnch_len=int(security.get("bnch_length_bytes", 48)),
+        )
 
     # Collect strict gate blockers.
     blockers: list[str] = []
@@ -280,7 +285,8 @@ def print_summary(report: dict[str, Any]) -> None:
         print(
             f"  [{tag}] {key} ({wr['name']}): "
             f"roots={len(wr['present_roots'])}/{len(wr['present_roots']) + len(wr['missing_roots'])}, "
-            f"missing={wr['missing_roots']}"
+            f"missing={wr['missing_roots']}, "
+            f"transitive={len(wr['present_transitive'])}/{len(wr['present_transitive']) + len(wr['missing_transitive'])}"
         )
     print(f"  early_security_initializers: {report['early_security_initializers']}")
     print(f"  libSourceStorage duplicate classes in __kernel__: {report['lib_source_storage_duplicate_classes']}")

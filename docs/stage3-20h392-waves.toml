@@ -19,7 +19,7 @@ forbid_zero_boot_manifest_hash = true
 forbid_lib_source_storage = true
 required_chosen_strings = { osenvironment = "main", crypto-hash-method = "sha2-384" }
 required_chosen_u32 = { certificate-production-status = 0, effective-production-status-ap = 0, certificate-security-mode = 1, effective-security-mode-sep = 1, amfi-only-platform-code = 1, mix-n-match-prevention-status = 0 }
-forbidden_boot_args = ["amfi_get_out_of_my_way", "skip-cs", "sirius-skip-cs", "cs_enforcement_disable"]
+forbidden_boot_args = ["amfi_get_out_of_my_way", "amfi_allow_any_signature", "amfi_unrestrict_task_for_pid", "skip-cs", "sirius-skip-cs", "cs_enforcement_disable", "cs_debug"]
 
 [waves.wave1]
 name = "Core / Crypto / Storage Base"
