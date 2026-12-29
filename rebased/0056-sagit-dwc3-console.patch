@@ -16,7 +16,7 @@ diff --git a/osfmk/arm64/sagit_dwc3_console.c b/osfmk/arm64/sagit_dwc3_console.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_dwc3_console.c
-@@ -0,0 +1,1513 @@
+@@ -0,0 +1,1519 @@
 +/*
 + * Polled MSM8998 USB2 device console for the Sagit XNU bring-up.
 + * Register and board data are from the Stage 2A hardware specification.
@@ -113,13 +113,18 @@ new file mode 100644
 +	SMMU_CB_SCTLR = 0x00, SMMU_CB_TCR2 = 0x10, SMMU_CB_TTBR0 = 0x20,
 +	SMMU_CB_TTBR1 = 0x28, SMMU_CB_TCR = 0x30, SMMU_CB_CONTEXTIDR = 0x34,
 +	SMMU_CB_MAIR0 = 0x38, SMMU_CB_MAIR1 = 0x3c, SMMU_CB_FSR = 0x58,
-+	SMMU_CB_TLBIVA = 0x600, SMMU_CB_TLBSYNC = 0x7f0, SMMU_CB_TLBSTATUS = 0x7f4,
++	SMMU_CB_TLBIALL = 0x618, SMMU_CB_TLBSYNC = 0x7f0, SMMU_CB_TLBSTATUS = 0x7f4,
 +	SMMU_USB_STREAM = 0x1400,
 +	SMMU_IDENTITY_CB = 0,
 +};
 +
 +_Static_assert(SMMU_S2CR + sizeof(uint32_t) * SMMU_MAX_SMRG <= SMMU2_SIZE,
 +    "SMMU stream registers must fit in the anoc2 mapping");
++_Static_assert(RX_OFFSET + BULK_PACKET <= SMMU_L1_OFFSET,
++    "Bulk RX bounce must not overlap SMMU L1 page table");
++_Static_assert(SMMU_L1_OFFSET + DMA_PAGE == SMMU_L2_OFFSET &&
++    SMMU_L2_OFFSET + DMA_PAGE <= DMA_SIZE,
++    "SMMU L1/L2 identity page tables must fit in the 64 KiB DMA arena");
 +
 +enum smmu_mode {
 +	SMMU_TRANSLATE = 0, SMMU_BYPASS = 1, SMMU_FAULT = 2,
@@ -509,10 +514,11 @@ new file mode 100644
 +	reg_write(usb.smmu1, cb + SMMU_CB_CONTEXTIDR, 0U);
 +	reg_write(usb.smmu1, cb + SMMU_CB_MAIR0, 0x44U); /* Attr0 = Normal NC */
 +	reg_write(usb.smmu1, cb + SMMU_CB_MAIR1, 0U);
-+	reg_write(usb.smmu1, cb + SMMU_CB_TLBIVA, 0U);
++	reg_write(usb.smmu1, cb + SMMU_CB_TLBIALL, 0U);
 +	reg_write(usb.smmu1, cb + SMMU_CB_TLBSYNC, 0U);
 +	(void)reg_wait(usb.smmu1, cb + SMMU_CB_TLBSTATUS, 1U, 0U, 1000);
-+	uint32_t sctlr = (1U << 12) | (1U << 5) | 7U; /* HUPCF|CFCFG=0|CFIE=0|M|TRE|AFE */
++	/* ARM SMMUv2 CBn_SCTLR: HUPCF(8)=1, CFCFG(7)=0 (no stall), CFIE(6)=0, CFRE(5)=0, TRE(1)=0, M(0)=1. */
++	uint32_t sctlr = (1U << 8) | 1U;
 +	reg_write(usb.smmu1, cb + SMMU_CB_SCTLR, sctlr);
 +	uint32_t got_sctlr = reg_read(usb.smmu1, cb + SMMU_CB_SCTLR);
 +	if ((got_sctlr & 1U) != 1U) {
