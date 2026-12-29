@@ -7,6 +7,28 @@ DEV="$ROOT/unixnu-sagit"
 DONOR="$ROOT/unixnu-sagit-donor"
 PREFIX=/opt/unixnu-linux
 BUILD="$SRC/out/sagit/ios-16.7.16-20H392/sagit"
+SAGIT_OWNED_MEMORY_SIZE="${SAGIT_OWNED_MEMORY_SIZE:-0x38000000}"
+SAGIT_SMP_CPUS="${SAGIT_SMP_CPUS:-1}"
+SAGIT_ARMCPU_GIC="${SAGIT_ARMCPU_GIC:-0}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --owned-memory-size)
+      [ "$#" -ge 2 ] || { echo "--owned-memory-size requires a hex value" >&2; exit 2; }
+      SAGIT_OWNED_MEMORY_SIZE="$2"
+      shift 2
+      ;;
+    --owned-memory-size=*)
+      SAGIT_OWNED_MEMORY_SIZE="${1#*=}"
+      shift
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
 if [ "${V140_VARIANT:-}" = extra ]; then
   STAGE1B_RAMROOT="${STAGE1B_RAMROOT:-1}"
 else
@@ -16,6 +38,19 @@ case "$STAGE1B_RAMROOT" in
   0|1) ;;
   *) echo "STAGE1B_RAMROOT must be 0 or 1" >&2; exit 2 ;;
 esac
+case "$SAGIT_SMP_CPUS" in
+  1|2|4|8) ;;
+  *) echo "SAGIT_SMP_CPUS must be 1, 2, 4, or 8" >&2; exit 2 ;;
+esac
+case "$SAGIT_ARMCPU_GIC" in
+  0|1) ;;
+  *) echo "SAGIT_ARMCPU_GIC must be 0 or 1" >&2; exit 2 ;;
+esac
+if [ "$SAGIT_SMP_CPUS" -gt 1 ]; then
+  SAGIT_ARMCPU_GIC=1
+fi
+SAGIT_OWNED_MEMORY_SIZE="$(python3 "$ROOT/scripts/patch-sagit-adt-memory.py" --validate-size "$SAGIT_OWNED_MEMORY_SIZE")"
+echo "Stage 2B config: STAGE1B_RAMROOT=$STAGE1B_RAMROOT SAGIT_OWNED_MEMORY_SIZE=$SAGIT_OWNED_MEMORY_SIZE SAGIT_ARMCPU_GIC=$SAGIT_ARMCPU_GIC SAGIT_SMP_CPUS=$SAGIT_SMP_CPUS"
 export DONOR
 export TMPDIR="${RUNNER_TEMP:-/tmp}"
 export UNIXNU_TOOLCHAIN="$PREFIX"
@@ -46,6 +81,9 @@ if new not in text:
 open(path, 'w').write(text)
 print('ArmCpu.cpp: arm64_platform_sleep_hook defined locally, guard dropped')
 PY
+if [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
+  python3 "$ROOT/scripts/patch-armcpu-msm8998.py" "$SRC/drivers/ArmCpu/ArmCpu.cpp"
+fi
 
 echo "== 0027 guard =="
 python3 - "$SRC/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c" <<'PY'
@@ -73,20 +111,17 @@ path = Path(sys.argv[1])
 text = path.read_text()
 roots = (
     '"roots" = ['
-    '"com.apple.driver.AppleARMPlatform", '
-    '"com.apple.driver.ApplePMGR", '
     '"com.apple.driver.AppleEffaceableStorage", '
     '"com.apple.kec.corecrypto", '
     '"com.apple.kec.Libm", '
     '"com.apple.AppleFSCompression.AppleFSCompressionTypeZlib", '
-    '"com.apple.iokit.IOStorageFamily", '
     '"com.apple.iokit.IOCryptoAcceleratorFamily"]'
 )
 updated, count = re.subn(r'^"roots"\s*=\s*\[[^\n]*\]$', roots, text, flags=re.M)
 if count != 1:
     raise SystemExit(f'{path}: expected one roots entry, found {count}')
 path.write_text(updated)
-print(f'{path}: Stage 1B 8-root prelink closure configured')
+print(f'{path}: Stage 1B 5-root prelink closure configured')
 PY
 fi
 grep -n 'chip_id\|ios_version\|"target"\|"sdk"\|"roots"' "$PROF" | head
@@ -106,7 +141,12 @@ if [ "${V140_VARIANT:-}" = "extra" ]; then
 else
   LADDER=0006-sagit-boot-ladder.patch
 fi
-cp "$ROOT/rebased/$LADDER" "$DEV/patches/"
+if [ "$LADDER" = "v2-extras.patch" ] && [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
+  python3 "$ROOT/scripts/strip-v2-extras-for-armcpu.py" \
+    "$ROOT/rebased/$LADDER" "$DEV/patches/$LADDER"
+else
+  cp "$ROOT/rebased/$LADDER" "$DEV/patches/"
+fi
 
 RAMROOT_PATCHES=(
   0034-sagit-ramblock-personality.patch
@@ -282,16 +322,25 @@ if [ "$STAGE1B_RAMROOT" = 1 ]; then
   PACKER="$DONOR/tools/mksagit-payload.py"
   INITRD=(--initrd "$STAGE/rootfs.hfs")
 fi
+if [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
+  BOOT_ARGS="$BOOT_ARGS armcpu-timer-intid=19"
+fi
+if [ "$SAGIT_SMP_CPUS" -gt 1 ]; then
+  BOOT_ARGS="$BOOT_ARGS smp=1 cpus=$SAGIT_SMP_CPUS"
+fi
 python3 "$STRIPPER" "$KERNEL" "$STAGE/kernel.stripped.macho"
 UNIXNU_SRC="$SRC" python3 "$ADT_GENERATOR" \
   --output "$STAGE/kernel.macho.adt" --unique-chip-id 0x80150001A7FEC139
+python3 "$ROOT/scripts/patch-sagit-adt-memory.py" \
+  --input "$STAGE/kernel.macho.adt" \
+  --owned-memory-size "$SAGIT_OWNED_MEMORY_SIZE"
 python3 "$ROOT/tools/mksagit-payload-lzma.py" \
   --packer "$PACKER" --image "$STAGE/payload.img" \
   --out "$STAGE/payload.img.lzma" -- \
   --kernel "$STAGE/kernel.stripped.macho" --adt "$STAGE/kernel.macho.adt" \
   --size-mib 56 --timeout 3 --args="$BOOT_ARGS" "${INITRD[@]}"
 
-python3 - "$STAGE" "$BOOT_ARGS" "$STAGE1B_RAMROOT" <<'PY'
+python3 - "$STAGE" "$BOOT_ARGS" "$STAGE1B_RAMROOT" "$SAGIT_OWNED_MEMORY_SIZE" "$SAGIT_ARMCPU_GIC" "$SAGIT_SMP_CPUS" <<'PY'
 import hashlib
 import json
 import sys
@@ -308,7 +357,14 @@ for name in names:
     with artifact.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     files[name] = {'sha256': digest, 'bytes': artifact.stat().st_size}
-manifest = {'boot_args': sys.argv[2], 'inner_initrd': inner_initrd, 'files': files}
+manifest = {
+    'boot_args': sys.argv[2],
+    'inner_initrd': inner_initrd,
+    'owned_memory_size': sys.argv[4],
+    'armcpu_gic': sys.argv[5] == '1',
+    'smp_cpus': int(sys.argv[6]),
+    'files': files,
+}
 (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 PY
 mv "$STAGE/payload.img" "$DEV/out/payload.img"

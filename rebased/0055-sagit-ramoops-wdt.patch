@@ -1,7 +1,7 @@
 diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 --- a/osfmk/kern/printf.c
 +++ b/osfmk/kern/printf.c
-@@ -843,2 +843,207 @@
+@@ -843,2 +843,241 @@
  extern int disableConsoleOutput;
 +
 +/* Linux persistent_ram_buffer, with ECC disabled for the console zone. */
@@ -9,6 +9,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +#define SAGIT_RAMOOPS_PA  0xb0000000UL
 +#define SAGIT_RAMOOPS_CAP (0x200000U - 12)
 +#define SAGIT_STATIC_CAP  0x8000U
++#define SAGIT_RAMOOPS_LOCK_SPINS 200000U
 +
 +extern vm_offset_t sagit_ramoops_address(void);
 +extern void sagit_dwc3_write(const char *str, size_t count) __attribute__((weak_import));
@@ -28,6 +29,28 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +static unsigned sagit_static_start;
 +static unsigned sagit_static_size;
 +static boolean_t sagit_ramoops_started;
++static uint32_t sagit_ramoops_lock;
++
++static inline boolean_t
++sagit_ramoops_trylock_bounded(void)
++{
++	for (unsigned spin = 0; spin < SAGIT_RAMOOPS_LOCK_SPINS; spin++) {
++		if (__atomic_load_n(&sagit_ramoops_lock, __ATOMIC_RELAXED) == 0U &&
++		    __atomic_exchange_n(&sagit_ramoops_lock, 1U, __ATOMIC_ACQUIRE) == 0U) {
++			return TRUE;
++		}
++#if defined(__arm64__)
++		__asm__ volatile("yield" ::: "memory");
++#endif
++	}
++	return FALSE;
++}
++
++static inline void
++sagit_ramoops_unlock(void)
++{
++	__atomic_store_n(&sagit_ramoops_lock, 0U, __ATOMIC_RELEASE);
++}
 +
 +/* Save the interrupt state before touching either ring. */
 +static inline uint64_t
@@ -150,6 +173,11 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +	}
 +
 +	uint64_t daif = sagit_ramoops_irq_save();
++	if (!sagit_ramoops_trylock_bounded()) {
++		/* Cross-CPU panic or re-entrant fault: drop rather than deadlock. */
++		sagit_ramoops_irq_restore(daif);
++		return;
++	}
 +	vm_offset_t address = sagit_ramoops_address();
 +	volatile struct sagit_console_zone *zone = (volatile void *)address;
 +
@@ -166,6 +194,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_ramoops_ensure_and_drain(zone, cached);
 +		sagit_ramoops_append(zone, str, count, cached);
 +	}
++	sagit_ramoops_unlock();
 +	sagit_ramoops_irq_restore(daif);
 +}
 +
@@ -200,16 +229,21 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +sagit_ramoops_flush(void)
 +{
 +	uint64_t daif = sagit_ramoops_irq_save();
++	if (!sagit_ramoops_trylock_bounded()) {
++		sagit_ramoops_irq_restore(daif);
++		return;
++	}
 +	vm_offset_t address = sagit_ramoops_address();
 +	volatile struct sagit_console_zone *zone = (volatile void *)address;
 +
 +	if (zone != NULL) {
 +		sagit_ramoops_ensure_and_drain(zone, address == SAGIT_RAMOOPS_PA);
 +	}
++	sagit_ramoops_unlock();
 +	sagit_ramoops_irq_restore(daif);
 +}
 
-@@ -847,5 +1052,7 @@ conslog_putc(char c)
+@@ -847,5 +1086,7 @@ conslog_putc(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -220,7 +254,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
 
-@@ -861,5 +1068,7 @@ cons_putc_locked(char c)
+@@ -861,5 +1102,7 @@ cons_putc_locked(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -231,7 +265,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
  }
-@@ -913,5 +1122,7 @@ consdebug_putc(char c)
+@@ -913,5 +1156,7 @@ consdebug_putc(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -242,7 +276,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
 
-@@ -927,5 +1138,7 @@ consdebug_putc_unbuffered(char c)
+@@ -927,5 +1172,7 @@ consdebug_putc_unbuffered(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_unbuffered(c);
