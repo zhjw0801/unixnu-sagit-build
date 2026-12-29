@@ -3,7 +3,7 @@
 **Baseline:** `unixnu-src@8542980d` (BSD-2-Clause-Patent), prelink slide `-0x1000000`, `kernelcache_sha256 = ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71`.
 **Security Posture:** Zero auth bypasses (`amfi_get_out_of_my_way`, `skip-cs`, `sirius-skip-cs`, `cs_enforcement_disable`, `amfi_allow_any_signature` are forbidden and rejected by our tools). `AppleImage4`, `AMFI`, `CoreTrust`, and `sandbox` stay unmodified.
 
-> **Honesty boundary:** MSM8998 has no Apple SEP, so `AppleKeyStore` is **not** prelinked (`AppleKeyStoreState` supplies development state/selector queries only). All `20H392` hashes, `AMFI` `early_security_init`, and `ApplePMGRNub` slot offsets below were verified statically against `artifacts/stage1b-fulllog/ci-v140/kernel/kernel.macho` (never copied from `21H461`); runtime execution still awaits CI rebuild and Gate 3A hardware verification. `IOAESAccelerator` vtable offsets remain to be audited on `20H392`.
+> **Honesty boundary:** MSM8998 has no Apple SEP, so `AppleKeyStore` is **not** prelinked (`AppleKeyStoreState` supplies development state/selector queries only). All `20H392` hashes, `AMFI` `early_security_init`, `ApplePMGRNub` slot offsets, and `IOAESAccelerator` vtable/ABI bindings below were verified statically against `artifacts/stage1b-fulllog/ci-v140/kernel/kernel.macho` and `artifacts/stage2-v6/ci-v140/v140-kernel/kernel/kernel.macho` (never copied from `21H461`); runtime execution still awaits CI rebuild and Gate 3A hardware verification.
 
 ---
 
@@ -57,8 +57,13 @@ Confirmed identical across both `stage1b-fulllog` and `stage2a-dwc3`:
    - Fetch `StaticTrustCache` + `Cryptex1,SystemTrustCache` from the `20H392` IPSW.
    - Repack into a `ValidTrustCaches`-accepted bundle (`unixnu-src/scripts/bundle-ipsw-trust.py` / `nuwa.toml:248` pattern — raw DER triggers `EFI_COMPROMISED_DATA` because `Count` reads `0x02018230 > 128`).
    - Reserve `/chosen/memory-map/TrustCache`, pin SHA-256 in `[payload] trust_cache_sha256`, enable `CONFIG_XNU_TRUST_CACHE_RUNTIME=y` (`unixnu-src/patches/xnu/native-trust-cache-runtime.patch`) and `CONFIG_XNU_NATIVE_CS_HASH_CACHE=y`.
-2. **`SoftwareAES` (`IOAESAccelerator`):**
-   - Audit `20H392` `IOCryptoAcceleratorFamily` (`03d2f649...`) for `IOAESAccelerator` vtable/ABI (do not reuse `21H461` `audit-aes-interface.py` offsets blindly).
+2. **`SoftwareAES` (`IOAESAccelerator`) — audited on `20H392` (do NOT reuse `21H461` absolute addresses!):**
+   - Verified on `20H392` (`IOCryptoAcceleratorFamily` `03d2f649...`, `AppleImage4` `5cc5a51d...`, slide `-0x1000000`):
+     - `IOAESAccelerator::gMetaClass` = slid `0xfffffff006a11050` / unslid `0xfffffff007a11050` (`classSize = 0x120`, superclass `IOCryptoAccelerator` `0xfffffff006a110d8` `classSize = 0x88`).
+     - Vtable header = slid `0xfffffff005ca49f8`, object `vptr` / slot 0 = `0xfffffff005ca4a08`, **181 callable slots** (162 inherited + 19 `IOCryptoAcceleratorFamily`, zero terminator after slot 180 at `0xfffffff005ca4fb0`).
+     - `performAES` (memory descriptors) = **slot `170` (`vptr + 0x550`, `0xfffffff0046cdc8c`)**; raw buffers = slot `169` (`0xfffffff0046cda24`); `getAlgorithmName` = slot `168` (`0xfffffff0046cd3e0`); `isKeySupported` = slot `171` (`0xfffffff0046ce110`); `getSupportedOptions` = slot `172` (`0xfffffff0046ce118`); `start` = slot `86`; `release` = slot `5`.
+     - `AppleImage4` (`0xfffffff0046e2b40/4c/5c`, `0xfffffff0046e3510`, `0xfffffff0046e2c90`) matches slot `170` descriptor overload cleanly; note key-record `+0x28` word is supplied as zero (past 40-byte `IOAESKeyData`).
+     - **Important**: `unixnu-src/scripts/build-software-aes-bindings.py` falls back to `21H461` absolute addresses if audit JSON is missing — always generate a digest-bound `20H392` binding set!
    - Enable `XNU_NATIVE_AES=1` / `CONFIG_XNU_NATIVE_AES=y` and link `libSoftwareAES.a` so `AppleImage4`'s `waitForMatchingService("IOAESAccelerator")` completes.
 3. **Provider-less `ApplePMGRNub` (`rebased/0060-sagit-pmgr-nub.patch`, boot-arg `sagit_pmgr_nub=1`, default `0`):**
    - Verified directly on `20H392` (`ApplePMGR` `6dc274f0...`, `AMFI` `8af7bb68...`):
