@@ -42,8 +42,8 @@ index 7858f42..ffc513e 100644
      with -Werror.
      """
      toolchain = Path(os.environ.get('UNIXNU_TOOLCHAIN', '/opt/unixnu-linux'))
-+    # os.target selects the kernel's OS family. Use the architecture and
-+    # deployment version for clang, with defaults for older profiles.
++    # Take the target from the profile's iOS version and arch; os.target
++    # selects the kernel's OS family, with defaults for older profiles.
 +    os_profile = ctx.board.get('os', {})
 +    sdk_version = os_profile.get('sdk', '17.0')
 +    ios_version = os_profile.get('ios_version', sdk_version)
