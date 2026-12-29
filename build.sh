@@ -30,7 +30,7 @@ for attempt in 1 2 3 4 5; do
   sudo apt-get update -qq &&
   sudo apt-get install -y --no-install-recommends \
     git patch flex bison bzip2 cpio rsync curl wget ca-certificates tcsh unifdef \
-    cmake clang lld mtools gettext \
+    cmake clang lld dosfstools mtools gettext \
     build-essential pkg-config ninja-build python3 python3-dev xz-utils \
     libssl-dev zlib1g-dev libbsd-dev uuid-dev llvm-dev libclang-dev device-tree-compiler && APT_OK=1 && break
   echo "apt attempt $attempt failed (mirror error); retrying in 20s"
@@ -65,11 +65,11 @@ sed -i 's/^"target" = "arm64-apple-ios16.0"$/"target" = "ios"/' \
   "$ROOT/unixnu-src/profiles/os/ios-16.7.16-20H392/profile.toml"
 
 echo "== rebased driver patches for pinned UniXNU =="
-if ! grep -q 'A source-only board has no \[kernel.prelink\]' "$ROOT/unixnu-src/scripts/unixnu/cli.py"; then
+if git -C "$ROOT/unixnu-src" apply --reverse --check "$ROOT/rebased/01-driver-edits.patch" 2>/dev/null; then
+  echo "01-driver-edits.patch already present"
+else
   git -C "$ROOT/unixnu-src" apply "$ROOT/rebased/01-driver-edits.patch"
   echo "applied 01-driver-edits.patch"
-else
-  echo "01-driver-edits.patch already present"
 fi
 if ! grep -q 'occupied coalesced span' "$ROOT/unixnu-src/kits/XnuPrelink/emit_prelink.py"; then
   git -C "$ROOT/unixnu-src/kits/XnuPrelink" apply \
@@ -198,12 +198,11 @@ python3 tools/mksagit-payload.py \
   --output out/sagit-payload-volume.img \
   --size-mib 44 --timeout 3 \
   --args="-v -enable_kprintf_spam debug=0x14e"
-# The payload goes into the boot image as a PLAIN FAT volume. This port uses
-# SagitPkg/Drivers/RamDiskDxe, which finds the volume in memory by its FAT boot
-# sector and the ADRENOLINE label; the upstream UNXNFAT1 chunk format
-# (scripts/unixnu/ramdisk.py encode) is only understood by UniXNURamDiskDxe,
-# which this EDK2 port does not run.
-ls -l out/sagit-payload-volume.img
+PAYLOAD="$ROOT/unixnu-sagit/out/sagit-payload-volume.ramdisk"
+# The packer checks both CRCs and the bootloader's strict 36 MiB limit.
+python3 "$ROOT/tools/mksagit-payload-lzma.py" \
+  --compress-only out/sagit-payload-volume.img --out "$PAYLOAD"
+ls -l out/sagit-payload-volume.img "$PAYLOAD"
 
 echo "== EDK2 firmware + boot-sagit.img =="
 # GCC 13 enables -Wdangling-pointer by default; the platform deliberately stores
@@ -251,6 +250,10 @@ PY
 # it appends them). Wire the platform DSC here first; the overlay then only adds
 # ArmPkg.dec visibility and stays idempotent.
 DSC="$ROOT/edk2-msm8998/Platforms/Msm8998Pkg/Device/xiaomi/sagit/sagit.dsc"
+# build-sagit-edk2.sh applies the EDK2 overlay using this device checkout.
+install -m 0644 "$ROOT"/overlay/RamDiskDxe/RamDiskDxe.{c,inf} \
+  "$ROOT/unixnu-sagit/firmware/SagitPkg/Drivers/RamDiskDxe/"
+FDF="${DSC%.dsc}.fdf"
 # Minimal dispatch probe. Console output alone is not conclusive: DXE drivers run
 # before BDS connects ConOut, so a banner can vanish into a null console. Writing
 # a variable is a hard marker the UEFI shell can read back with dmpstore.
@@ -373,14 +376,202 @@ python3 - "$ROOT/unixnu-src/package/UniXNUPkg/Library/UniXNULib/Main.c" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path).read()
-if 'UniXNUAppDiag' in text:
+if 'SagitRamoopsReserveAndLog (' in text:
     print('Main.c: diagnostics already instrumented')
     sys.exit(0)
 
-helper = '''
+helper = r'''
 STATIC CONST EFI_GUID  mDiagGuid = {
   0x8beadf61, 0x93ca, 0x11d2, { 0xaa, 0x0d, 0x00, 0xe0, 0x98, 0x03, 0x2b, 0x8c }
 };
+
+STATIC CONST EFI_GUID  mSagitRamDiskStatusGuid = {
+  0xC0A1F5D4, 0x7E3B, 0x4C21, { 0x8F, 0x62, 0x1A, 0x55, 0x9D, 0x3E, 0x70, 0x11 }
+};
+
+// Linux 4.4 persistent_ram_buffer for the 2 MiB Android console zone.
+typedef struct {
+  UINT32  Signature;
+  UINT32  Start;
+  UINT32  Size;
+  UINT8   Data[0x200000U - 12U];
+} SAGIT_RAMOOPS_BUFFER;
+
+STATIC BOOLEAN  mRamoopsInit = FALSE;
+
+STATIC
+VOID
+SagitArmWatchdog (
+  IN UINT32  Seconds
+  )
+{
+  CONST UINTN  Wdt = 0x17817000UL;
+
+  if (Seconds < 1U) {
+    Seconds = 1U;
+  } else if (Seconds > 31U) {
+    Seconds = 31U;
+  }
+
+  *(volatile UINT32 *)(Wdt + 0x08) = 0;
+  __asm__ volatile ("dsb sy" ::: "memory");
+  *(volatile UINT32 *)(Wdt + 0x04) = 1;
+  __asm__ volatile ("dsb sy" ::: "memory");
+  *(volatile UINT32 *)(Wdt + 0x10) = 0xFFFFFU;
+  __asm__ volatile ("dsb sy" ::: "memory");
+  *(volatile UINT32 *)(Wdt + 0x14) = 32765U * Seconds;
+  __asm__ volatile ("dsb sy" ::: "memory");
+  *(volatile UINT32 *)(Wdt + 0x08) = 3;
+  __asm__ volatile ("dsb sy" ::: "memory");
+  *(volatile UINT32 *)(Wdt + 0x04) = 1;
+  __asm__ volatile ("dsb sy" ::: "memory");
+}
+
+STATIC
+VOID
+SagitRamoopsClean (
+  IN CONST VOID  *Addr
+  )
+{
+  __asm__ volatile ("dc cvac, %0" :: "r"(Addr) : "memory");
+  __asm__ volatile ("dsb sy" ::: "memory");
+}
+
+STATIC
+VOID
+SagitRamoopsReserveAndLog (
+  IN CONST CHAR8  *Text
+  )
+{
+  EFI_PHYSICAL_ADDRESS          Base = 0xB0000000ULL;
+  volatile SAGIT_RAMOOPS_BUFFER *Ramoops = (volatile SAGIT_RAMOOPS_BUFFER *)(UINTN)Base;
+  CONST UINT32                  Capacity = sizeof (Ramoops->Data);
+  UINT32                        Start;
+  UINT32                        Size;
+
+  if (!mRamoopsInit) {
+    // The range may already be reserved by the platform.
+    (VOID)gST->BootServices->AllocatePages (AllocateAddress, EfiReservedMemoryType, 0x200, &Base);
+    Start = Ramoops->Start;
+    Size  = Ramoops->Size;
+    if ((Ramoops->Signature != 0x43474244U) || (Start > Capacity) ||
+        (Size > Capacity) || ((Size < Capacity) && (Start != Size)))
+    {
+      Ramoops->Start     = 0;
+      Ramoops->Size      = 0;
+      Ramoops->Signature = 0x43474244U;
+    } else if (Start == Capacity) {
+      Ramoops->Start = 0;
+    }
+
+    SagitRamoopsClean ((CONST VOID *)(UINTN)Ramoops);
+    mRamoopsInit = TRUE;
+  }
+
+  Start = Ramoops->Start;
+  Size  = Ramoops->Size;
+  while (*Text != '\0') {
+    Ramoops->Data[Start] = (UINT8)*Text++;
+    SagitRamoopsClean ((CONST VOID *)(UINTN)&Ramoops->Data[Start]);
+    Start = (Start + 1U == Capacity) ? 0U : Start + 1U;
+    Ramoops->Start = Start;
+    if (Size < Capacity) {
+      ++Size;
+      Ramoops->Size = Size;
+    }
+  }
+
+  SagitRamoopsClean ((CONST VOID *)(UINTN)Ramoops);
+}
+
+STATIC
+VOID
+SagitFormatHex32 (
+  OUT CHAR8   *Hex,
+  IN  UINT32  Value
+  )
+{
+  STATIC CONST CHAR8  Digits[] = "0123456789abcdef";
+  UINT32              Shift;
+
+  for (Shift = 32; Shift != 0; Shift -= 4) {
+    *Hex++ = Digits[(Value >> (Shift - 4U)) & 0xFU];
+  }
+}
+
+STATIC
+VOID
+SagitLogHex32 (
+  IN CONST CHAR8  *Prefix,
+  IN UINT32       Value
+  )
+{
+  CHAR8  Line[] = "00000000\n";
+
+  SagitFormatHex32 (Line, Value);
+  SagitRamoopsReserveAndLog (Prefix);
+  SagitRamoopsReserveAndLog (Line);
+}
+
+STATIC
+VOID
+SagitLogRamDiskStatus (
+  VOID
+  )
+{
+  CHAR8       Line[194];
+  UINT8       Buffer[384];
+  UINTN       Size = sizeof (Buffer);
+  UINTN       Index;
+  UINTN       Length;
+  UINTN       Step;
+  UINT32      Code;
+  BOOLEAN     Wide;
+  EFI_STATUS  Status;
+
+  Status = gST->RuntimeServices->GetVariable (
+                                   L"SagitRamDisk",
+                                   (EFI_GUID *)&mSagitRamDiskStatusGuid,
+                                   NULL,
+                                   &Size,
+                                   Buffer
+                                   );
+  SagitRamoopsReserveAndLog ("EDK2: SagitRamDisk=");
+  if (EFI_ERROR (Status)) {
+    CHAR8  Missing[] = "missing(0x0000000000000000)\n";
+
+    SagitFormatHex32 (Missing + sizeof ("missing(0x") - 1, (UINT32)(Status >> 32));
+    SagitFormatHex32 (Missing + sizeof ("missing(0x") - 1 + 8, (UINT32)Status);
+    SagitRamoopsReserveAndLog (Missing);
+    return;
+  }
+
+  if (Size > sizeof (Buffer)) {
+    Size = sizeof (Buffer);
+  }
+
+  // The driver publishes CHAR8. Also accept little-endian CHAR16 status.
+  Wide = (Size >= 2U) && ((Size & 1U) == 0U) &&
+         ((Buffer[1] == 0U) || ((Buffer[Size - 2U] == 0U) && (Buffer[Size - 1U] == 0U)));
+  Step = Wide ? 2U : 1U;
+  Length = 0;
+  for (Index = 0; (Index + Step <= Size) && (Length < sizeof (Line) - 2U); Index += Step) {
+    Code = Buffer[Index];
+    if (Wide) {
+      Code |= (UINT32)Buffer[Index + 1U] << 8;
+    }
+
+    if (Code == 0U) {
+      break;
+    }
+
+    Line[Length++] = ((Code >= 0x20U) && (Code <= 0x7EU)) ? (CHAR8)Code : '?';
+  }
+
+  Line[Length++] = '\n';
+  Line[Length]   = '\0';
+  SagitRamoopsReserveAndLog (Line);
+}
 
 STATIC
 VOID
@@ -388,6 +579,14 @@ DiagStage (
   IN UINT32  Stage
   )
 {
+  if (Stage == 1U) {
+    SagitArmWatchdog (30);
+    SagitRamoopsReserveAndLog ("\n=== SAGIT-EDK2-UNIXNU-START ===\n");
+  } else if (Stage == 5U) {
+    SagitArmWatchdog (30);
+  }
+
+  SagitLogHex32 ("EDK2: stage=0x", Stage);
   gST->RuntimeServices->SetVariable (
                               L"UniXNUAppDiag",
                               (EFI_GUID *)&mDiagGuid,
@@ -395,11 +594,25 @@ DiagStage (
                               sizeof (Stage),
                               &Stage
                               );
+  if ((Stage & 0xFFU) == 2U) {
+    SagitLogRamDiskStatus ();
+  }
 }
 '''
 anchor = 'STATIC EFI_SERIAL_IO_PROTOCOL  *mSerial;\n'
 if anchor not in text:
     sys.exit('Main.c: mSerial anchor not found')
+
+if 'UniXNUAppDiag' in text:
+    start = text.find(anchor + '\nSTATIC CONST EFI_GUID  mDiagGuid = {\n')
+    end = text.find('\n\nVOID\nUniXNULogInit (\n', start + len(anchor))
+    if start < 0 or end < 0 or 'UniXNUAppDiag' not in text[start:end]:
+        sys.exit('Main.c: existing diagnostics helper not found')
+    text = text[:start + len(anchor)] + helper.rstrip('\n') + text[end:]
+    open(path, 'w').write(text)
+    print('Main.c: stage diagnostics upgraded')
+    sys.exit(0)
+
 text = text.replace(anchor, anchor + helper, 1)
 
 pairs = [
@@ -417,10 +630,14 @@ for old, new in pairs:
 open(path, 'w').write(text)
 print('Main.c: stage diagnostics instrumented')
 PY
-python3 - "$DSC" <<'PY'
+python3 - "$DSC" "$FDF" <<'PY'
+import re
 import sys
-path = sys.argv[1]
-text = open(path).read()
+from pathlib import Path
+
+dsc, fdf = map(Path, sys.argv[1:])
+logdump = re.compile(r'^\s*(?:INF\s+)?SagitPkg/Drivers/LogDumpDxe/LogDumpDxe\.inf[^\n]*\n?', re.M)
+text = logdump.sub('', dsc.read_text())
 if 'UniXNUPkg/Driver/UniXNUDxe' in text:
     print('DSC: UniXNU modules already wired')
 else:
@@ -454,8 +671,16 @@ else:
   MdeModulePkg/Universal/FvSimpleFileSystemDxe/FvSimpleFileSystemDxe.inf
   UniXNUPkg/Driver/HelloDxe/HelloDxe.inf
 '''
-    open(path, 'w').write(text)
     print('DSC: UniXNU/DarwinBoot/Sagit modules appended')
+if not re.search(r'^\s*LzmaCustomDecompressLib\s*\|', text, re.M):
+    section = '[LibraryClasses.common]\n'
+    library = '  LzmaCustomDecompressLib|MdeModulePkg/Library/LzmaCustomDecompressLib/LzmaCustomDecompressLib.inf\n'
+    if section in text:
+        text = text.replace(section, section + library, 1)
+    else:
+        text += '\n' + section + library
+dsc.write_text(text)
+fdf.write_text(logdump.sub('', fdf.read_text()))
 PY
 # Same debug modules have to be packed into the main firmware volume; the FDF
 # anchor is the commented-out KernelFdtDxe line the device overlay uses.
@@ -490,7 +715,7 @@ UNIXNU_DIR="$ROOT/unixnu-src"
 MU_BASECORE_DIR="$(ls -d "$UNIXNU_DIR"/out/feeds/mu_basecore-* 2>/dev/null | head -1)"
 [ -d "$MU_BASECORE_DIR/MdePkg" ] || { echo "Mu basecore feed missing under $UNIXNU_DIR/out/feeds" >&2; exit 1; }
 echo "Mu basecore: $MU_BASECORE_DIR"
-PAYLOAD="$ROOT/unixnu-sagit/out/sagit-payload-volume.img" \
+PAYLOAD="$PAYLOAD" \
 ROOT="$EDK2_ROOT" \
 TOOLCHAIN="$GCC_DIR" \
 UNIXNU_SRC="$UNIXNU_DIR" \
@@ -498,5 +723,9 @@ MU_BASECORE="$MU_BASECORE_DIR" \
   "$ROOT/unixnu-sagit/tools/build-sagit-edk2.sh"
 
 echo "== artifact =="
-ls -la "$ROOT/edk2-msm8998/workspace/out/boot-sagit.img"
-sha256sum "$ROOT/edk2-msm8998/workspace/out/boot-sagit.img"
+OUT="$EDK2_ROOT/workspace/out"
+python3 "$ROOT/tools/repack-bootimg.py" --verify "$OUT/boot-sagit.img" \
+  --firmware-gz "$OUT/uefi-sagit.img.gz" --ramdisk "$PAYLOAD" \
+  --dtb "$EDK2_ROOT/Platforms/Msm8998Pkg/Device/xiaomi/sagit/DeviceTreeBlob/Android/Android-sagit.dtb"
+ls -la "$OUT/boot-sagit.img"
+sha256sum "$OUT/boot-sagit.img"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
-ROOT="$PWD"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$ROOT/unixnu-src"
 DEV="$ROOT/unixnu-sagit"
 DONOR="$ROOT/unixnu-sagit-donor"
@@ -13,7 +13,9 @@ echo "== shims =="
 for shim in xcrun plutil codesign; do sudo install -m 0755 "$SRC/scripts/linux/$shim" "/usr/bin/$shim"; done
 
 echo "== rebased driver edits for UniXNU 8542980d =="
-git -C "$SRC" apply "$ROOT/rebased/01-driver-edits.patch"
+if ! git -C "$SRC" apply --reverse --check "$ROOT/rebased/01-driver-edits.patch" 2>/dev/null; then
+  git -C "$SRC" apply "$ROOT/rebased/01-driver-edits.patch"
+fi
 
 echo "== ArmCpu sleep hook (weak import unresolved on XNU 8796; same fix as BLA-J build.sh) =="
 python3 - "$SRC/drivers/ArmCpu/ArmCpu.cpp" <<'PY'
@@ -56,18 +58,18 @@ mkdir -p "$SRC/profiles/os"
 rm -rf "$SRC/profiles/os/ios-16.7.16-20H392"
 cp -a "$DEV/profiles/os/ios-16.7.16-20H392" "$SRC/profiles/os/"
 
-echo "== donor patches: ladder 0006 + reserved-page log mirror 0033 on ilertnost base =="
-cp "$ROOT/rebased/0006-sagit-boot-ladder.patch" "$DEV/patches/0006-sagit-boot-ladder.patch"
-cp "$DONOR/patches/0033-sagit-log-to-reserved-page.patch" "$DEV/patches/"
-sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /v2-extras.patch/d' "$DEV/patches/xnu/series"
-printf '\n../0033-sagit-log-to-reserved-page.patch\n' >> "$DEV/patches/xnu/series"
+echo "== Stage 1A telemetry and ladder patches on ilertnost base =="
+cp "$ROOT/rebased/0055-sagit-ramoops-wdt.patch" "$DEV/patches/"
+sed -i '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /0055-sagit-ramoops-wdt/d; /v2-extras.patch/d' \
+  "$DEV/patches/xnu/series"
+printf '\n../0055-sagit-ramoops-wdt.patch\n' >> "$DEV/patches/xnu/series"
 if [ "${V140_VARIANT:-}" = "extra" ]; then
-  cp "$ROOT/rebased/v2-extras.patch" "$DEV/patches/v2-extras.patch"
-  printf '../v2-extras.patch\n' >> "$DEV/patches/xnu/series"
-  echo "V140_VARIANT=extra: ladder + extras 0032 0041 0046 0049 0051 0052 0053 0054"
+  LADDER=v2-extras.patch
 else
-  printf '../0006-sagit-boot-ladder.patch\n' >> "$DEV/patches/xnu/series"
+  LADDER=0006-sagit-boot-ladder.patch
 fi
+cp "$ROOT/rebased/$LADDER" "$DEV/patches/"
+printf '../%s\n' "$LADDER" >> "$DEV/patches/xnu/series"
 tail -8 "$DEV/patches/xnu/series"
 
 echo "== IPSW =="
@@ -100,12 +102,67 @@ echo "kernelcache: $KC"
 export UNIXNU_KERNELCACHE="$KC"
 rm -f "$ROOT/iphone8.ipsw"
 
-echo "== XNU kernel (xiahaor script on ilertnost base + donor ladder/log patches) =="
+echo "== XNU kernel (xiahaor build script on ilertnost base) =="
 cd "$ROOT"
 mkdir -p "$DEV/tools"
-cp "$DONOR/tools/build-xnu-sagit.sh" "$DEV/tools/build-xnu-sagit.sh"
 # - drop pre-created tree/patches/libpthread (8542980d resolver links it; mkdir makes _link fail)
 # - drop XNU_SOURCE_STORAGE / XNU_EXTRA_LD_ARCHIVES (they belong to the absent HFS/storage archives)
-grep -v -e 'tree/patches/libpthread' -e 'XNU_SOURCE_STORAGE=1' -e 'XNU_EXTRA_LD_ARCHIVES=' "$DEV/tools/build-xnu-sagit.sh" > "$DEV/tools/build-xnu-sagit.ci.sh"
+# - keep the corrected OS profile installed above and select the device explicitly
+sed -e '\|tree/patches/libpthread|d' \
+    -e '/^export XNU_SOURCE_STORAGE=/d' -e '/^export XNU_EXTRA_LD_ARCHIVES=/d' \
+    -e '\|^mkdir -p "$SRC/profiles/os"$|d' -e '\|^rm -rf "$SRC/profiles/os/|d' \
+    -e '\|^cp -a "$DEVICE_DIR/profiles/os/|d' \
+    -e 's|^./unixnu build kernel$|./unixnu build kernel -D "$DEVICE_DIR"|' \
+    "$DONOR/tools/build-xnu-sagit.sh" > "$DEV/tools/build-xnu-sagit.ci.sh"
 bash -n "$DEV/tools/build-xnu-sagit.ci.sh"
 SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"
+
+echo "== Stage 1A payload (no inner initrd) =="
+if ! command -v mkfs.fat >/dev/null; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends dosfstools
+fi
+
+BUILD="$SRC/out/sagit/ios-16.7.16-20H392/sagit"
+OUT="$BUILD/kernel"
+KERNEL="$OUT/kernel.macho"
+if [ ! -s "$KERNEL" ]; then
+  KERNEL="$BUILD/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf"
+  echo "Prelinked kernel missing. Packaging the native .noctf fallback at $KERNEL." >&2
+fi
+[ -s "$KERNEL" ] || { echo "No kernel to package at $KERNEL" >&2; exit 1; }
+STRIPPER="$DONOR/tools/strip-prelinked-kernel.py"
+[ -f "$STRIPPER" ] || { echo "Kernel repacker missing at $STRIPPER" >&2; exit 1; }
+
+mkdir -p "$OUT" "$DEV/out"
+STAGE="$(mktemp -d "$DEV/out/.stage1a.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+BOOT_ARGS="-v -enable_kprintf_spam debug=0x14e sagit_wdt=25"
+python3 "$STRIPPER" "$KERNEL" "$STAGE/kernel.stripped.macho"
+UNIXNU_SRC="$SRC" python3 "$DEV/tools/make-sagit-adt.py" \
+  --output "$STAGE/kernel.macho.adt" --unique-chip-id 0x80150001A7FEC139
+python3 "$ROOT/tools/mksagit-payload-lzma.py" \
+  --packer "$DEV/tools/mksagit-payload.py" --image "$STAGE/payload.img" \
+  --out "$STAGE/payload.img.lzma" -- \
+  --kernel "$STAGE/kernel.stripped.macho" --adt "$STAGE/kernel.macho.adt" \
+  --size-mib 56 --timeout 3 --args="$BOOT_ARGS"
+
+python3 - "$STAGE" "$BOOT_ARGS" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+stage = Path(sys.argv[1])
+files = {}
+for name in ('kernel.stripped.macho', 'kernel.macho.adt', 'payload.img', 'payload.img.lzma'):
+    artifact = stage / name
+    with artifact.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    files[name] = {'sha256': digest, 'bytes': artifact.stat().st_size}
+manifest = {'boot_args': sys.argv[2], 'inner_initrd': False, 'files': files}
+(stage / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+PY
+mv "$STAGE/payload.img" "$DEV/out/payload.img"
+mv "$STAGE"/{kernel.stripped.macho,kernel.macho.adt,payload.img.lzma,manifest.json} "$OUT/"
+cat "$OUT/manifest.json"
