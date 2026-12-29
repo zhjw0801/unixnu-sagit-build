@@ -84,14 +84,17 @@ def main():
         raise ValueError(f"{TAG}: expected 37 core C files, found {len(sources)}")
     includes = (stub / "ios", stub, out, core, XNU / "bsd", XNU, XNU / "osfmk", STORAGE_HEADERS)
     forced = ("-include", str(core / "kext-config.h"),
-              "-include", str(stub / "hfs_compat.h"),
-              "-include", str(core / "hfs_cprotect.h"))
+              "-include", str(stub / "hfs_compat.h"))
     record = compile_record()
     objects = []
     for source in [*sources, registration]:
         is_c = source.suffix == ".c"
         language = "c" if is_c else "c++"
-        mode = ("-std=gnu17", "-UXNU_KERNEL_PRIVATE") if is_c else ("-std=gnu++17",)
+        mode = (
+            ("-std=gnu17", "-UXNU_KERNEL_PRIVATE", "-include", str(core / "hfs_cprotect.h"))
+            if is_c
+            else ("-std=gnu++17", "-Wno-reorder-init-list", "-Wno-c99-designator")
+        )
         output = out / f"{source.stem}.o"
         compile_object(record, source, output, includes=includes, language=language,
                        flags=(*mode, *forced))

@@ -52,7 +52,9 @@ def compile_object(record, source, output, *, includes=(), flags=(), language=No
 
     output.unlink(missing_ok=True)
     command.extend([*flags, str(source), "-o", str(output)])
-    subprocess.run(command, cwd=record["directory"], check=True)
+    proc = subprocess.run(command, cwd=record["directory"], check=False)
+    if proc.returncode != 0:
+        raise ValueError(f"{source.name}: clang failed (rc={proc.returncode})")
     if (TREE / "scripts/kernel_target.py").is_file():
         from kernel_target import check_object
 
