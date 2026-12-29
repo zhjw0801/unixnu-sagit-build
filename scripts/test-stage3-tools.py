@@ -19,6 +19,7 @@ S_ADT = WT / "scripts" / "patch-sagit-adt-security.py"
 S_STO = WT / "scripts" / "extract-20h392-storage-bindings.py"
 S_CLS = WT / "scripts" / "check-stage3-closure.py"
 S_GLUE = WT / "scripts" / "build-stage3-storage-glue.py"
+S_TRUST = WT / "tools" / "inject-trustcache.py"
 PROF = WT / "docs" / "stage3-20h392-waves.toml"
 
 DEFAULT_ART_1B = WT.parent / "artifacts" / "stage1b-fulllog" / "ci-v140" / "kernel"
@@ -44,12 +45,100 @@ def load_adt_mod():
     return mod
 
 
+def test_trustcache(tmp: Path) -> None:
+    def module(uuid: bytes, *hashes: int) -> bytes:
+        return struct.pack("<I16sI", 2, uuid, len(hashes)) + b"".join(
+            bytes([value]) * 20 + b"\x02\x00\x00\x00" for value in hashes
+        )
+
+    def with_word(data: bytes, offset: int, value: int) -> bytes:
+        return data[:offset] + struct.pack("<I", value) + data[offset + 4:]
+
+    first = module(bytes(range(16)), 0x11, 0x22)
+    second = module(bytes(reversed(range(16))), 0x11)
+    second_offset = 12 + len(first)
+    header = struct.pack("<3I", 2, 12, second_offset)
+    valid = header + first + second
+    bundle = tmp / "valid.trustcache"
+    bundle.write_bytes(valid)
+    cmd = [sys.executable, S_TRUST]
+    report = json.loads(run([*cmd, "--validate-only", bundle, "--json"]).stdout)
+    assert report == {
+        "module_count": 2, "entry_count": 3, "size": len(valid),
+        "modules": [
+            {"offset": 12, "version": 2, "uuid": "00010203-0405-0607-0809-0a0b0c0d0e0f", "entry_count": 2},
+            {"offset": second_offset, "version": 2, "uuid": "0f0e0d0c-0b0a-0908-0706-050403020100", "entry_count": 1},
+        ],
+    }
+
+    invalid = tmp / "invalid.trustcache"
+    for name, data, diagnostic in (
+        ("count 0", with_word(valid, 0, 0), "module count"),
+        ("count 129", with_word(valid, 0, 129), "module count"),
+        ("offset table truncated", valid[:11], "offset table"),
+        ("wrong version", with_word(valid, 12, 3), "version"),
+        ("zero entries", struct.pack("<2I", 1, 8) + module(bytes(16)), "empty entry"),
+        ("unsorted", header + module(bytes(16), 0x22, 0x11) + second, "strictly ascending"),
+        ("duplicate", header + module(bytes(16), 0x11, 0x11) + second, "strictly ascending"),
+        ("bad hash type", with_word(valid, 12 + 24 + 20, 0), "cdhash type"),
+        ("truncated EOF", valid[:-1], "EOF"),
+        ("trailing bytes", valid + bytes(4), "EOF"),
+        ("gap before first module", with_word(valid, 4, 16), "first module offset"),
+        ("unaligned offset", with_word(valid, 8, second_offset + 1), "4-byte aligned"),
+        ("overlapping modules", with_word(valid, 8, second_offset - 4), "offset"),
+        ("offsets repeated", with_word(valid, 8, 12), "offset range"),
+        ("offset beyond EOF", with_word(valid, 8, len(valid) + 4), "offset range"),
+    ):
+        invalid.write_bytes(data)
+        result = run([*cmd, "--validate-only", invalid], expect_rc=1)
+        assert diagnostic in result.stderr, (name, result.stderr)
+    print("[OK] inject-trustcache.py bundle validation passed")
+
+    fat, out = tmp / "input.img", tmp / "output.img"
+    inject = [*cmd, "--fat", fat, "--trustcache", bundle]
+    fat.write_bytes(bytes(512))
+    result = run([*inject, "--out", out], expect_rc=1)
+    assert "ADRENOLINE FAT16" in result.stderr and not out.exists()
+
+    if not all(shutil.which(tool) for tool in ("mformat", "mmd", "mcopy")):
+        print("[SKIP] inject-trustcache.py FAT16 round-trip requires mtools")
+        return
+
+    sidecar = "::/EFI/UniXNU/Payloads/kernel.macho.trustcache"
+    fat.unlink()
+    run(["mformat", "-C", "-T", "32768", "-v", "ADRENOLINE", "-i", fat, "::"])
+    out.write_bytes(b"previous output")
+    run([*inject, "--out", out], expect_rc=1)  # Missing payload directory
+    assert out.read_bytes() == b"previous output"
+
+    run(["mmd", "-i", fat, "::/EFI", "::/EFI/UniXNU", "::/EFI/UniXNU/Payloads"])
+    old_sidecar = tmp / "old.trustcache"
+    old_sidecar.write_bytes(b"previous sidecar")
+    run(["mcopy", "-i", fat, old_sidecar, sidecar])
+    with fat.open("rb") as stream:
+        original = hashlib.file_digest(stream, "sha256").digest()
+    run([*inject, "--out", fat], expect_rc=1)
+    alias = tmp / "alias.img"
+    alias.hardlink_to(fat)
+    run([*inject, "--out", alias], expect_rc=1)
+    assert alias.samefile(fat)
+    run([*inject, "--out", out])
+    extracted = tmp / "extracted.trustcache"
+    run(["mcopy", "-i", out, sidecar, extracted])
+    assert extracted.read_bytes() == valid
+    with fat.open("rb") as stream:
+        assert hashlib.file_digest(stream, "sha256").digest() == original
+    assert not list(tmp.glob(".inject-trustcache-*"))
+    print("[OK] inject-trustcache.py FAT16 round-trip passed")
+
+
 def main() -> int:
     if not DEFAULT_ART_1B.is_dir() or not DEFAULT_ART_2A.is_dir():
         raise SystemExit(f"Missing read-only fixtures: {DEFAULT_ART_1B} / {DEFAULT_ART_2A}")
 
     with tempfile.TemporaryDirectory(prefix="stage3-tools-test-") as td:
         tmp = Path(td)
+        test_trustcache(tmp)
 
         # 0. Profile TOML validation
         prof = tomllib.loads(PROF.read_text())

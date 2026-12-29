@@ -56,6 +56,7 @@ Confirmed identical across both `stage1b-fulllog` and `stage2a-dwc3`:
 1. **TrustCache bundle (`ValidTrustCaches`, NOT raw IM4P DER):**
    - Fetch `StaticTrustCache` + `Cryptex1,SystemTrustCache` from the `20H392` IPSW.
    - Repack into a `ValidTrustCaches`-accepted bundle (`unixnu-src/scripts/bundle-ipsw-trust.py` / `nuwa.toml:248` pattern — raw DER triggers `EFI_COMPROMISED_DATA` because `Count` reads `0x02018230 > 128`).
+   - DarwinBoot auto-loads `Payloads/kernel.macho.trustcache` beside the kernel. Use `python3 tools/inject-trustcache.py --fat in.img --out out.img --trustcache bundle.bin` to validate the bundle and install the sidecar into a new FAT16 payload image.
    - Reserve `/chosen/memory-map/TrustCache`, pin SHA-256 in `[payload] trust_cache_sha256`, enable `CONFIG_XNU_TRUST_CACHE_RUNTIME=y` (`unixnu-src/patches/xnu/native-trust-cache-runtime.patch`) and `CONFIG_XNU_NATIVE_CS_HASH_CACHE=y`.
 2. **`SoftwareAES` (`IOAESAccelerator`) — audited on `20H392` (do NOT reuse `21H461` absolute addresses!):**
    - Verified on `20H392` (`IOCryptoAcceleratorFamily` `03d2f649...`, `AppleImage4` `5cc5a51d...`, slide `-0x1000000`):
