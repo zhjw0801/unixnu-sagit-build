@@ -234,7 +234,11 @@ sed -e '\|tree/patches/libpthread|d' \
     -e 's|^./unixnu build kernel$|./unixnu build kernel -D "$DEVICE_DIR"|' \
     "$DONOR/tools/build-xnu-sagit.sh" > "$DEV/tools/build-xnu-sagit.ci.sh"
 bash -n "$DEV/tools/build-xnu-sagit.ci.sh"
-SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"
+if ! SRC="$SRC" TOOLCHAIN="$PREFIX" bash "$DEV/tools/build-xnu-sagit.ci.sh"; then
+  echo "=== kernel-bootstrap.log error summary ===" >&2
+  grep -n -C 3 -E 'error:|fatal error:' "$BUILD/logs/kernel-bootstrap.log" 2>/dev/null | tail -n 80 >&2 || true
+  exit 1
+fi
 
 echo "== Sagit payload (STAGE1B_RAMROOT=$STAGE1B_RAMROOT) =="
 packages=()
