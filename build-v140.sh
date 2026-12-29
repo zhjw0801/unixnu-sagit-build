@@ -63,7 +63,33 @@ PROF="$DEV/profiles/os/ios-16.7.16-20H392/profile.toml"
 sed -i 's/"chip_id" = 32785/"chip_id" = 32789/' "$PROF"
 grep -q '^"ios_version"' "$PROF" || sed -i 's/^"sdk" = "16.0"$/"sdk" = "16.0"\n"ios_version" = "16.0"/' "$PROF"
 sed -i 's/^"target" = "arm64-apple-ios16.0"$/"target" = "ios"/' "$PROF"
-grep -n 'chip_id\|ios_version\|"target"\|"sdk"' "$PROF" | head
+if [ "$STAGE1B_RAMROOT" = 1 ]; then
+  python3 - "$PROF" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+roots = (
+    '"roots" = ['
+    '"com.apple.driver.AppleARMPlatform", '
+    '"com.apple.driver.ApplePMGR", '
+    '"com.apple.driver.AppleEffaceableStorage", '
+    '"com.apple.kec.corecrypto", '
+    '"com.apple.kec.Libm", '
+    '"com.apple.AppleFSCompression.AppleFSCompressionTypeZlib", '
+    '"com.apple.iokit.IOStorageFamily", '
+    '"com.apple.iokit.IOCryptoAcceleratorFamily"]'
+)
+updated, count = re.subn(r'^"roots"\s*=\s*\[[^\n]*\]$', roots, text, flags=re.M)
+if count != 1:
+    raise SystemExit(f'{path}: expected one roots entry, found {count}')
+path.write_text(updated)
+print(f'{path}: Stage 1B 8-root prelink closure configured')
+PY
+fi
+grep -n 'chip_id\|ios_version\|"target"\|"sdk"\|"roots"' "$PROF" | head
 
 mkdir -p "$SRC/profiles/os"
 rm -rf "$SRC/profiles/os/ios-16.7.16-20H392"
