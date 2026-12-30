@@ -1,0 +1,404 @@
+{
+  "non_vtable_bindings": [
+    {
+      "stock_va": "0xfffffff007a128e0",
+      "symbol": "__ZN11IOHIDDevice10gMetaClassE"
+    },
+    {
+      "stock_va": "0xfffffff005720ae0",
+      "symbol": "__ZN11IOHIDDevice11_Start_ImplEP9IOService"
+    },
+    {
+      "stock_va": "0xfffffff005720b48",
+      "symbol": "__ZN11IOHIDDevice17_SetProperty_ImplEP24IOBufferMemoryDescriptor"
+    },
+    {
+      "stock_va": "0xfffffff005720b50",
+      "symbol": "__ZN11IOHIDDevice18_HandleReport_ImplEyP18IOMemoryDescriptorj15IOHIDReportTypej"
+    },
+    {
+      "stock_va": "0xfffffff005720b4c",
+      "symbol": "__ZN11IOHIDDevice19_ProcessReport_ImplE20HIDReportCommandTypeP18IOMemoryDescriptor15IOHIDReportTypejjP8OSAction"
+    },
+    {
+      "stock_va": "0xfffffff005720cec",
+      "symbol": "__ZN11IOHIDDevice20_CompleteReport_ImplEP8OSActionij"
+    },
+    {
+      "stock_va": "0xfffffff00571ab9c",
+      "symbol": "__ZN11IOHIDDeviceC2EPK11OSMetaClass"
+    },
+    {
+      "stock_va": "0xfffffff00571abbc",
+      "symbol": "__ZN11IOHIDDeviceD2Ev"
+    },
+    {
+      "stock_va": "0xfffffff006cba2c0",
+      "symbol": "__ZTV11IOHIDDevice"
+    }
+  ],
+  "qualification": {
+    "linkable": false,
+    "native_hid_abi": "UNQUALIFIED",
+    "runtime_verified": false,
+    "stock_only": true
+  },
+  "report": "M6c stock 20H392 IOHIDDevice ABI recovery",
+  "source_crosscheck": {
+    "iohid_family_source": "artifacts/local-mac-inputs/IOHIDFamily-1915.140.3",
+    "link_report": "/Users/zhangjiawei/Projects/active/MI6 IOS/artifacts/sagit-hid-parser-20261230T161621+0800/digitizer/link.json",
+    "method": "SagitHID.partial.o relocations aligned to stock vtable slots"
+  },
+  "target": {
+    "iohid_device_class_string": "0xfffffff004e1bc54",
+    "iohid_device_instance_size": "0xd0",
+    "iohid_family_load_address": "0xfffffff004e1a6c0",
+    "iohid_family_text_exec_sha256": "65bd5c8a6d32f2cb18ffb7f1497ae89c6156ee4f0b7f40ed28f33f854155b099",
+    "iohid_family_uuid": "ba576f00111f36d28d3f02226d4183e0",
+    "kernelcache": "/Users/zhangjiawei/Projects/active/MI6 IOS/artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed",
+    "kernelcache_sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71",
+    "symtab_symbol_count": 0
+  },
+  "unresolved_import_count": 54,
+  "unresolved_imports": [
+    "__ZN11IOHIDDevice10conformsToEjj",
+    "__ZN11IOHIDDevice10gMetaClassE",
+    "__ZN11IOHIDDevice10handleOpenEP9IOServicejPv",
+    "__ZN11IOHIDDevice11_Start_ImplEP9IOService",
+    "__ZN11IOHIDDevice11handleCloseEP9IOServicej",
+    "__ZN11IOHIDDevice11setPropertyEPK8OSSymbolP8OSObject",
+    "__ZN11IOHIDDevice12handleReportEP18IOMemoryDescriptor15IOHIDReportTypej",
+    "__ZN11IOHIDDevice12updateReportEP19IOReportChannelListjPvS2_",
+    "__ZN11IOHIDDevice13newUserClientEP4taskPvjP12OSDictionaryPP12IOUserClient",
+    "__ZN11IOHIDDevice13willTerminateEP9IOServicej",
+    "__ZN11IOHIDDevice14completeReportEP8OSActionij",
+    "__ZN11IOHIDDevice15configureReportEP19IOReportChannelListjPvS2_",
+    "__ZN11IOHIDDevice15createInterfaceEj",
+    "__ZN11IOHIDDevice15registerElementEP19IOHIDElementPrivatePj",
+    "__ZN11IOHIDDevice16destroyInterfaceEj",
+    "__ZN11IOHIDDevice17_SetProperty_ImplEP24IOBufferMemoryDescriptor",
+    "__ZN11IOHIDDevice17postElementValuesEPjj",
+    "__ZN11IOHIDDevice17postElementValuesEPjjjjP15IOHIDCompletion",
+    "__ZN11IOHIDDevice17publishPropertiesEP9IOService",
+    "__ZN11IOHIDDevice17stopEventDeliveryEP15IOHIDEventQueuej",
+    "__ZN11IOHIDDevice18_HandleReport_ImplEyP18IOMemoryDescriptorj15IOHIDReportTypej",
+    "__ZN11IOHIDDevice18checkEventDeliveryEP15IOHIDEventQueuejPb",
+    "__ZN11IOHIDDevice18matchPropertyTableEP12OSDictionaryPi",
+    "__ZN11IOHIDDevice18startEventDeliveryEP15IOHIDEventQueuejj",
+    "__ZN11IOHIDDevice19_ProcessReport_ImplE20HIDReportCommandTypeP18IOMemoryDescriptor15IOHIDReportTypejjP8OSAction",
+    "__ZN11IOHIDDevice19newDeviceUsagePairsEv",
+    "__ZN11IOHIDDevice19updateElementValuesEPjj",
+    "__ZN11IOHIDDevice19updateElementValuesEPjjjjP15IOHIDCompletionP24IOBufferMemoryDescriptor",
+    "__ZN11IOHIDDevice20_CompleteReport_ImplEP8OSActionij",
+    "__ZN11IOHIDDevice20handleReportWithTimeEyP18IOMemoryDescriptor15IOHIDReportTypej",
+    "__ZN11IOHIDDevice25handleReportWithTimeAsyncEyP18IOMemoryDescriptor15IOHIDReportTypejjP15IOHIDCompletion",
+    "__ZN11IOHIDDevice4initEP12OSDictionary",
+    "__ZN11IOHIDDevice4stopEP9IOService",
+    "__ZN11IOHIDDevice5startEP9IOService",
+    "__ZN11IOHIDDevice7messageEjP9IOServicePv",
+    "__ZN11IOHIDDevice9getReportEP18IOMemoryDescriptor15IOHIDReportTypejjP15IOHIDCompletion",
+    "__ZN11IOHIDDevice9setReportEP18IOMemoryDescriptor15IOHIDReportTypejjP15IOHIDCompletion",
+    "__ZN11IOHIDDeviceC2EPK11OSMetaClass",
+    "__ZN11IOHIDDeviceD2Ev",
+    "__ZNK11IOHIDDevice12handleIsOpenEPK9IOService",
+    "__ZNK11IOHIDDevice15newSerialNumberEv",
+    "__ZNK11IOHIDDevice16newVersionNumberEv",
+    "__ZNK11IOHIDDevice17newVendorIDNumberEv",
+    "__ZNK11IOHIDDevice18newProductIDNumberEv",
+    "__ZNK11IOHIDDevice19newLocationIDNumberEv",
+    "__ZNK11IOHIDDevice20newCountryCodeNumberEv",
+    "__ZNK11IOHIDDevice21newManufacturerStringEv",
+    "__ZNK11IOHIDDevice21newPrimaryUsageNumberEv",
+    "__ZNK11IOHIDDevice21newSerialNumberStringEv",
+    "__ZNK11IOHIDDevice23newReportIntervalNumberEv",
+    "__ZNK11IOHIDDevice23newVendorIDSourceNumberEv",
+    "__ZNK11IOHIDDevice25newPrimaryUsagePageNumberEv",
+    "__ZNK11IOHIDDevice33getMemoryWithCurrentElementValuesEv",
+    "__ZTV11IOHIDDevice"
+  ],
+  "virtual_bindings": [
+    {
+      "byte_offset": 1624,
+      "slot": 203,
+      "stock_va": "0xfffffff0057201b0",
+      "symbol": "__ZN11IOHIDDevice10conformsToEjj"
+    },
+    {
+      "byte_offset": 728,
+      "slot": 91,
+      "stock_va": "0xfffffff00571da60",
+      "symbol": "__ZN11IOHIDDevice10handleOpenEP9IOServicejPv"
+    },
+    {
+      "byte_offset": 736,
+      "slot": 92,
+      "stock_va": "0xfffffff00571deb4",
+      "symbol": "__ZN11IOHIDDevice11handleCloseEP9IOServicej"
+    },
+    {
+      "byte_offset": 184,
+      "slot": 23,
+      "stock_va": "0xfffffff00571e53c",
+      "symbol": "__ZN11IOHIDDevice11setPropertyEPK8OSSymbolP8OSObject"
+    },
+    {
+      "byte_offset": 1448,
+      "slot": 181,
+      "stock_va": "0xfffffff00571e730",
+      "symbol": "__ZN11IOHIDDevice12handleReportEP18IOMemoryDescriptor15IOHIDReportTypej"
+    },
+    {
+      "byte_offset": 656,
+      "slot": 82,
+      "stock_va": "0xfffffff00571c558",
+      "symbol": "__ZN11IOHIDDevice12updateReportEP19IOReportChannelListjPvS2_"
+    },
+    {
+      "byte_offset": 1120,
+      "slot": 140,
+      "stock_va": "0xfffffff00571dfe0",
+      "symbol": "__ZN11IOHIDDevice13newUserClientEP4taskPvjP12OSDictionaryPP12IOUserClient"
+    },
+    {
+      "byte_offset": 608,
+      "slot": 76,
+      "stock_va": "0xfffffff00571c78c",
+      "symbol": "__ZN11IOHIDDevice13willTerminateEP9IOServicej"
+    },
+    {
+      "byte_offset": 1632,
+      "slot": 204,
+      "stock_va": "0xfffffff005720320",
+      "symbol": "__ZN11IOHIDDevice14completeReportEP8OSActionij"
+    },
+    {
+      "byte_offset": 648,
+      "slot": 81,
+      "stock_va": "0xfffffff00571c54c",
+      "symbol": "__ZN11IOHIDDevice15configureReportEP19IOReportChannelListjPvS2_"
+    },
+    {
+      "byte_offset": 1608,
+      "slot": 201,
+      "stock_va": "0xfffffff00571ff08",
+      "symbol": "__ZN11IOHIDDevice15createInterfaceEj"
+    },
+    {
+      "byte_offset": 1480,
+      "slot": 185,
+      "stock_va": "0xfffffff00571f2ac",
+      "symbol": "__ZN11IOHIDDevice15registerElementEP19IOHIDElementPrivatePj"
+    },
+    {
+      "byte_offset": 1616,
+      "slot": 202,
+      "stock_va": "0xfffffff0057200a4",
+      "symbol": "__ZN11IOHIDDevice16destroyInterfaceEj"
+    },
+    {
+      "byte_offset": 1520,
+      "slot": 190,
+      "stock_va": "0xfffffff00571f5b8",
+      "symbol": "__ZN11IOHIDDevice17postElementValuesEPjj"
+    },
+    {
+      "byte_offset": 1648,
+      "slot": 206,
+      "stock_va": "0xfffffff005720ad4",
+      "symbol": "__ZN11IOHIDDevice17postElementValuesEPjjjjP15IOHIDCompletion"
+    },
+    {
+      "byte_offset": 1360,
+      "slot": 170,
+      "stock_va": "0xfffffff00571cd28",
+      "symbol": "__ZN11IOHIDDevice17publishPropertiesEP9IOService"
+    },
+    {
+      "byte_offset": 1496,
+      "slot": 187,
+      "stock_va": "0xfffffff00571f3dc",
+      "symbol": "__ZN11IOHIDDevice17stopEventDeliveryEP15IOHIDEventQueuej"
+    },
+    {
+      "byte_offset": 1504,
+      "slot": 188,
+      "stock_va": "0xfffffff00571f510",
+      "symbol": "__ZN11IOHIDDevice18checkEventDeliveryEP15IOHIDEventQueuejPb"
+    },
+    {
+      "byte_offset": 808,
+      "slot": 101,
+      "stock_va": "0xfffffff00571cb74",
+      "symbol": "__ZN11IOHIDDevice18matchPropertyTableEP12OSDictionaryPi"
+    },
+    {
+      "byte_offset": 1488,
+      "slot": 186,
+      "stock_va": "0xfffffff00571f2d0",
+      "symbol": "__ZN11IOHIDDevice18startEventDeliveryEP15IOHIDEventQueuejj"
+    },
+    {
+      "byte_offset": 1600,
+      "slot": 200,
+      "stock_va": "0xfffffff00571e9e4",
+      "symbol": "__ZN11IOHIDDevice19newDeviceUsagePairsEv"
+    },
+    {
+      "byte_offset": 1512,
+      "slot": 189,
+      "stock_va": "0xfffffff00571f59c",
+      "symbol": "__ZN11IOHIDDevice19updateElementValuesEPjj"
+    },
+    {
+      "byte_offset": 1640,
+      "slot": 205,
+      "stock_va": "0xfffffff005720acc",
+      "symbol": "__ZN11IOHIDDevice19updateElementValuesEPjjjjP15IOHIDCompletionP24IOBufferMemoryDescriptor"
+    },
+    {
+      "byte_offset": 1576,
+      "slot": 197,
+      "stock_va": "0xfffffff00571f83c",
+      "symbol": "__ZN11IOHIDDevice20handleReportWithTimeEyP18IOMemoryDescriptor15IOHIDReportTypej"
+    },
+    {
+      "byte_offset": 1592,
+      "slot": 199,
+      "stock_va": "0xfffffff00571fdd4",
+      "symbol": "__ZN11IOHIDDevice25handleReportWithTimeAsyncEyP18IOMemoryDescriptor15IOHIDReportTypejjP15IOHIDCompletion"
+    },
+    {
+      "byte_offset": 168,
+      "slot": 21,
+      "stock_va": "0xfffffff00571ac34",
+      "symbol": "__ZN11IOHIDDevice4initEP12OSDictionary"
+    },
+    {
+      "byte_offset": 696,
+      "slot": 87,
+      "stock_va": "0xfffffff00571c564",
+      "symbol": "__ZN11IOHIDDevice4stopEP9IOService"
+    },
+    {
+      "byte_offset": 688,
+      "slot": 86,
+      "stock_va": "0xfffffff00571af90",
+      "symbol": "__ZN11IOHIDDevice5startEP9IOService"
+    },
+    {
+      "byte_offset": 1056,
+      "slot": 132,
+      "stock_va": "0xfffffff00571e31c",
+      "symbol": "__ZN11IOHIDDevice7messageEjP9IOServicePv"
+    },
+    {
+      "byte_offset": 1544,
+      "slot": 193,
+      "stock_va": "0xfffffff00571f7ec",
+      "symbol": "__ZN11IOHIDDevice9getReportEP18IOMemoryDescriptor15IOHIDReportTypejjP15IOHIDCompletion"
+    },
+    {
+      "byte_offset": 1552,
+      "slot": 194,
+      "stock_va": "0xfffffff00571f80c",
+      "symbol": "__ZN11IOHIDDevice9setReportEP18IOMemoryDescriptor15IOHIDReportTypejjP15IOHIDCompletion"
+    },
+    {
+      "byte_offset": 744,
+      "slot": 93,
+      "stock_va": "0xfffffff00571dfa0",
+      "symbol": "__ZNK11IOHIDDevice12handleIsOpenEPK9IOService"
+    },
+    {
+      "byte_offset": 1416,
+      "slot": 177,
+      "stock_va": "0xfffffff00571e678",
+      "symbol": "__ZNK11IOHIDDevice15newSerialNumberEv"
+    },
+    {
+      "byte_offset": 1408,
+      "slot": 176,
+      "stock_va": "0xfffffff00571e670",
+      "symbol": "__ZNK11IOHIDDevice16newVersionNumberEv"
+    },
+    {
+      "byte_offset": 1392,
+      "slot": 174,
+      "stock_va": "0xfffffff00571e660",
+      "symbol": "__ZNK11IOHIDDevice17newVendorIDNumberEv"
+    },
+    {
+      "byte_offset": 1400,
+      "slot": 175,
+      "stock_va": "0xfffffff00571e668",
+      "symbol": "__ZNK11IOHIDDevice18newProductIDNumberEv"
+    },
+    {
+      "byte_offset": 1536,
+      "slot": 192,
+      "stock_va": "0xfffffff00571f694",
+      "symbol": "__ZNK11IOHIDDevice19newLocationIDNumberEv"
+    },
+    {
+      "byte_offset": 1568,
+      "slot": 196,
+      "stock_va": "0xfffffff00571f834",
+      "symbol": "__ZNK11IOHIDDevice20newCountryCodeNumberEv"
+    },
+    {
+      "byte_offset": 1376,
+      "slot": 172,
+      "stock_va": "0xfffffff00571e650",
+      "symbol": "__ZNK11IOHIDDevice21newManufacturerStringEv"
+    },
+    {
+      "byte_offset": 1424,
+      "slot": 178,
+      "stock_va": "0xfffffff00571e680",
+      "symbol": "__ZNK11IOHIDDevice21newPrimaryUsageNumberEv"
+    },
+    {
+      "byte_offset": 1528,
+      "slot": 191,
+      "stock_va": "0xfffffff00571f5d0",
+      "symbol": "__ZNK11IOHIDDevice21newSerialNumberStringEv"
+    },
+    {
+      "byte_offset": 1584,
+      "slot": 198,
+      "stock_va": "0xfffffff00571fd48",
+      "symbol": "__ZNK11IOHIDDevice23newReportIntervalNumberEv"
+    },
+    {
+      "byte_offset": 1560,
+      "slot": 195,
+      "stock_va": "0xfffffff00571f82c",
+      "symbol": "__ZNK11IOHIDDevice23newVendorIDSourceNumberEv"
+    },
+    {
+      "byte_offset": 1432,
+      "slot": 179,
+      "stock_va": "0xfffffff00571e6d8",
+      "symbol": "__ZNK11IOHIDDevice25newPrimaryUsagePageNumberEv"
+    },
+    {
+      "byte_offset": 1472,
+      "slot": 184,
+      "stock_va": "0xfffffff00571f2bc",
+      "symbol": "__ZNK11IOHIDDevice33getMemoryWithCurrentElementValuesEv"
+    }
+  ],
+  "vtable": {
+    "address_point": "0xfffffff006cba2d0",
+    "all_recovered_virtual_slots_executable": true,
+    "header_qwords": [
+      0,
+      0
+    ],
+    "slot_180": "0xfffffff00770ace4",
+    "slot_207": "0x0",
+    "slot_count": 208,
+    "symbol": "__ZTV11IOHIDDevice",
+    "table_start": "0xfffffff006cba2c0"
+  }
+}
