@@ -151,7 +151,7 @@ diff --git a/osfmk/arm64/sagit_ufs_ro_probe.c b/osfmk/arm64/sagit_ufs_ro_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_ufs_ro_probe.c
-@@ -0,0 +1,1509 @@
+@@ -0,0 +1,1518 @@
 +/*
 + * Clean-room, opt-in, strictly read-only MSM8998 UFSHCI warm-link probe.
 + * Hardware addresses, offsets, and bit positions come from the Mi 6 Stage 2C
@@ -340,6 +340,7 @@ new file mode 100644
 +
 +	UFS_ST_GOOD         = 0x00U,
 +	UFS_ST_CHECK_COND   = 0x02U,
++	UFS_RSP_TARGET_FAILURE = 0x01U,
 +	UFS_SENSE_UNIT_ATTN = 0x06U,
 +
 +	UFS_MAX_PROBE_LUNS  = 6U,
@@ -862,12 +863,17 @@ new file mode 100644
 +ufs_warm_takeover(struct sagit_ufs_ctx *ctx)
 +{
 +	/* Keep clocks, GDSC, and UniPro PHY warm; fence only the UFSHCI list state. */
++	UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena validated; clearing buffers");
 +	memset(ctx->dma, 0, SAGIT_UFS_DMA_SIZE);
++	UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena cleared; synchronizing cache");
 +	ufs_cache_sync(ctx, ctx->dma, SAGIT_UFS_DMA_SIZE);
 +
++	UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena synchronized; writing IE=0");
 +	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IE, 0U);
++	UFS_LOG_LINE(ctx, "sagit_ufs: IE=0 write returned; stopping transfer and task lists");
 +	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLRSR, 0U);
 +	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLRSR, 0U);
++	UFS_LOG_LINE(ctx, "sagit_ufs: list stop writes returned; writing HCE=0");
 +	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE, 0U);
 +	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE,
 +	    UFS_BIT(0), 0U, UFS_HCE_TIMEOUT_US)) {
@@ -876,6 +882,7 @@ new file mode 100644
 +	}
 +	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, 0xffffffffU);
 +
++	UFS_LOG_LINE(ctx, "sagit_ufs: HCE=0 confirmed and IS cleared; writing HCE=1");
 +	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE, UFS_BIT(0));
 +	ctx->hce_cycled = true;
 +	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE,
@@ -1181,7 +1188,11 @@ new file mode 100644
 +		    lun, cdb[0], ocs);
 +		return false;
 +	}
-+	if (resp[0] != UFS_UPIU_RESPONSE || resp[6] != 0U) {
++	const uint8_t status = resp[7];
++	const uint8_t response = resp[6];
++	/* Samsung UFS reports reset UNIT ATTENTION with TARGET FAILURE. */
++	if (resp[0] != UFS_UPIU_RESPONSE || (response != 0U &&
++	    (response != UFS_RSP_TARGET_FAILURE || status != UFS_ST_CHECK_COND))) {
 +		uint16_t dslen = ufs_get_be16(resp + 10);
 +		UFS_LOG_LINE(ctx,
 +		    "sagit_ufs: SCSI lun=%u op=%#x bad resp type=%#x fl=%#x lun=%#x tag=%#x cs=%#x resp=%#x st=%#x ehs=%#x dslen=%u res=%#x",
@@ -1205,17 +1216,15 @@ new file mode 100644
 +		}
 +		return false;
 +	}
-+	uint8_t status = resp[7];
 +	uint8_t sense_key = 0U;
 +	if (status == UFS_ST_CHECK_COND) {
++		sense_key = 0xffU;
 +		uint16_t dslen = ufs_get_be16(resp + 10);
 +		if (dslen >= 2U && (size_t)dslen <= UFS_UCD_UPIU_BYTES - 32U) {
 +			uint16_t slen = ufs_get_be16(resp + 32);
 +			if (slen <= dslen - 2U) {
 +				sense_key = ufs_extract_sense_key(resp + 34, slen);
 +			}
-+		} else {
-+			sense_key = 0xffU;
 +		}
 +	}
 +	if (out_status != NULL) {

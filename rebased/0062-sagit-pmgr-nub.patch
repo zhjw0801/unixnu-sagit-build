@@ -1,0 +1,92 @@
+diff --git a/iokit/bsddev/IOKitBSDInit.cpp b/iokit/bsddev/IOKitBSDInit.cpp
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -629,6 +629,74 @@
+ }
+ #endif
+ 
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++/*
++ * Clean-room opt-in provider-less ApplePMGRNub publisher for Xiaomi Mi 6
++ * (sagit, iOS 16.7.16 / 20H392). Strictly disabled unless boot-arg
++ * sagit_pmgr_nub=1 is passed.
++ *
++ * Verified 20H392 instruction contract (slide = -0x1000000):
++ *   - ApplePMGRNub: superClass=IOService::gMetaClass, classSize=0x740
++ *   - AMFI calls serviceMatching("ApplePMGRNub", NULL) ->
++ *     waitForMatchingService(dict, 30s) -> safeMetaCast -> read -> OR 0x4 -> write
++ *   - ApplePMGR read  (0xfffffff004679734): checks [nub+0x88]; NULL -> 0xffffffff
++ *     (non-NULL dispatches provider vtable +0x9c0, slot 312 -- NOT 21H461 slot 320)
++ *   - ApplePMGR write (0xfffffff004677dbc): checks [nub+0x88]; NULL -> ret
++ *     (non-NULL dispatches provider vtable +0x9c8, slot 313 -- NOT 21H461 slot 321)
++ *
++ * Keeping nub+0x88 == NULL satisfies AMFI's PMGRAON latch without patching
++ * AMFI or ApplePMGR and without fabricating Qualcomm PMIC/MMIO operations.
++ */
++volatile int sagit_pmgr_nub_status = -1;
++static IOService *sagit_pmgr_nub_instance = nullptr;
++
++extern "C" void
++sagit_pmgr_nub_publish(void)
++{
++	uint32_t enabled = 0;
++	if (!PE_parse_boot_argn("sagit_pmgr_nub", &enabled, sizeof(enabled)) || enabled != 1) {
++		return;
++	}
++	if (sagit_pmgr_nub_instance != nullptr) {
++		sagit_pmgr_nub_status = 0;
++		return;
++	}
++	const OSSymbol *classSym = OSSymbol::withCStringNoCopy("ApplePMGRNub");
++	if (classSym == nullptr) {
++		sagit_pmgr_nub_status = 1;
++		IOLog("sagit_pmgr_nub: failed to allocate OSSymbol\n");
++		return;
++	}
++	const OSMetaClass *meta = OSMetaClass::getMetaClassWithName(classSym);
++	classSym->release();
++	if (meta == nullptr) {
++		sagit_pmgr_nub_status = 2;
++		IOLog("sagit_pmgr_nub: ApplePMGRNub metaclass unavailable (ApplePMGR not loaded?)\n");
++		return;
++	}
++	OSObject *rawObj = meta->alloc();
++	IOService *nub = OSDynamicCast(IOService, rawObj);
++	if (nub == nullptr) {
++		if (rawObj != nullptr) {
++			rawObj->release();
++		}
++		sagit_pmgr_nub_status = 3;
++		IOLog("sagit_pmgr_nub: allocated object is not an IOService\n");
++		return;
++	}
++	if (!nub->init(nullptr)) {
++		nub->release();
++		sagit_pmgr_nub_status = 4;
++		IOLog("sagit_pmgr_nub: init(nullptr) failed\n");
++		return;
++	}
++	sagit_pmgr_nub_instance = nub;
++	nub->registerService(kIOServiceSynchronous);
++	sagit_pmgr_nub_status = 0;
++	IOLog("sagit_pmgr_nub: published provider-less ApplePMGRNub (status=0)\n");
++}
++#endif
++
+ /*
+  * Set NVRAM to boot into the right flavor of Recovery,
+  * optionally passing a UUID of a volume that failed to boot.
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1282,6 +1282,10 @@ bsd_autoconf(void)
+ 		}
+ 	}
+ 
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++	extern void sagit_pmgr_nub_publish(void);
++	sagit_pmgr_nub_publish();
++#endif
+ 	kern_return_t result = IOKitBSDInit();
+ #if (DEVELOPMENT || DEBUG) && defined(XNU_NATIVE_LEGACY_DISPLAY) && XNU_NATIVE_LEGACY_DISPLAY
+ 	/* The original IOSurface personality requires the genuine IOBSD resource.

@@ -16,7 +16,7 @@ diff --git a/osfmk/arm64/sagit_dwc3_console.c b/osfmk/arm64/sagit_dwc3_console.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_dwc3_console.c
-@@ -0,0 +1,1863 @@
+@@ -0,0 +1,1867 @@
 +/*
 + * Polled MSM8998 USB2 device console for the Sagit XNU bring-up.
 + * Register and board data are from the Stage 2A hardware specification.
@@ -328,7 +328,11 @@ new file mode 100644
 +static inline uint32_t
 +reg_read(volatile uint32_t *base, unsigned offset)
 +{
-+	return base[offset / sizeof(uint32_t)];
++	uint32_t value;
++	const volatile uint32_t *address = base + offset / sizeof(uint32_t);
++	/* Keep the device read a 32-bit access without address writeback. */
++	__asm__ volatile("ldr %w0, [%1]" : "=r"(value) : "r"(address) : "memory");
++	return value;
 +}
 +
 +static inline void

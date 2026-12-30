@@ -1,0 +1,120 @@
+# Stage 3 Prelink Closure & Security Contract Profile — Xiaomi Mi 6 (sagit)
+# Target OS: iOS 16.7.16 (20H392, iPhone10,1 / D20AP, Darwin 22.6.0, XNU 8796.141.3)
+# Derived from docs/stage3-ios-userland-plan.md (§1.3, §2.1, §2.2).
+# Zero auth bypasses: AppleImage4, AMFI, CoreTrust, and sandbox run unmodified.
+
+[meta]
+os_name = "ios-16.7.16-20H392"
+darwin = "22.6.0"
+xnu_version = "8796.141.3"
+target = "arm64-apple-ios16.0"
+slide = -16777216 # -0x1000000
+kernelcache_sha256 = "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71"
+io_storage_family_executable_sha256 = "830f554645f75cb8dedf8236da6c6664fb011614c45c71fb8137eed849872cae"
+
+[security]
+early_security_init_bundle = "com.apple.driver.AppleMobileFileIntegrity"
+# Statically resolved on 20H392 kernel.macho (slide=-0x1000000):
+#   unslid 0xfffffff0056f8320 (slid 0xfffffff0046f8320): kern_return_t wrapper -> bl 0x46f7c54; mov w0, #0; ret
+#   unslid 0xfffffff0056f7c54 (slid 0xfffffff0046f7c54): OSCompareAndSwapPtr-guarded _mac_policy_register("Apple Mobile File Integrity")
+# Runtime prelink acceptance awaits CI rebuild with early_security_init pinned.
+early_security_init_candidate_unslid = "0xfffffff0056f8320"
+early_security_init_core_unslid = "0xfffffff0056f7c54"
+bnch_length_bytes = 48
+forbid_zero_boot_manifest_hash = true
+forbid_lib_source_storage = true
+required_chosen_strings = { osenvironment = "main", crypto-hash-method = "sha2-384" }
+required_chosen_u32 = { certificate-production-status = 0, effective-production-status-ap = 0, certificate-security-mode = 1, effective-security-mode-sep = 1, amfi-only-platform-code = 1, mix-n-match-prevention-status = 0 }
+forbidden_boot_args = ["amfi_get_out_of_my_way", "amfi_allow_any_signature", "amfi_unrestrict_task_for_pid", "skip-cs", "sirius-skip-cs", "cs_enforcement_disable", "cs_debug"]
+
+[waves.wave1]
+name = "Core / Crypto / Storage Base"
+required_roots = [
+  "com.apple.driver.AppleARMPlatform",
+  "com.apple.driver.ApplePMGR",
+  "com.apple.driver.AppleEffaceableStorage",
+  "com.apple.kec.corecrypto",
+  "com.apple.kec.Libm",
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.iokit.IOCryptoAcceleratorFamily",
+]
+expected_transitive = [
+  "com.apple.iokit.IOReportFamily",
+  "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+]
+
+[waves.wave2]
+name = "Security & APFS (launchd / Gate 3A)"
+required_roots = [
+  "com.apple.security.AppleImage4",
+  "com.apple.kext.CoreTrust",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.kext.AppleMatch",
+  "com.apple.security.sandbox",
+  "com.apple.filesystems.apfs",
+]
+expected_transitive = [
+  "com.apple.iokit.CoreAnalyticsFamily",
+]
+
+[waves.wave3]
+name = "Display & Input (SpringBoard / Gate 3D)"
+required_roots = [
+  "com.apple.iokit.IOSurface",
+  "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+  "com.apple.driver.IODARTFamily",
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOHIDEventDriver",
+]
+expected_transitive = []
+
+[waves.wave4]
+name = "Optional / Deferred / Omitted"
+verify = [
+  "com.apple.driver.AppleARMWatchdogTimer",
+]
+defer = [
+  "com.apple.iokit.IOGPUFamily",
+]
+omit = [
+  "com.apple.driver.AppleAudioClockLibs",
+  "com.apple.driver.AppleIISController",
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOAudio2Family",
+  "com.apple.iokit.IOCECFamily",
+  "com.apple.iokit.IOHDCPFamily",
+]
+
+[source_components]
+required = [
+  "ArmDTPlatform",
+  "ArmCpu",
+  "SoftwareAES",
+  "VerifiedRoot",
+  "NativeUfs",
+  "RamBlock",
+  "GopFramebuffer",
+  "AppleKeyStoreState",
+  "NativeHidInput",
+  "SagitPlatformPower",
+]
+note = "AppleKeyStore is NOT prelinked (MSM8998 lacks Apple SEP); AppleKeyStoreState provides development state/selector queries only."
+
+[duplicate_check]
+forbidden_kernel_classes = [
+  "IOAppleLabelScheme",
+  "IOApplePartitionScheme",
+  "IOBlockStorageDevice",
+  "IOBlockStorageDriver",
+  "IOFDiskPartitionScheme",
+  "IOFilterScheme",
+  "IOGUIDPartitionScheme",
+  "IOMedia",
+  "IOMediaBSDClient",
+  "IOPartitionScheme",
+  "IORequest",
+  "IORequestsPool",
+  "IOStorage",
+]
