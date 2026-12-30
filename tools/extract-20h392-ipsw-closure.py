@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Extract and verify the 20H392 OS, System Cryptex, and trust closure."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import plistlib
+import struct
+import zipfile
+
+
+EXPECTED_IPSW_SHA256 = "601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
+TRUST_ENTRY_SIZE = 24
+TRUST_MODULE_HEADER = struct.Struct("<I16sI")
+
+
+class ExtractionError(Exception):
+    """Raised when the IPSW closure does not match its manifest."""
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sha384_member(archive: zipfile.ZipFile, name: str) -> str:
+    digest = hashlib.sha384()
+    with archive.open(name) as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def copy_member(archive: zipfile.ZipFile, name: str, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(destination.suffix + ".part")
+    with archive.open(name) as source, temporary.open("wb") as target:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            target.write(chunk)
+    temporary.replace(destination)
+
+
+def selected_identity(manifest: dict, variant: str) -> dict:
+    matches = [
+        identity
+        for identity in manifest["BuildIdentities"]
+        if identity.get("Info", {}).get("DeviceClass") == "d20ap"
+        and identity.get("Info", {}).get("Variant") == variant
+    ]
+    if len(matches) != 1:
+        raise ExtractionError(f"expected one d20ap {variant!r} identity, found {len(matches)}")
+    return matches[0]
+
+
+def manifest_entry(identity: dict, key: str) -> tuple[str, str]:
+    entry = identity["Manifest"].get(key)
+    if not isinstance(entry, dict):
+        raise ExtractionError(f"BuildManifest.plist has no {key} entry")
+    info = entry.get("Info", {})
+    path = info.get("Path")
+    digest = entry.get("Digest")
+    if not isinstance(path, str) or not isinstance(digest, bytes):
+        raise ExtractionError(f"manifest entry {key} is missing Path or Digest")
+    return path, digest.hex()
+
+
+def trust_module(data: bytes, label: str) -> tuple[int, bytes]:
+    if data[:1] == b"\x30":
+        def der(blob: bytes, at: int) -> tuple[int, bytes, int]:
+            if at + 2 > len(blob):
+                raise ExtractionError(f"{label}: truncated DER field")
+            tag = blob[at]
+            size = blob[at + 1]
+            at += 2
+            if size & 0x80:
+                length_bytes = size & 0x7F
+                if length_bytes == 0 or at + length_bytes > len(blob):
+                    raise ExtractionError(f"{label}: invalid DER length")
+                size = int.from_bytes(blob[at:at + length_bytes], "big")
+                at += length_bytes
+            end = at + size
+            if end > len(blob):
+                raise ExtractionError(f"{label}: DER field exceeds input")
+            return tag, blob[at:end], end
+
+        _, sequence, _ = der(data, 0)
+        fields = []
+        cursor = 0
+        while cursor < len(sequence):
+            tag, value, cursor = der(sequence, cursor)
+            fields.append((tag, value))
+        if len(fields) < 4 or fields[0][1] != b"IM4P" or fields[3][0] != 4:
+            raise ExtractionError(f"{label}: not an IM4P trust module")
+        data = fields[3][1]
+    if len(data) < 24:
+        raise ExtractionError(f"{label}: trust module is truncated")
+    version, _uuid, entries = TRUST_MODULE_HEADER.unpack_from(data)
+    if version != 2 or len(data) != 24 + entries * TRUST_ENTRY_SIZE:
+        raise ExtractionError(f"{label}: expected exact version-2 trust module")
+    previous = b""
+    for offset in range(24, len(data), TRUST_ENTRY_SIZE):
+        current = data[offset:offset + 20]
+        if current <= previous or not 1 <= data[offset + 20] <= 4:
+            raise ExtractionError(f"{label}: invalid trust-cache entry ordering or type")
+        previous = current
+    return entries, data
+
+
+def bundle_trust_caches(static_path: Path, system_path: Path, output: Path) -> dict:
+    static_entries, static = trust_module(static_path.read_bytes(), "StaticTrustCache")
+    system_entries, system = trust_module(system_path.read_bytes(), "Cryptex1,SystemTrustCache")
+    header_size = 12
+    bundle = struct.pack("<III", 2, header_size, header_size + len(static)) + static + system
+    output.write_bytes(bundle)
+    return {
+        "path": str(output),
+        "sha256": hashlib.sha256(bundle).hexdigest(),
+        "bytes": len(bundle),
+        "module_count": 2,
+        "entry_count": static_entries + system_entries,
+        "modules": [
+            {"name": "StaticTrustCache", "bytes": len(static), "entries": static_entries},
+            {"name": "Cryptex1,SystemTrustCache", "bytes": len(system), "entries": system_entries},
+        ],
+    }
+
+
+def validate_bundle(path: Path) -> dict:
+    data = path.read_bytes()
+    if len(data) < 4:
+        raise ExtractionError(f"{path}: trust bundle is truncated")
+    count, = struct.unpack_from("<I", data)
+    if not 1 <= count <= 128 or len(data) < 4 + count * 4:
+        raise ExtractionError(f"{path}: invalid trust bundle header")
+    offsets = struct.unpack_from(f"<{count}I", data, 4)
+    header_size = 4 + count * 4
+    if offsets[0] != header_size or any(offset % 4 for offset in offsets):
+        raise ExtractionError(f"{path}: invalid trust bundle offsets")
+    modules = []
+    boundaries = (*offsets, len(data))
+    for index, (start, end) in enumerate(zip(boundaries, boundaries[1:]), 1):
+        if not start < end <= len(data):
+            raise ExtractionError(f"{path}: invalid module {index} range")
+        module_data = data[start:end]
+        entries, _ = trust_module(module_data, f"{path} module {index}")
+        version, uuid, _ = TRUST_MODULE_HEADER.unpack_from(module_data)
+        modules.append({
+            "offset": start,
+            "version": version,
+            "uuid": uuid.hex(),
+            "entry_count": entries,
+        })
+    return {
+        "path": str(path),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "bytes": len(data),
+        "module_count": count,
+        "entry_count": sum(item["entry_count"] for item in modules),
+        "modules": modules,
+    }
+
+
+def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Path | None) -> dict:
+    if sha256_file(ipsw) != EXPECTED_IPSW_SHA256:
+        raise ExtractionError("IPSW SHA-256 does not match the pinned 20H392 restore")
+    destination.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(ipsw) as archive:
+        manifest = plistlib.loads(archive.read("BuildManifest.plist"))
+        identity = selected_identity(manifest, variant)
+        keys = {
+            "OS": "OS.dmg",
+            "Cryptex1,SystemOS": "Cryptex1,SystemOS.dmg",
+            "StaticTrustCache": "StaticTrustCache.bin",
+            "Cryptex1,SystemTrustCache": "Cryptex1,SystemTrustCache.bin",
+            "SystemVolume": "Cryptex1,SystemOS.root_hash",
+        }
+        entries = []
+        paths = {}
+        for key, filename in keys.items():
+            member, expected_sha384 = manifest_entry(identity, key)
+            if member not in archive.namelist():
+                raise ExtractionError(f"IPSW is missing {member}")
+            actual_sha384 = sha384_member(archive, member)
+            if actual_sha384 != expected_sha384:
+                raise ExtractionError(f"{key}: SHA-384 mismatch against BuildManifest.plist")
+            output = destination / filename
+            copy_member(archive, member, output)
+            paths[key] = str(output)
+            entries.append({
+                "name": key,
+                "member": member,
+                "path": str(output),
+                "bytes": output.stat().st_size,
+                "sha256": sha256_file(output),
+                "sha384": actual_sha384,
+                "manifest_sha384": expected_sha384,
+                "sha384_match": True,
+            })
+
+    bundle = bundle_trust_caches(
+        Path(paths["StaticTrustCache"]),
+        Path(paths["Cryptex1,SystemTrustCache"]),
+        destination / "ValidTrustCaches.bin",
+    )
+    supplied = None
+    if supplied_trustcache is not None:
+        supplied = validate_bundle(supplied_trustcache)
+        supplied_output = destination / "ValidTrustCaches-supplied.bin"
+        supplied_output.write_bytes(supplied_trustcache.read_bytes())
+        supplied["path"] = str(supplied_output)
+        supplied["selected_for_merge"] = True
+    report = {
+        "report": "20H392 offline IPSW closure",
+        "ipsw": {
+            "path": str(ipsw),
+            "sha256": EXPECTED_IPSW_SHA256,
+            "bytes": ipsw.stat().st_size,
+            "product_version": manifest["ProductVersion"],
+            "product_build_version": manifest["ProductBuildVersion"],
+            "device_class": identity["Info"]["DeviceClass"],
+            "variant": identity["Info"]["Variant"],
+        },
+        "entries": entries,
+        "valid_trust_caches": bundle,
+        "supplied_valid_trust_caches": supplied,
+        "closure": {
+            "os_volume": str(destination / "OS.dmg"),
+            "system_cryptex_volume": str(destination / "Cryptex1,SystemOS.dmg"),
+            "dyld_shared_cache_location": "Cryptex1,SystemOS.dmg/System/Library/Caches/com.apple.dyld",
+            "trust_cache_bundle": str(destination / "ValidTrustCaches.bin"),
+            "native_launchd_pid1": "not executed; offline extraction only",
+            "real_device_written": False,
+        },
+    }
+    report_path = destination / "closure-report.json"
+    report_path.write_text(json.dumps(report, indent=2) + "\n")
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ipsw", required=True, type=Path)
+    parser.add_argument("--destination", required=True, type=Path)
+    parser.add_argument("--variant", default="Customer Upgrade Install (IPSW)")
+    parser.add_argument("--supplied-trustcache", type=Path)
+    args = parser.parse_args()
+    try:
+        report = extract(args.ipsw, args.destination, args.variant, args.supplied_trustcache)
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, ExtractionError) as exc:
+        parser.exit(2, f"{parser.prog}: {exc}\n")
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
