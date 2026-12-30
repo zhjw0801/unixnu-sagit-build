@@ -13,7 +13,7 @@ diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_input_probe.c
-@@ -0,0 +1,1941 @@
+@@ -0,0 +1,2081 @@
 +/*
 + * Clean-room read-only PM8998 SPMI button probe and BLSP1 QUP5 I2C
 + * Synaptics DSX RMI4 touch probe for Xiaomi Mi 6 (sagit, MSM8998).
@@ -21,10 +21,11 @@ new file mode 100644
 + * Safety invariants:
 + * - Disabled by default; requires boot-arg sagit_input_probe=1.
 + * - SPMI uses the observer aperture (0x09400000) only; chnls/intr are never mapped.
-+ * - GPIO 89 (RESET_N) and 125 (INT_N) are read-only.
++ * - GPIO 125 (INT_N) is read-only. sagit_touch_release_reset=1 may release GPIO 89.
 + * - sagit_qup5_clk_enable=1 opts into GCC setup and SDA/SCL muxing (GPIO 87/88).
 + * - QUP5 I2C uses bounded PIO polling with zero IRQs and safe clock/bus bailout.
-+ * - RMI4 scans PDT and reads F01/F12/F34 without modifying device configuration.
++ * - RMI4 scans PDT and reads F01/F12/F34; sagit_touch_configure=1 opts into
++ *   writing F01 Control0 (awake, configured) only on reset/unconfigured devices.
 + */
 +
 +#ifdef SAGIT_INPUT_HOST_TEST
@@ -116,12 +117,15 @@ new file mode 100644
 +	TLMM_BASE_PA          = 0x03400000U,
 +	TLMM_GPIO87_PA        = TLMM_BASE_PA + 0x957000U, /* TS_I2C_SDA */
 +	TLMM_GPIO88_PA        = TLMM_BASE_PA + 0x958000U, /* TS_I2C_SCL */
-+	TLMM_GPIO89_PA        = TLMM_BASE_PA + 0x959000U, /* TS_RESET_N (never write) */
++	TLMM_GPIO89_PA        = TLMM_BASE_PA + 0x959000U, /* TS_RESET_N */
 +	TLMM_GPIO125_PA       = TLMM_BASE_PA + 0x97d000U, /* TS_INT_N */
 +	TLMM_PIN_PAIR_SIZE    = 0x3000U,
 +	TLMM_SINGLE_PAGE      = 0x1000U,
 +	TLMM_OFF_CTL          = 0x00U,
 +	TLMM_OFF_IO           = 0x04U,
++	TLMM_FUNC_MASK        = 0xfU << 2,
++	TLMM_OUTPUT_ENABLE    = 1U << 9,
++	TLMM_OUTPUT_HIGH      = 1U << 1,
 +
 +	/* GCC BLSP1 / QUP5 clock pages */
 +	GCC_BLSP1_AHB_PAGE    = 0x00117000U,
@@ -203,6 +207,12 @@ new file mode 100644
 +	RMI4_FN_F11           = 0x11U,
 +	RMI4_FN_F12           = 0x12U,
 +	RMI4_FN_F34           = 0x34U,
++	RMI4_MFG_SYNAPTICS        = 0x01U,
++	RMI4_F01_ST_RESET         = 0x01U,
++	RMI4_F01_ST_FLASH_PROGRAM = 0x40U,
++	RMI4_F01_ST_UNCONFIGURED  = 0x80U,
++	RMI4_F01_CTRL_MODE_MASK   = 0x03U,
++	RMI4_F01_CTRL_CONFIGURE   = 0x80U,
 +
 +	/* Bounded polling policy */
 +	POLL_INTERVAL_MS      = 10U,
@@ -926,6 +936,7 @@ new file mode 100644
 +struct sagit_rmi4_bus {
 +	void *ctx;
 +	bool (*read_reg)(void *ctx, uint8_t reg, uint8_t *buf, uint8_t len);
++	bool (*write_reg)(void *ctx, uint8_t reg, uint8_t value);
 +	bool (*select_page)(void *ctx, uint8_t page);
 +};
 +
@@ -995,6 +1006,20 @@ new file mode 100644
 +		return false;
 +	}
 +	return bus->read_reg(bus->ctx, (uint8_t)(full_addr & 0xffU), buf, len);
++}
++
++static bool
++sagit_rmi4_write_byte(const struct sagit_rmi4_bus *bus,
++    struct sagit_rmi4_info *info, uint16_t full_addr, uint8_t value)
++{
++	if (!sagit_rmi4_range_ok(full_addr, 1U) || bus->write_reg == NULL) {
++		return false;
++	}
++	uint8_t page = (uint8_t)(full_addr >> 8);
++	if (!sagit_rmi4_ensure_page(bus, info, page)) {
++		return false;
++	}
++	return bus->write_reg(bus->ctx, (uint8_t)(full_addr & 0xffU), value);
 +}
 +
 +static int
@@ -1156,6 +1181,72 @@ new file mode 100644
 +	return RMI4_OK;
 +}
 +
++enum {
++	RMI4_CONFIGURE_SKIPPED = 0,
++	RMI4_CONFIGURE_APPLIED = 1,
++	RMI4_CONFIGURE_CTRL_READ_ERR = -1,
++	RMI4_CONFIGURE_CTRL_WRITE_ERR = -2,
++	RMI4_CONFIGURE_STATUS_READ_ERR = -3,
++};
++
++static bool
++sagit_rmi4_needs_configuration(uint8_t status)
++{
++	if ((status & RMI4_F01_ST_FLASH_PROGRAM) != 0U ||
++	    (status & 0x0fU) > RMI4_F01_ST_RESET) {
++		return false;
++	}
++	return (status & RMI4_F01_ST_UNCONFIGURED) != 0U ||
++	    (status & 0x0fU) == RMI4_F01_ST_RESET;
++}
++
++static bool
++sagit_rmi4_configure_eligible(const struct sagit_rmi4_info *info)
++{
++	return info->mfg_id == RMI4_MFG_SYNAPTICS &&
++	    sagit_rmi4_needs_configuration(info->f01_status) &&
++	    info->f12_ready && info->f12_report_cfg == 0xffU;
++}
++
++static int
++sagit_rmi4_try_configure(const struct sagit_rmi4_bus *bus,
++    struct sagit_rmi4_info *info, bool opt_in)
++{
++	if (!opt_in || !sagit_rmi4_configure_eligible(info)) {
++		return RMI4_CONFIGURE_SKIPPED;
++	}
++
++	uint8_t old_ctrl = 0U;
++	if (!sagit_rmi4_read(bus, info, info->f01.ctrl, &old_ctrl, 1U)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input: RMI4 configure failed reading F01 ctrl=0x%04x (transport)\n",
++		    info->f01.ctrl);
++		return RMI4_CONFIGURE_CTRL_READ_ERR;
++	}
++	uint8_t new_ctrl = (uint8_t)((old_ctrl & ~RMI4_F01_CTRL_MODE_MASK) |
++	    RMI4_F01_CTRL_CONFIGURE);
++	if (!sagit_rmi4_write_byte(bus, info, info->f01.ctrl, new_ctrl)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input: RMI4 configure failed writing F01 ctrl "
++		    "old=0x%02x new=0x%02x (transport)\n",
++		    old_ctrl, new_ctrl);
++		return RMI4_CONFIGURE_CTRL_WRITE_ERR;
++	}
++	uint8_t status = 0U;
++	if (!sagit_rmi4_read(bus, info, info->f01.data, &status, 1U)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input: RMI4 configure wrote F01 ctrl old=0x%02x new=0x%02x; "
++		    "status readback failed (transport)\n",
++		    old_ctrl, new_ctrl);
++		return RMI4_CONFIGURE_STATUS_READ_ERR;
++	}
++	info->f01_status = status;
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input: RMI4 configure F01 ctrl old=0x%02x new=0x%02x status=0x%02x\n",
++	    old_ctrl, new_ctrl, status);
++	return RMI4_CONFIGURE_APPLIED;
++}
++
 +static int
 +sagit_rmi4_decode_f12(const uint8_t *raw, uint8_t contacts,
 +    uint16_t max_x, uint16_t max_y, struct sagit_touch_frame *frame)
@@ -1193,10 +1284,11 @@ new file mode 100644
 +static int
 +sagit_rmi4_status_check(uint8_t status)
 +{
-+	if ((status & 0x40U) != 0U) {
++	if ((status & RMI4_F01_ST_FLASH_PROGRAM) != 0U) {
 +		return RMI4_ERR_BOOTLOADER;
 +	}
-+	if ((status & 0x80U) != 0U || (status & 0x0fU) == 1U) {
++	if ((status & RMI4_F01_ST_UNCONFIGURED) != 0U ||
++	    (status & 0x0fU) == RMI4_F01_ST_RESET) {
 +		return RMI4_ERR_RESET;
 +	}
 +	return ((status & 0x0fU) != 0U) ? RMI4_ERR_IO : RMI4_OK;
@@ -1282,6 +1374,7 @@ new file mode 100644
 +
 +	/* Module B */
 +	bool touch_active;
++	bool touch_configure;
 +	struct mmio_ctx tlmm_87_89;
 +	struct mmio_ctx tlmm_125;
 +	struct mmio_ctx qup_mmio;
@@ -1292,6 +1385,7 @@ new file mode 100644
 +	uint8_t prev_raw[16];
 +	bool prev_raw_valid;
 +	bool prev_frame_valid;
++	bool first_frame_logged;
 +	unsigned touch_errs;
 +	unsigned idle_div;
 +
@@ -1314,12 +1408,18 @@ new file mode 100644
 +}
 +
 +static bool
-+xnu_i2c_select_page(void *ctx, uint8_t page)
++xnu_i2c_write_reg(void *ctx, uint8_t reg, uint8_t value)
 +{
 +	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
-+	uint8_t cmd[2] = { RMI4_PAGE_SELECT_REG, page };
++	uint8_t cmd[2] = { reg, value };
 +	struct sagit_i2c_msg msg = { .read = false, .len = 2U, .buf = cmd };
 +	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, &msg, 1U, QUP_XFER_TIMEOUT_US) == I2C_OK;
++}
++
++static bool
++xnu_i2c_select_page(void *ctx, uint8_t page)
++{
++	return xnu_i2c_write_reg(ctx, RMI4_PAGE_SELECT_REG, page);
 +}
 +
 +static void
@@ -1530,6 +1630,10 @@ new file mode 100644
 +	}
 +	int enable_arg = 0;
 +	(void)PE_parse_boot_argn("sagit_qup5_clk_enable", &enable_arg, sizeof(enable_arg));
++	int configure_arg = 0;
++	(void)PE_parse_boot_argn("sagit_touch_configure", &configure_arg,
++	    sizeof(configure_arg));
++	g_input.touch_configure = (configure_arg == 1);
 +	dump_qup5_state(enable_arg == 1 ? "pre-enable" : "preflight",
 +	    &gcc_ahb, &gcc_vote, &gcc_qup5);
 +	if (enable_arg == 1) {
@@ -1545,6 +1649,23 @@ new file mode 100644
 +	    mmio_read32(&gcc_qup5, GCC_QUP5_I2C_CBCR))) {
 +		SAGIT_INPUT_PRINTF("sagit_input M0: BLSP1 QUP5 clocks/power off; bailing safely\n");
 +		return;
++	}
++
++	int release_reset = 0;
++	if (PE_parse_boot_argn("sagit_touch_release_reset", &release_reset, sizeof(release_reset)) &&
++	    release_reset == 1) {
++		const uint32_t pin = TLMM_GPIO89_PA - TLMM_GPIO87_PA;
++		uint32_t ctl = mmio_read32(&g_input.tlmm_87_89, pin + TLMM_OFF_CTL);
++		uint32_t io = mmio_read32(&g_input.tlmm_87_89, pin + TLMM_OFF_IO);
++		if ((ctl & (TLMM_OUTPUT_ENABLE | TLMM_FUNC_MASK)) != TLMM_OUTPUT_ENABLE || io == UINT32_MAX) {
++			SAGIT_INPUT_PRINTF("sagit_input M0: GPIO89 is not a GPIO output; reset untouched\n");
++			return;
++		}
++		if (!(io & TLMM_OUTPUT_HIGH)) {
++			mmio_write32(&g_input.tlmm_87_89, pin + TLMM_OFF_IO, io | TLMM_OUTPUT_HIGH);
++			delay(200000); /* Stock Sagit device tree: reset-delay-ms = 200. */
++		}
++		dump_tlmm_pin_ro("TS_RESET_N after release", 89U, &g_input.tlmm_87_89, pin);
 +	}
 +
 +	if (!xnu_map_mmio(&g_input.qup_mmio, QUP5_I2C_PA, QUP5_I2C_MAP_SIZE)) {
@@ -1571,6 +1692,7 @@ new file mode 100644
 +
 +	g_input.rmi_bus.ctx = &g_input.qup;
 +	g_input.rmi_bus.read_reg = xnu_i2c_read_reg;
++	g_input.rmi_bus.write_reg = xnu_i2c_write_reg;
 +	g_input.rmi_bus.select_page = xnu_i2c_select_page;
 +
 +	int rc = sagit_rmi4_probe_info(&g_input.rmi_bus, &g_input.rmi_info);
@@ -1608,6 +1730,9 @@ new file mode 100644
 +		SAGIT_INPUT_PRINTF("sagit_input M0: RMI4 F11 present q=0x%04x data=0x%04x\n",
 +		    ri->f11.query, ri->f11.data);
 +	}
++
++	(void)sagit_rmi4_try_configure(&g_input.rmi_bus, &g_input.rmi_info,
++	    g_input.touch_configure);
 +
 +	int st_rc = sagit_rmi4_status_check(ri->f01_status);
 +	if (st_rc != RMI4_OK) {
@@ -1785,6 +1910,21 @@ new file mode 100644
 +	if (sagit_rmi4_decode_f12(raw, g_input.rmi_info.max_contacts,
 +	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, &frame) != RMI4_OK) {
 +		return;
++	}
++
++	if (g_input.touch_configure && !g_input.first_frame_logged &&
++	    g_input.log_lines < MAX_LOG_LINES) {
++		unsigned active = 0U;
++		for (uint8_t i = 0; i < frame.count; i++) {
++			if (frame.slots[i].active) {
++				active++;
++			}
++		}
++		g_input.first_frame_logged = true;
++		g_input.log_lines++;
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input touch: F12 first frame decoded contacts=%u active=%u\n",
++		    frame.count, active);
 +	}
 +
 +	if (!g_input.prev_frame_valid) {

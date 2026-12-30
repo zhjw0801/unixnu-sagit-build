@@ -1,0 +1,909 @@
+diff --git a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -37,4 +37,31 @@
+     "   {"
++    "     'IOClass'         = SagitUFSReadOnly;"
++    "     'IOProviderClass' = IOPlatformExpertDevice;"
++    "     'IOMatchCategory' = SagitUFSReadOnly;"
++    "     'IOProbeScore'    = 800:32;"
++    "   },"
++    "   {"
++    "     'IOClass'         = IOBlockStorageDriver;"
++    "     'IOProviderClass' = SagitUFSReadOnly;"
++    "   },"
++    "   {"
++    "     'IOClass'         = IOGUIDPartitionScheme;"
++    "     'IOProviderClass' = IOMedia;"
++    "     'IOMatchCategory' = IOStorage;"
++    "     'Content Mask'    = 'GUID_partition_scheme';"
++    "     'IOProbeScore'    = 4000:32;"
++    "     'IOPropertyMatch' = { 'Whole' = .true.; };"
++    "     'IOParentMatch'   = { 'IOProviderClass' = SagitUFSReadOnly; };"
++    "   },"
++    "   {"
++    "     'IOClass'         = IOMediaBSDClient;"
++    "     'IOProviderClass' = IOMedia;"
++    "     'IOMatchCategory' = IOMediaBSDClient;"
++    "     'IOResourceMatch' = IOBSD;"
++    "     'IOProbeScore'    = 30000:32;"
++    "     'IOParentMatch'   = { 'IOProviderClass' = SagitUFSReadOnly; };"
++    "   },"
++    "   {"
+     "     'IOClass'         = IOPanicPlatform;"
+     "     'IOProviderClass' = IOPlatformExpertDevice;"
+     "     'IOProbeScore'    = 0:32;"
+diff --git a/iokit/conf/files b/iokit/conf/files
+--- a/iokit/conf/files
++++ b/iokit/conf/files
+@@ -125,6 +125,7 @@
+ # Property tables for kernel-linked objects
+ 
+ iokit/KernelConfigTables.cpp				optional iokitcpp
++iokit/SagitUFSReadOnly.cpp				optional iokitcpp
+ 
+ # BSD shim files
+ 
+diff --git a/iokit/SagitUFSReadOnly.cpp b/iokit/SagitUFSReadOnly.cpp
+new file mode 100644
+--- /dev/null
++++ b/iokit/SagitUFSReadOnly.cpp
+@@ -0,0 +1,325 @@
++/*
++ * Read-only IOBlockStorageDevice for the Sagit UFS LUN0 bring-up.
++ *
++ * The C core in osfmk/arm64/sagit_ufs_ro_probe.c owns the UFSHCI controller
++ * (warm takeover, single slot-0 command stream, read-only allowlist).  This
++ * driver publishes the resulting LUN0 geometry only after setup succeeds and
++ * exposes reads through the Generic IOBlockStorageDriver -> IOMedia/GPT path.
++ * Writes are never accepted.
++ */
++
++#include <IOKit/IOLib.h>
++#include <IOKit/storage/IOBlockStorageDevice.h>
++#include <IOKit/storage/IOStorageDeviceCharacteristics.h>
++#include <libkern/c++/OSDictionary.h>
++#include <libkern/c++/OSString.h>
++#include <pexpert/pexpert.h>
++
++extern "C" {
++#include <arm64/sagit_ufs_ro_probe.h>
++}
++
++#define SAGIT_UFS_MEDIA_READ_LOG_LIMIT  64U
++#define SAGIT_UFS_MEDIA_FAIL_LOG_LIMIT  16U
++
++class SagitUFSReadOnly : public IOBlockStorageDevice {
++	OSDeclareDefaultStructors(SagitUFSReadOnly)
++
++private:
++	IOLock *gate = nullptr;
++	UInt64 block_size = 0;
++	UInt64 max_block = 0;
++	UInt32 max_blocks_per_read = 0;
++	bool online = false;
++	bool owned = false;
++
++	bool isOnline() const { return __atomic_load_n(&online, __ATOMIC_ACQUIRE); }
++	void setOnline(bool value) { __atomic_store_n(&online, value, __ATOMIC_RELEASE); }
++
++	void closeController()
++	{
++		setOnline(false);
++		if (owned) {
++			sagit_ufs_media_close();
++			owned = false;
++		}
++	}
++	UInt32 read_log_count = 0;
++	UInt32 fail_log_count = 0;
++
++public:
++	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
++	void stop(IOService *provider) APPLE_KEXT_OVERRIDE;
++	void free(void) APPLE_KEXT_OVERRIDE;
++
++	IOReturn doEjectMedia(void) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
++	IOReturn doFormatMedia(UInt64) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
++	UInt32 doGetFormatCapacities(UInt64 *, UInt32) const APPLE_KEXT_OVERRIDE { return 0; }
++
++	char *getVendorString(void) APPLE_KEXT_OVERRIDE {
++		return const_cast<char *>("Sagit");
++	}
++	char *getProductString(void) APPLE_KEXT_OVERRIDE {
++		return const_cast<char *>("UFS Read-Only Media");
++	}
++	char *getRevisionString(void) APPLE_KEXT_OVERRIDE {
++		return const_cast<char *>("1.0");
++	}
++	char *getAdditionalDeviceInfoString(void) APPLE_KEXT_OVERRIDE {
++		return const_cast<char *>("read-only LUN0 media; no write support");
++	}
++
++	IOReturn reportBlockSize(UInt64 *value) APPLE_KEXT_OVERRIDE {
++		if (value == nullptr || block_size == 0) {
++			return kIOReturnNotReady;
++		}
++		*value = block_size;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportMaxValidBlock(UInt64 *value) APPLE_KEXT_OVERRIDE {
++		if (value == nullptr || !isOnline()) {
++			return kIOReturnNotReady;
++		}
++		*value = max_block;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportEjectability(bool *value) APPLE_KEXT_OVERRIDE {
++		if (value == nullptr) {
++			return kIOReturnBadArgument;
++		}
++		*value = false;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportRemovability(bool *value) APPLE_KEXT_OVERRIDE {
++		if (value == nullptr) {
++			return kIOReturnBadArgument;
++		}
++		*value = false;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportMediaState(bool *present, bool *changed) APPLE_KEXT_OVERRIDE {
++		if (present == nullptr) {
++			return kIOReturnBadArgument;
++		}
++		if (changed != nullptr) {
++			*changed = false;
++		}
++		*present = isOnline();
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportWriteProtection(bool *value) APPLE_KEXT_OVERRIDE {
++		if (value == nullptr) {
++			return kIOReturnBadArgument;
++		}
++		*value = true;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn getWriteCacheState(bool *value) APPLE_KEXT_OVERRIDE {
++		if (value == nullptr) {
++			return kIOReturnBadArgument;
++		}
++		*value = false;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn setWriteCacheState(bool) APPLE_KEXT_OVERRIDE {
++		return kIOReturnUnsupported;
++	}
++
++	IOReturn doSynchronizeCache(void) APPLE_KEXT_OVERRIDE {
++		return isOnline() ? kIOReturnSuccess : kIOReturnNotReady;
++	}
++
++	IOReturn doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
++	    UInt64 nblks, IOStorageAttributes *attributes,
++	    IOStorageCompletion *completion) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(SagitUFSReadOnly, IOBlockStorageDevice)
++
++bool
++SagitUFSReadOnly::start(IOService *provider)
++{
++	int media = 0;
++
++	if (!PE_parse_boot_argn("sagit_ufs_media", &media, sizeof(media)) ||
++	    media != 1 || !IOBlockStorageDevice::start(provider)) {
++		return false;
++	}
++	if (gate == nullptr) {
++		gate = IOLockAlloc();
++	}
++	if (gate == nullptr) {
++		IOLog("sagit_ufs_media: start failed (no lock)\n");
++		return false;
++	}
++
++	IOLockLock(gate);
++	if (!sagit_ufs_media_open()) {
++		IOLockUnlock(gate);
++		IOLog("sagit_ufs_media: start failed (hardware setup)\n");
++		return false;
++	}
++	owned = true;
++	struct sagit_ufs_media_info info;
++	memset(&info, 0, sizeof(info));
++	if (!sagit_ufs_media_get_info(&info) || info.block_size == 0 ||
++	    info.max_blocks_per_read == 0) {
++		sagit_ufs_media_close();
++		owned = false;
++		IOLockUnlock(gate);
++		IOLog("sagit_ufs_media: start failed (geometry)\n");
++		return false;
++	}
++	block_size = info.block_size;
++	max_block = info.max_block;
++	max_blocks_per_read = info.max_blocks_per_read;
++	setOnline(true);
++	IOLockUnlock(gate);
++
++	OSDictionary *characteristics = OSDictionary::withCapacity(1);
++	OSString *medium = OSString::withCString(kIOPropertyMediumTypeSolidStateKey);
++	if (characteristics != nullptr && medium != nullptr &&
++	    characteristics->setObject(kIOPropertyMediumTypeKey, medium)) {
++		setProperty(kIOPropertyDeviceCharacteristicsKey, characteristics);
++	}
++	OSSafeReleaseNULL(medium);
++	OSSafeReleaseNULL(characteristics);
++
++	setProperty(kIOBlockStorageDeviceTypeKey, kIOBlockStorageDeviceTypeGeneric);
++
++	IOLog("sagit_ufs_media: setup ok block_size=%llu max_block=%llu max_blocks=%u\n",
++	    (unsigned long long)block_size, (unsigned long long)max_block,
++	    (unsigned)max_blocks_per_read);
++
++	registerService();
++	IOLog("sagit_ufs_media: published\n");
++	return true;
++}
++
++void
++SagitUFSReadOnly::stop(IOService *provider)
++{
++	if (gate != nullptr) {
++		IOLockLock(gate);
++		closeController();
++		IOLockUnlock(gate);
++	}
++	IOLog("sagit_ufs_media: stop\n");
++	IOBlockStorageDevice::stop(provider);
++}
++
++void
++SagitUFSReadOnly::free(void)
++{
++	if (gate != nullptr) {
++		IOLockLock(gate);
++		closeController();
++		IOLockUnlock(gate);
++		IOLockFree(gate);
++	}
++	IOBlockStorageDevice::free();
++}
++
++IOReturn
++SagitUFSReadOnly::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
++    UInt64 nblks, IOStorageAttributes *attributes,
++    IOStorageCompletion *completion)
++{
++	(void)attributes;
++
++	if (buffer == nullptr || completion == nullptr ||
++	    completion->action == nullptr) {
++		return kIOReturnBadArgument;
++	}
++	/* Read-only media: reject writes (and any non-read direction) immediately. */
++	if (buffer->getDirection() != kIODirectionIn) {
++		return kIOReturnNotWritable;
++	}
++	if (gate == nullptr || block_size == 0 || max_blocks_per_read == 0) {
++		return kIOReturnNotReady;
++	}
++	if (nblks == 0 || block > max_block ||
++	    nblks - 1 > max_block - block ||
++	    nblks > UINT64_MAX / block_size) {
++		return kIOReturnBadArgument;
++	}
++	const UInt64 total_bytes = nblks * block_size;
++	if ((UInt64)buffer->getLength() < total_bytes) {
++		return kIOReturnBadArgument;
++	}
++
++	IOLockLock(gate);
++	if (!isOnline()) {
++		IOLockUnlock(gate);
++		return kIOReturnNotReady;
++	}
++
++	UInt64 lba = block;
++	UInt64 remaining = nblks;
++	UInt64 offset = 0;
++	UInt64 actual = 0;
++	IOReturn result = kIOReturnSuccess;
++	bool log_read = false;
++	bool log_fail = false;
++
++	while (remaining > 0) {
++		UInt32 chunk = (remaining > (UInt64)max_blocks_per_read)
++		    ? max_blocks_per_read : (UInt32)remaining;
++		if (!sagit_ufs_media_read(lba, chunk)) {
++			closeController();
++			result = kIOReturnIOError;
++			break;
++		}
++		const UInt8 *bounce = sagit_ufs_media_bounce();
++		const UInt64 chunk_bytes = (UInt64)chunk * block_size;
++		if (bounce == nullptr || chunk_bytes == 0) {
++			result = kIOReturnIOError;
++			break;
++		}
++		IOByteCount wrote = buffer->writeBytes((IOByteCount)offset, bounce,
++		    (IOByteCount)chunk_bytes);
++		if (wrote != (IOByteCount)chunk_bytes) {
++			actual += (UInt64)wrote;
++			result = kIOReturnIOError;
++			break;
++		}
++		actual += chunk_bytes;
++		offset += chunk_bytes;
++		lba += chunk;
++		remaining -= chunk;
++	}
++
++	if (result == kIOReturnSuccess) {
++		if (read_log_count < SAGIT_UFS_MEDIA_READ_LOG_LIMIT) {
++			read_log_count++;
++			log_read = true;
++		}
++	} else if (fail_log_count < SAGIT_UFS_MEDIA_FAIL_LOG_LIMIT) {
++		fail_log_count++;
++		log_fail = true;
++	}
++	IOLockUnlock(gate);
++
++	if (result == kIOReturnSuccess) {
++		if (log_read) {
++			IOLog("sagit_ufs_media: read lba=%llu blocks=%llu bytes=%llu\n",
++			    (unsigned long long)block, (unsigned long long)nblks,
++			    (unsigned long long)actual);
++		}
++	} else if (log_fail) {
++		IOLog("sagit_ufs_media: read fail lba=%llu blocks=%llu actual=%llu\n",
++		    (unsigned long long)block, (unsigned long long)nblks,
++		    (unsigned long long)actual);
++	}
++
++	completion->action(completion->target, completion->parameter, result,
++	    (UInt64)actual);
++	return kIOReturnSuccess;
++}
+diff --git a/osfmk/arm64/sagit_ufs_ro_probe.c b/osfmk/arm64/sagit_ufs_ro_probe.c
+--- a/osfmk/arm64/sagit_ufs_ro_probe.c
++++ b/osfmk/arm64/sagit_ufs_ro_probe.c
+@@ -146,6 +146,7 @@
+ 	unsigned cache_ops;
+ 	bool linkstartup_issued;
+ 	bool hce_cycled;
++	bool slot_failed;
+ };
+ #endif /* !SAGIT_UFS_HOST_TEST */
+ 
+@@ -187,6 +188,7 @@
+ 	UFS_ST_GOOD         = 0x00U,
+ 	UFS_ST_CHECK_COND   = 0x02U,
+ 	UFS_RSP_TARGET_FAILURE = 0x01U,
++	UFS_SENSE_ILLEGAL_REQUEST = 0x05U,
+ 	UFS_SENSE_UNIT_ATTN = 0x06U,
+ 
+ 	UFS_MAX_PROBE_LUNS  = 6U,
+@@ -230,12 +232,12 @@
+ 	0x76008U, 0x76040U, 0x82028U, 0x88004U,
+ };
+ 
+-#define UFS_LOG_LINE(ctx, fmt, ...)                                      \
++#define UFS_LOG_LINE(ctx_, fmt, ...)                                     \
+ 	do {                                                             \
+ 		char _ufs_log_buf[224];                                  \
+ 		(void)snprintf(_ufs_log_buf, sizeof(_ufs_log_buf),       \
+ 		    fmt, ##__VA_ARGS__);                                 \
+-		(ctx)->ops->log((ctx)->ops->ctx, _ufs_log_buf);          \
++		(ctx_)->ops->log((ctx_)->ops->ctx, _ufs_log_buf);        \
+ 	} while (0)
+ 
+ static inline uint16_t
+@@ -865,6 +867,7 @@
+ 	for (;;) {
+ 		uint32_t is_val = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS);
+ 		if (sagit_ufs_is_fatal(is_val)) {
++			ctx->slot_failed = true;
+ 			UFS_LOG_LINE(ctx, "sagit_ufs: fatal IS=%#x during slot 0 cmd", is_val);
+ 			ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLCLR,
+ 			    sagit_ufs_utrlclr_abort_mask(0U));
+@@ -883,6 +886,7 @@
+ 	}
+ 
+ 	if (!done) {
++		ctx->slot_failed = true;
+ 		UFS_LOG_LINE(ctx, "sagit_ufs: slot 0 timeout; aborting via active-LOW UTRLCLR");
+ 		ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLCLR,
+ 		    sagit_ufs_utrlclr_abort_mask(0U));
+@@ -895,6 +899,11 @@
+ 	if (is_post != 0U) {
+ 		ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, is_post);
+ 	}
++	if (sagit_ufs_is_fatal(is_post)) {
++		ctx->slot_failed = true;
++		UFS_LOG_LINE(ctx, "sagit_ufs: fatal IS=%#x at slot 0 completion", is_post);
++		return false;
++	}
+ 
+ 	ufs_cache_sync(ctx, utrd, UFS_UTRD_BYTES);
+ 	ufs_cache_sync(ctx, resp, UFS_UCD_UPIU_BYTES);
+@@ -912,6 +921,9 @@
+ static bool
+ ufs_nop_out(struct sagit_ufs_ctx *ctx)
+ {
++	if (ctx->slot_failed) {
++		return false;
++	}
+ 	uint8_t *req = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_REQ_OFF;
+ 	const uint8_t *resp = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_RESP_OFF;
+ 	uint8_t ocs = 0xffU;
+@@ -936,6 +948,9 @@
+ ufs_query_flag(struct sagit_ufs_ctx *ctx, uint8_t query_func, uint8_t opcode,
+     uint8_t idn, uint8_t index, uint8_t selector, uint8_t *out_val)
+ {
++	if (ctx->slot_failed) {
++		return false;
++	}
+ 	if (!sagit_ufs_query_allowed(query_func, opcode, idn, index, selector)) {
+ 		ctx->cmds_rejected++;
+ 		return false;
+@@ -1013,6 +1028,9 @@
+     const uint8_t *cdb, size_t cdb_len, uint32_t data_len, unsigned dd,
+     uint8_t *out_status, uint8_t *out_sense_key)
+ {
++	if (ctx->slot_failed) {
++		return false;
++	}
+ 	if (!sagit_ufs_scsi_cmd_allowed(cdb, cdb_len, data_len, dd)) {
+ 		ctx->cmds_rejected++;
+ 		return false;
+@@ -1259,6 +1277,46 @@
+ }
+ 
+ static bool
++ufs_read_capacity(struct sagit_ufs_ctx *ctx, uint8_t lun,
++    uint64_t *out_last_lba, uint32_t *out_block_size)
++{
++	const uint8_t *data = ctx->dma + SAGIT_UFS_DATA_OFF;
++	uint64_t last_lba = 0ULL;
++	uint32_t block_size = 0U;
++	uint8_t cap16_cdb[16] = { 0 };
++	uint8_t status = 0xffU;
++	uint8_t sense = 0xffU;
++
++	cap16_cdb[0] = UFS_SCSI_SA_IN16;
++	cap16_cdb[1] = UFS_SCSI_SA_RDCAP16;
++	ufs_put_be32(cap16_cdb + 10, 32U);
++	if (ufs_scsi_exec(ctx, lun, cap16_cdb, sizeof(cap16_cdb), 32U,
++	    SAGIT_UFS_DD_DEV_TO_SYS, &status, &sense)) {
++		last_lba = ufs_get_be64(data);
++		block_size = ufs_get_be32(data + 8);
++	} else {
++		if (ctx->slot_failed || status != UFS_ST_CHECK_COND ||
++		    sense != UFS_SENSE_ILLEGAL_REQUEST) {
++			return false;
++		}
++		uint8_t cap10_cdb[10] = { UFS_SCSI_RD_CAP10, 0U };
++		if (!ufs_scsi_exec(ctx, lun, cap10_cdb, sizeof(cap10_cdb), 8U,
++		    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
++			return false;
++		}
++		last_lba = (uint64_t)ufs_get_be32(data);
++		block_size = ufs_get_be32(data + 4);
++	}
++	if (out_last_lba != NULL) {
++		*out_last_lba = last_lba;
++	}
++	if (out_block_size != NULL) {
++		*out_block_size = block_size;
++	}
++	return true;
++}
++
++static bool
+ ufs_discover_ro(struct sagit_ufs_ctx *ctx)
+ {
+ 	const uint8_t *data = ctx->dma + SAGIT_UFS_DATA_OFF;
+@@ -1288,7 +1346,7 @@
+ 		    i, ent[0], ent[1], ent[2], ent[3], ent[4], ent[5], ent[6], ent[7]);
+ 	}
+ 
+-	for (uint8_t lun = 0; lun < UFS_MAX_PROBE_LUNS; lun++) {
++	for (uint8_t lun = 0; lun < UFS_MAX_PROBE_LUNS && !ctx->slot_failed; lun++) {
+ 		if (!present[lun]) {
+ 			continue;
+ 		}
+@@ -1312,24 +1370,9 @@
+ 
+ 		uint64_t last_lba = 0ULL;
+ 		uint32_t block_size = 0U;
+-		uint8_t cap16_cdb[16] = { 0 };
+-		cap16_cdb[0] = UFS_SCSI_SA_IN16;
+-		cap16_cdb[1] = UFS_SCSI_SA_RDCAP16;
+-		ufs_put_be32(cap16_cdb + 10, 32U);
+-		if (ufs_scsi_exec(ctx, lun, cap16_cdb, sizeof(cap16_cdb), 32U,
+-		    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
+-			last_lba = ufs_get_be64(data);
+-			block_size = ufs_get_be32(data + 8);
+-		} else {
+-			uint8_t cap10_cdb[10] = { UFS_SCSI_RD_CAP10, 0U };
+-			if (ufs_scsi_exec(ctx, lun, cap10_cdb, sizeof(cap10_cdb), 8U,
+-			    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
+-				last_lba = (uint64_t)ufs_get_be32(data);
+-				block_size = ufs_get_be32(data + 4);
+-			} else {
+-				UFS_LOG_LINE(ctx, "sagit_ufs: lun%u READ CAPACITY failed", lun);
+-				continue;
+-			}
++		if (!ufs_read_capacity(ctx, lun, &last_lba, &block_size)) {
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun%u READ CAPACITY failed", lun);
++			continue;
+ 		}
+ 		UFS_LOG_LINE(ctx, "sagit_ufs: lun%u capacity last_lba=%llu block_size=%u",
+ 		    lun, (unsigned long long)last_lba, block_size);
+@@ -1340,7 +1383,7 @@
+ 			ufs_probe_gpt(ctx, lun, "sde", last_lba, block_size);
+ 		}
+ 	}
+-	return true;
++	return !ctx->slot_failed;
+ }
+ 
+ #ifndef SAGIT_UFS_HOST_TEST
+@@ -1464,12 +1507,308 @@
+ 	printf("%s\n", line);
+ }
+ 
++static struct sagit_ufs_xnu_mmio g_sagit_ufs_media_mmio;
++static struct sagit_ufs_ops g_sagit_ufs_media_ops;
++static struct sagit_ufs_ctx g_sagit_ufs_media_ctx;
++/* Media mode owns the controller until stop or failure. A new boot is
++ * required for a second takeover, including after an unconfirmed abort. */
++static bool g_sagit_ufs_media_claimed;
++static bool g_sagit_ufs_media_open;
++static bool g_sagit_ufs_media_failed;
++static bool g_sagit_ufs_media_engine_touched;
++static uint32_t g_sagit_ufs_media_block_size;
++static uint64_t g_sagit_ufs_media_max_block;
++static uint32_t g_sagit_ufs_media_max_blocks;
++
++static bool
++ufs_map_mmio(struct sagit_ufs_xnu_mmio *mmio)
++{
++	memset(mmio, 0, sizeof(*mmio));
++	mmio->regions[SAGIT_UFS_REGION_GCC] = (volatile uint32_t *)ml_io_map_unmappable(
++	    SAGIT_UFS_GCC_BASE, SAGIT_UFS_GCC_SIZE, VM_WIMG_IO);
++	mmio->regions[SAGIT_UFS_REGION_HC] = (volatile uint32_t *)ml_io_map_unmappable(
++	    SAGIT_UFS_HC_BASE, SAGIT_UFS_HC_SIZE, VM_WIMG_IO);
++	mmio->regions[SAGIT_UFS_REGION_PHY] = (volatile uint32_t *)ml_io_map_unmappable(
++	    SAGIT_UFS_PHY_BASE, SAGIT_UFS_PHY_SIZE, VM_WIMG_IO);
++	return mmio->regions[SAGIT_UFS_REGION_GCC] != NULL &&
++	       mmio->regions[SAGIT_UFS_REGION_HC] != NULL &&
++	       mmio->regions[SAGIT_UFS_REGION_PHY] != NULL;
++}
++
++static void
++ufs_unmap_mmio(struct sagit_ufs_xnu_mmio *mmio)
++{
++	static const vm_size_t sizes[3] = {
++		SAGIT_UFS_GCC_SIZE, SAGIT_UFS_HC_SIZE, SAGIT_UFS_PHY_SIZE,
++	};
++
++	if (mmio == NULL) {
++		return;
++	}
++	for (unsigned i = 0; i < 3U; i++) {
++		if (mmio->regions[i] != NULL) {
++			ml_io_unmap((vm_offset_t)mmio->regions[i], sizes[i]);
++			mmio->regions[i] = NULL;
++		}
++	}
++}
++
++static void
++ufs_media_stop_engine(struct sagit_ufs_ctx *ctx, struct sagit_ufs_xnu_mmio *mmio)
++{
++	if (ctx == NULL || ctx->ops == NULL || mmio == NULL ||
++	    mmio->regions[SAGIT_UFS_REGION_HC] == NULL) {
++		return;
++	}
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IE, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLRSR, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLRSR, 0U);
++	if ((ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLDBR) & UFS_BIT(0)) != 0U) {
++		ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLCLR,
++		    sagit_ufs_utrlclr_abort_mask(0U));
++		bool cleared = ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC,
++		    SAGIT_UFS_REG_UTRLDBR, UFS_BIT(0), 0U, 10000U);
++		UFS_LOG_LINE(ctx, "sagit_ufs_media: slot 0 abort %s",
++		    cleared ? "confirmed" : "unconfirmed");
++	}
++	/* The DMA arena is permanent. Do not clear live descriptors during stop. */
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, 0xffffffffU);
++}
++
++static bool
++ufs_media_validate_geometry(uint32_t block_size, uint64_t last_lba,
++    uint32_t *out_max_blocks)
++{
++	if (block_size < 512U || block_size > SAGIT_UFS_DATA_SIZE ||
++	    (block_size & (block_size - 1U)) != 0U) {
++		return false;
++	}
++	/* READ(10) carries a 32-bit LBA, so the last valid LBA must fit. */
++	if (last_lba == 0ULL || last_lba > (uint64_t)UINT32_MAX) {
++		return false;
++	}
++	uint32_t max_blocks = SAGIT_UFS_DATA_SIZE / block_size;
++	if (max_blocks == 0U || max_blocks > 0xffffU) {
++		return false;
++	}
++	if (out_max_blocks != NULL) {
++		*out_max_blocks = max_blocks;
++	}
++	return true;
++}
++
++static bool
++ufs_media_read10(struct sagit_ufs_ctx *ctx, uint64_t lba, uint32_t blocks)
++{
++	if (g_sagit_ufs_media_block_size == 0U || blocks == 0U ||
++	    blocks > g_sagit_ufs_media_max_blocks || blocks > 0xffffU ||
++	    lba > g_sagit_ufs_media_max_block ||
++	    (uint64_t)(blocks - 1U) > g_sagit_ufs_media_max_block - lba) {
++		return false;
++	}
++	uint32_t data_len = blocks * g_sagit_ufs_media_block_size;
++	if (data_len == 0U || data_len > SAGIT_UFS_DATA_SIZE ||
++	    (data_len & 3U) != 0U) {
++		return false;
++	}
++	if (!ufs_read10(ctx, 0U, lba, (uint16_t)blocks,
++	    g_sagit_ufs_media_block_size, g_sagit_ufs_media_max_block)) {
++		UFS_LOG_LINE(ctx,
++		    "sagit_ufs_media: READ10 lba=%llu blocks=%u failed",
++		    (unsigned long long)lba, blocks);
++		return false;
++	}
++	const uint8_t *req = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_REQ_OFF;
++	const uint8_t *resp = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_RESP_OFF;
++	if (resp[0] != UFS_UPIU_RESPONSE || resp[2] != 0U ||
++	    req[0] != UFS_UPIU_CMD || req[1] != UFS_UPIU_FLAG_READ ||
++	    req[2] != 0U || req[16] != UFS_SCSI_READ10 ||
++	    resp[3] != req[3] || resp[6] != 0U || resp[7] != UFS_ST_GOOD) {
++		UFS_LOG_LINE(ctx,
++		    "sagit_ufs_media: READ10 bad response type=%#x lun=%#x tag=%#x/%#x resp=%#x status=%#x",
++		    resp[0], resp[2], resp[3], req[3], resp[6], resp[7]);
++		return false;
++	}
++	uint32_t residual = ufs_get_be32(resp + 12);
++	if (residual != 0U || (resp[1] & (UFS_BIT(5) | UFS_BIT(6))) != 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs_media: incomplete READ10 lba=%llu blocks=%u flags=%#x residual=%u",
++		    (unsigned long long)lba, blocks, resp[1], residual);
++		return false;
++	}
++	return true;
++}
++
++bool
++sagit_ufs_media_open(void)
++{
++	int media = 0;
++	uint32_t cap = 0U;
++	uint32_t hcs = 0U;
++	uint64_t last_lba = 0ULL;
++	uint32_t block_size = 0U;
++	uint32_t max_blocks = 0U;
++	bool ok = false;
++
++	if (!PE_parse_boot_argn("sagit_ufs_media", &media, sizeof(media)) ||
++	    media != 1 || __atomic_exchange_n(&g_sagit_ufs_media_claimed, true, __ATOMIC_ACQ_REL)) {
++		return false;
++	}
++
++	memset(&g_sagit_ufs_media_mmio, 0, sizeof(g_sagit_ufs_media_mmio));
++	memset(&g_sagit_ufs_media_ops, 0, sizeof(g_sagit_ufs_media_ops));
++	memset(&g_sagit_ufs_media_ctx, 0, sizeof(g_sagit_ufs_media_ctx));
++	g_sagit_ufs_media_ops.ctx = &g_sagit_ufs_media_mmio;
++	g_sagit_ufs_media_ops.reg_read = xnu_ufs_reg_read;
++	g_sagit_ufs_media_ops.reg_write = xnu_ufs_reg_write;
++	g_sagit_ufs_media_ops.delay_us = xnu_ufs_delay_us;
++	g_sagit_ufs_media_ops.dma_cache_civac = xnu_ufs_dma_cache_civac;
++	g_sagit_ufs_media_ops.kvtophys = xnu_ufs_kvtophys;
++	g_sagit_ufs_media_ops.log = xnu_ufs_log;
++	g_sagit_ufs_media_ctx.ops = &g_sagit_ufs_media_ops;
++
++	if (!ufs_map_mmio(&g_sagit_ufs_media_mmio)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx,
++		    "sagit_ufs_media: MMIO mapping failed (gcc=%u hc=%u phy=%u)",
++		    g_sagit_ufs_media_mmio.regions[SAGIT_UFS_REGION_GCC] != NULL,
++		    g_sagit_ufs_media_mmio.regions[SAGIT_UFS_REGION_HC] != NULL,
++		    g_sagit_ufs_media_mmio.regions[SAGIT_UFS_REGION_PHY] != NULL);
++		goto out;
++	}
++	if (!ufs_preflight_m0(&g_sagit_ufs_media_ctx, &cap, &hcs)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: preflight failed");
++		goto out;
++	}
++	g_sagit_ufs_media_ctx.cap = cap;
++	(void)hcs;
++	if (!ufs_align_dma(&g_sagit_ufs_media_ctx, g_sagit_ufs_dma_raw,
++	    sizeof(g_sagit_ufs_dma_raw), cap)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: DMA setup failed");
++		goto out;
++	}
++	g_sagit_ufs_media_engine_touched = true;
++	if (!ufs_warm_takeover(&g_sagit_ufs_media_ctx)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: takeover failed");
++		goto out;
++	}
++	if (!ufs_nop_out(&g_sagit_ufs_media_ctx)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: NOP OUT failed");
++		goto out;
++	}
++	if (!ufs_device_init(&g_sagit_ufs_media_ctx)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: device init failed");
++		goto out;
++	}
++	if (!ufs_read_capacity(&g_sagit_ufs_media_ctx, 0U, &last_lba, &block_size)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: LUN0 capacity failed");
++		goto out;
++	}
++	UFS_LOG_LINE(&g_sagit_ufs_media_ctx,
++	    "sagit_ufs_media: LUN0 capacity last_lba=%llu block_size=%u",
++	    (unsigned long long)last_lba, block_size);
++	if (!ufs_media_validate_geometry(block_size, last_lba, &max_blocks)) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx,
++		    "sagit_ufs_media: unusable geometry last_lba=%llu block_size=%u",
++		    (unsigned long long)last_lba, block_size);
++		goto out;
++	}
++	g_sagit_ufs_media_block_size = block_size;
++	g_sagit_ufs_media_max_block = last_lba;
++	g_sagit_ufs_media_max_blocks = max_blocks;
++	g_sagit_ufs_media_open = true;
++	ok = true;
++	UFS_LOG_LINE(&g_sagit_ufs_media_ctx,
++	    "sagit_ufs_media: open ok block_size=%u max_block=%llu max_blocks=%u",
++	    block_size, (unsigned long long)last_lba, max_blocks);
++out:
++	if (!ok) {
++		UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: open failed");
++		if (g_sagit_ufs_media_engine_touched) {
++			ufs_media_stop_engine(&g_sagit_ufs_media_ctx, &g_sagit_ufs_media_mmio);
++		}
++		ufs_unmap_mmio(&g_sagit_ufs_media_mmio);
++		g_sagit_ufs_media_engine_touched = false;
++		g_sagit_ufs_media_failed = true;
++		g_sagit_ufs_media_open = false;
++		g_sagit_ufs_media_block_size = 0U;
++		g_sagit_ufs_media_max_block = 0ULL;
++		g_sagit_ufs_media_max_blocks = 0U;
++		memset(&g_sagit_ufs_media_ctx, 0, sizeof(g_sagit_ufs_media_ctx));
++		memset(&g_sagit_ufs_media_ops, 0, sizeof(g_sagit_ufs_media_ops));
++	}
++	return ok;
++}
++
++void
++sagit_ufs_media_close(void)
++{
++	if (g_sagit_ufs_media_mmio.regions[SAGIT_UFS_REGION_GCC] != NULL ||
++	    g_sagit_ufs_media_mmio.regions[SAGIT_UFS_REGION_HC] != NULL ||
++	    g_sagit_ufs_media_mmio.regions[SAGIT_UFS_REGION_PHY] != NULL) {
++		if (g_sagit_ufs_media_ctx.ops != NULL &&
++		    (g_sagit_ufs_media_open || g_sagit_ufs_media_engine_touched)) {
++			UFS_LOG_LINE(&g_sagit_ufs_media_ctx, "sagit_ufs_media: close");
++			ufs_media_stop_engine(&g_sagit_ufs_media_ctx, &g_sagit_ufs_media_mmio);
++		}
++		ufs_unmap_mmio(&g_sagit_ufs_media_mmio);
++	}
++	g_sagit_ufs_media_open = false;
++	g_sagit_ufs_media_engine_touched = false;
++	g_sagit_ufs_media_block_size = 0U;
++	g_sagit_ufs_media_max_block = 0ULL;
++	g_sagit_ufs_media_max_blocks = 0U;
++	memset(&g_sagit_ufs_media_ctx, 0, sizeof(g_sagit_ufs_media_ctx));
++	memset(&g_sagit_ufs_media_ops, 0, sizeof(g_sagit_ufs_media_ops));
++}
++
++bool
++sagit_ufs_media_get_info(struct sagit_ufs_media_info *info)
++{
++	if (info == NULL || !g_sagit_ufs_media_open || g_sagit_ufs_media_failed ||
++	    g_sagit_ufs_media_block_size == 0U) {
++		return false;
++	}
++	info->block_size = g_sagit_ufs_media_block_size;
++	info->max_blocks_per_read = g_sagit_ufs_media_max_blocks;
++	info->max_block = g_sagit_ufs_media_max_block;
++	return true;
++}
++
++bool
++sagit_ufs_media_read(uint64_t lba, uint32_t blocks)
++{
++	if (!g_sagit_ufs_media_open || g_sagit_ufs_media_failed ||
++	    g_sagit_ufs_media_ctx.dma == NULL) {
++		return false;
++	}
++	if (!ufs_media_read10(&g_sagit_ufs_media_ctx, lba, blocks)) {
++		g_sagit_ufs_media_failed = true;
++		return false;
++	}
++	return true;
++}
++
++const uint8_t *
++sagit_ufs_media_bounce(void)
++{
++	if (!g_sagit_ufs_media_open || g_sagit_ufs_media_failed ||
++	    g_sagit_ufs_media_ctx.dma == NULL) {
++		return NULL;
++	}
++	return g_sagit_ufs_media_ctx.dma + SAGIT_UFS_DATA_OFF;
++}
++
+ void
+ sagit_ufs_ro_probe_start(void)
+ {
+ 	static bool attempted;
+ 	int enabled = 0;
+-
++	int media = 0;
++
++	/* Media mode owns the controller exclusively; suppress the early probe. */
++	if (PE_parse_boot_argn("sagit_ufs_media", &media, sizeof(media)) &&
++	    media == 1) {
++		return;
++	}
+ 	if (!PE_parse_boot_argn("sagit_ufs_probe", &enabled, sizeof(enabled)) ||
+ 	    enabled != 1) {
+ 		return;
+diff --git a/osfmk/arm64/sagit_ufs_ro_probe.h b/osfmk/arm64/sagit_ufs_ro_probe.h
+--- a/osfmk/arm64/sagit_ufs_ro_probe.h
++++ b/osfmk/arm64/sagit_ufs_ro_probe.h
+@@ -6,6 +6,26 @@
+ #include <stdbool.h>
+ 
+ void sagit_ufs_ro_probe_start(void);
++
++struct sagit_ufs_media_info {
++	uint32_t block_size;
++	uint32_t max_blocks_per_read;
++	uint64_t max_block;
++};
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++bool sagit_ufs_media_open(void);
++void sagit_ufs_media_close(void);
++bool sagit_ufs_media_get_info(struct sagit_ufs_media_info *info);
++bool sagit_ufs_media_read(uint64_t lba, uint32_t blocks);
++const uint8_t *sagit_ufs_media_bounce(void);
++
++#ifdef __cplusplus
++}
++#endif
+ 
+ #ifdef SAGIT_UFS_HOST_TEST
+ 
+@@ -115,6 +135,7 @@
+ 	unsigned cache_ops;
+ 	bool linkstartup_issued;
+ 	bool hce_cycled;
++	bool slot_failed;
+ };
+ 
+ uint32_t sagit_ufs_crc32(const uint8_t *data, size_t len);

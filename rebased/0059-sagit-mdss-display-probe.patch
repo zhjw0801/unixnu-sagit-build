@@ -136,7 +136,7 @@ diff --git a/osfmk/arm64/sagit_disp_probe.c b/osfmk/arm64/sagit_disp_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_disp_probe.c
-@@ -0,0 +1,740 @@
+@@ -0,0 +1,791 @@
 +/*
 + * Clean-room, opt-in MSM8998 MDSS command-mode display probe for Xiaomi Mi 6
 + * (sagit, jdi_fhd_r63452_cmd, GOP framebuffer 0x9d400000, 1080x1920 BGRA).
@@ -819,6 +819,45 @@ new file mode 100644
 +	printf("%s\n", line);
 +}
 +
++/* A single bounded readback of the existing GOP mapping, independent of USB.
++ * Each line fits in a single ramoops record. Keep the original BGRA byte order. */
++extern void sagit_ramoops_puts_raw(const char *s);
++
++static void
++sagit_fb_sample_rows(const volatile uint32_t *pixels, const char *kind,
++    uint32_t left, uint32_t top, uint32_t width, uint32_t height, uint32_t step)
++{
++	static const char hex[] = "0123456789abcdef";
++	char row[896];
++
++	if (width == 0 || width > 108U || height == 0 || step == 0 ||
++	    left >= SAGIT_DISP_FB_WIDTH || top >= SAGIT_DISP_FB_HEIGHT ||
++	    (width - 1U) > (SAGIT_DISP_FB_WIDTH - 1U - left) / step ||
++	    (height - 1U) > (SAGIT_DISP_FB_HEIGHT - 1U - top) / step) {
++		return;
++	}
++	for (uint32_t y = 0; y < height; ++y) {
++		int prefix = snprintf(row, sizeof(row), "\nSAGITFB1 %s %u ", kind, (unsigned)y);
++		if (prefix < 0 || (size_t)prefix + width * 8U + 2U > sizeof(row)) {
++			return;
++		}
++		const volatile uint32_t *src = pixels +
++		    (top + y * step) * (SAGIT_DISP_FB_ROWBYTES / 4U) + left;
++		char *out = row + prefix;
++		for (uint32_t x = 0; x < width; ++x) {
++			uint32_t pixel = src[x * step];
++			for (unsigned byte = 0; byte < 4; ++byte) {
++				*out++ = hex[(pixel >> 4) & 15U];
++				*out++ = hex[pixel & 15U];
++				pixel >>= 8;
++			}
++		}
++		*out++ = '\n';
++		*out = '\0';
++		sagit_ramoops_puts_raw(row);
++	}
++}
++
 +void
 +sagit_disp_probe_start(void)
 +{
@@ -871,7 +910,19 @@ new file mode 100644
 +		.fb_barrier = xnu_disp_fb_barrier,
 +		.log = xnu_disp_log,
 +	};
-+	(void)sagit_disp_run_probe(&ops, mode, NULL);
++	struct sagit_disp_report report;
++	int sample = 0;
++	if (sagit_disp_run_probe(&ops, mode, &report) &&
++	    mode == 2 && report.regime == SAGIT_DISP_REGIME_A_AUTO &&
++	    report.corner_drawn && report.fb_pipe_ok && d.fb_va != NULL &&
++	    PE_parse_boot_argn("sagit_fb_sample", &sample, sizeof(sample)) && sample == 1) {
++		const volatile uint32_t *pixels = (const volatile uint32_t *)(const void *)d.fb_va;
++		sagit_fb_sample_rows(pixels, "before", DISP_CORNER_X, DISP_CORNER_Y,
++		    DISP_CORNER_W, DISP_CORNER_H, 1U);
++		sagit_fb_sample_rows(pixels, "grid", 0U, 0U, 108U, 192U, 10U);
++		sagit_fb_sample_rows(pixels, "after", DISP_CORNER_X, DISP_CORNER_Y,
++		    DISP_CORNER_W, DISP_CORNER_H, 1U);
++	}
 +}
 +
 +#endif /* !SAGIT_DISP_HOST_TEST */
