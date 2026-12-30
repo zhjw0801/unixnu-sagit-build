@@ -145,6 +145,20 @@ def find_unique_chosen(root: AdtNode) -> AdtNode:
     return matches[0]
 
 
+def match_rebuild_input(root: AdtNode, reference: bytes) -> None:
+    """Replay just one candidate's entropy for an offline byte-for-byte check."""
+    def random_seed(tree: AdtNode) -> AdtProperty:
+        entries = [p for p in find_unique_chosen(tree).properties if p.name == "random-seed"]
+        if len(entries) != 1 or len(entries[0].value) != 256:
+            raise AdtError("Expected one 256-byte /chosen/random-seed")
+        return entries[0]
+
+    original = parse_adt(reference)
+    random_seed(root).value = random_seed(original).value
+    if serialize_adt(root) != reference:
+        raise AdtError("Rebuilt ADT differs from the candidate beyond /chosen/random-seed")
+
+
 def set_owned_memory_size(root: AdtNode, size: int) -> None:
     # Ensure no misplaced darwinboot-memory-size exists outside /chosen.
     def check_others(node: AdtNode, is_chosen: bool) -> None:
@@ -190,9 +204,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--owned-memory-size", metavar="HEX", help="Target /chosen/darwinboot-memory-size (0x10000000..0x3c000000, 2 MiB aligned)")
     parser.add_argument("--validate-size", metavar="HEX", help="Validate HEX size against Phase 2B-1 bounds and print canonical 0x... value")
     parser.add_argument("--inspect", action="store_true", help="Print current /chosen memory properties")
+    parser.add_argument("--rebuild-against", type=Path,
+                        help="Offline comparison only: replay the original candidate's random input")
     args = parser.parse_args(argv)
 
     try:
+        if args.rebuild_against and args.owned_memory_size is None:
+            raise AdtError("--rebuild-against requires --owned-memory-size")
         if args.validate_size is not None:
             size = validate_owned_memory_size(args.validate_size)
             print(f"0x{size:x}")
@@ -216,6 +234,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.owned_memory_size is not None:
             size = validate_owned_memory_size(args.owned_memory_size)
             set_owned_memory_size(root, size)
+            if args.rebuild_against:
+                match_rebuild_input(root, args.rebuild_against.read_bytes())
+                print("Offline rebuild matched the candidate ADT using its original random input")
             out_blob = serialize_adt(root)
             # Re-parse output as an integrity check before writing.
             verified = get_owned_memory_size(parse_adt(out_blob))
