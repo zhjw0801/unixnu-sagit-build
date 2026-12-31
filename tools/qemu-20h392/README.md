@@ -154,3 +154,28 @@ counted 43,219 reads, with zero failures and zero writes.
 The fixture measures reads from the development kernel. Authenticated
 root selection, a VFS mount, code-signing policy and PID 1 execution
 require separate evidence from the full boot path.
+
+## Exercise native touch events
+
+Add `--event-source ../artifacts/local-mac-inputs/IOHIDFamily-1915.140.3`
+to the build above. Run the storage check against the new directory.
+Adding `--files` runs both probes in the same kernel. The event build
+replaces the development kernel's source HID archive. The separate
+17-component Wave 2 build keeps the base archive.
+
+A kernel thread supplies ten synthetic frames to the original Sagit
+report writer. Its 94-byte reports cross IOHIDDevice and IOHIDInterface.
+The dedicated SagitTouchEventService retains the interface's single
+interrupt action and dispatches finger collections via the public
+IOHIDEventService. This embedded build omits desktop shims and private
+vendor usages absent from the release. Only the normal event user-client
+type is available. Its original permission checks apply.
+
+An independent kernel client opens the event service and serializes each
+callback using IOHIDEvent::createBytes. The host checks the queue sender,
+timestamps, contact index, coordinates, range, touch state, centroid,
+transition masks and teardown. The [event run](../../reports/m6c-qemu-touch-events-20h392.json)
+captured seven collections with 37 child events. It covers sparse slots,
+separate lifts, repeated neutral reports, ten fingers, the panel edges
+and forced release. Physical input and backboardd consumption need
+separate runs.

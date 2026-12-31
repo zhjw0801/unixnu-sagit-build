@@ -8,6 +8,10 @@
 #include <libkern/c++/OSString.h>
 #include <libkern/crypto/sha2.h>
 
+#ifdef SAGIT_SOURCE_EVENTS
+extern "C" void sagit_vm_start_events();
+#endif
+
 struct VMBlock {
     uint64_t offset;
     uint64_t bytes;
@@ -207,6 +211,10 @@ bool SagitVirtioMediaProbe::start(IOService *provider)
         }
         media->close(this);
     }
+#ifdef SAGIT_SOURCE_EVENTS
+    if (row.container.offset && row.volume.status == kIOReturnSuccess)
+        sagit_vm_start_events();
+#endif
     sagit_vm_media_checkpoint(&row);
     return true;
 }

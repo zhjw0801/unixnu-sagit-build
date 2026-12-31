@@ -80,6 +80,28 @@ def recipe(obj, name):
     return WAVE["load_json"](obj / (name + ".json"))
 
 
+def build_events(feed, output):
+    work = output / "driver-tree"
+    scripts = work / "scripts"
+    for module in ("sagit_iohid.py", "sagit_kernel_archive.py"):
+        shutil.copyfile(HERE.parents[1] / "scripts" / module, scripts / module)
+    sys.path.insert(0, str(scripts))
+    from sagit_iohid import check_source_pair, compile_stack
+    from sagit_kernel_archive import create_archive
+
+    revision = subprocess.check_output(["git", "-C", feed, "rev-parse", "HEAD"], text=True).strip()
+    check(revision == "2365347f5147a1e2a46de21acd08d27fe0906e85", "wrong IOHIDFamily revision")
+    check(not subprocess.check_output(["git", "-C", feed, "status", "--porcelain"]), "dirty IOHIDFamily")
+    objects = work / "build/events"
+    objects.mkdir()
+    driver = HERE.parents[1] / "drivers/SagitDigitizer.cpp"
+    units, _ = compile_stack(feed, driver, objects, with_family=True, event_probe=HERE / "EventProbe.cpp")
+    check_source_pair(units, objects)
+    archive = objects / "libSagitIOHID.a"
+    create_archive(archive, units)
+    return archive
+
+
 def compile_object(tree, record, source, dest):
     command = record["arguments"].copy()
     command[command.index(record["file"])] = str(source)
@@ -113,7 +135,7 @@ def build_config(tree, obj, output, *, observer):
     compile_object(tree, record, source, output / "VMConfig.cpo")
 
 
-def link(obj, dest, archive, block_bindings=None):
+def link(obj, dest, archive, block_bindings=None, *, events=None):
     flags = shlex.split((obj / ".LDFLAGS").read_bytes().rstrip(b"\0\r\n").decode())
     metadata = obj / "mach.development.bcm2837.link/mach.development.bcm2837.linkarchives"
     libs = shlex.split(metadata.read_text())
@@ -128,6 +150,8 @@ def link(obj, dest, archive, block_bindings=None):
     replace = {CONFIG: dest / "VMConfig.cpo", IRQ: dest.parent / "sleh.o"}
     if block_bindings is None:
         files.append(str(dest / "MediaObserver.cpo"))
+        if events:
+            libs[names.index("libSagitIOHID.a")] = f"-Wl,-force_load,{events}"
     else:
         libs[names.index("libSourceStorage.a")] = f"-Wl,-force_load,{block_bindings}"
         replace[STARTUP] = dest / "trust-startup.o"
@@ -201,11 +225,15 @@ def build(args):
     build_irq(args.tree, obj, output)
     build_config(args.tree, obj, dev, observer=True)
     observer = recipe(obj, PLATFORM)
+    events = None
+    if args.event_source:
+        events = build_events(args.event_source, output)
+        observer["arguments"] += ["-DSAGIT_SOURCE_EVENTS=1"]
     if args.files:
         file_targets.write_header(args.closure_dir, dev / "FileTargets.hpp")
         observer["arguments"] += ["-DSAGIT_APFS_FILES=1", "-iquote", str(dev)]
     compile_object(args.tree, observer, HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
-    link(obj, dev, archive)
+    link(obj, dev, archive, events=events)
     fixture = prelink(args, dev, source, wave2=False)
 
     # Independently link the same transport to the original 20H392 storage family.
@@ -231,10 +259,14 @@ def build(args):
         check(("_sagit_vm_media_checkpoint" in link_map) == (dest == dev), "observer in wrong kernel")
         check(("_sagit_vm_file_checkpoint" in link_map) == (dest == dev and args.files),
               "file probe in wrong kernel")
+        check(("_sagit_vm_event_checkpoint" in link_map) == (dest == dev and events is not None),
+              "event probe in wrong kernel")
     result = {"storage": fixture, "wave2": merged, "transport_archive_sha256": sha(archive),
               "source_sha256": VIRTIO_SHA, "runtime_qualified": False}
     if args.files:
         result["storage"]["file_manifest_sha256"] = file_targets.FILES_SHA256
+    if events:
+        result["storage"]["event_archive_sha256"] = sha(events)
     (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
     print("Storage fixture", fixture["kernel_sha256"])
     print("Wave 2 link", merged["kernel_sha256"])
@@ -243,6 +275,8 @@ def build(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
+    parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
+                        help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
     for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
         parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
     args = parser.parse_args()

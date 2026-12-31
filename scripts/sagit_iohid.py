@@ -84,7 +84,41 @@ def adapt_embedded_source(source, work):
     return output
 
 
-def compile_stack(feed, driver, work, *, with_family, pair_only=False):
+def adapt_touch_service(source, work):
+    """Build the 1915.140.3 event service for a dedicated embedded touchscreen."""
+    if sha256(source) != "4c0d15bbd851fdcc8372ee0d63ee8bb66d5fc00626473e3a7781836110dd1b44":
+        raise ValueError("unexpected IOHIDEventService.cpp")
+    text = source.read_text()
+
+    def replace_between(first, last, replacement=""):
+        nonlocal text
+        start = text.index(first)
+        end = text.index(last, start)
+        text = text[:start] + replacement + text[end:]
+
+    # Only the regular client is published in the public source. Keep its
+    # initWithTask, permission checks and attach/start error handling intact.
+    text = text.replace('#include "IOHIDEventServiceFastPathUserClient.h"', '')
+    replace_between("    } else if (type == kIOHIDEventServiceFastPathUserClientType)",
+                    "    if (client) {", "    } else {\n        return kIOReturnUnsupported;\n    }\n\n")
+    # The public AppleHIDUsageTables.h omits the private headset, TopCase
+    # and performance usages. Leave them out of this touch-only build.
+    replace_between("    if (supportsHeadset(getReportElements()))", "    // For accurate results")
+    replace_between("                case kHIDPage_AppleVendorTopCase:", "            }\n\n            // Cache device functions")
+    replace_between("    if (_debugMask & kIOHIDDebugPerfEvent)", "    IOLockLock(_clientDictLock);")
+    # There is no desktop IOHIDSystem, keyboard or consumer shim here.
+    replace_between("    if (keyboardDevice && _keyboardShim", "    NUB_UNLOCK;")
+    replace_between("IOHIDKeyboard * IOHIDEventService::newKeyboardShim (", "IOFixed IOHIDEventService::determineResolution")
+    replace_between("    if (_keyboardShim != kLegacyShimDisabled) {", "\n}\n\n//======")
+    replace_between("    if (event->getType() == kIOHIDEventTypeKeyboard &&", "    clock_get_uptime(&currentTime);")
+    output = work / source.name
+    output.write_text(text)
+    return output
+
+
+def compile_stack(feed, driver, work, *, with_family, pair_only=False, event_probe=None):
+    if event_probe and (not with_family or pair_only):
+        raise ValueError("the event probe requires the full source stack")
     sdk = Path(subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip())
     sdk_headers = sdk / "System/Library/Frameworks/Kernel.framework/Versions/A/Headers"
     types = ["IOHIDDevice"]
@@ -101,6 +135,9 @@ def compile_stack(feed, driver, work, *, with_family, pair_only=False):
     objects = []
     if with_family:
         flags += ("-include", str(driver.with_name("SagitHIDKeys.h")), "-DSAGIT_SOURCE_IOHID=1")
+    if event_probe:
+        flags += ("-DSAGIT_SOURCE_EVENTS=1",)
+        includes += (driver.parent,)
     if with_family and not pair_only:
         for unit in CPP_UNITS:
             src = adapt_embedded_source(family / f"{unit}.cpp", work)
@@ -114,6 +151,17 @@ def compile_stack(feed, driver, work, *, with_family, pair_only=False):
         obj = work / "IOHIDInterface.iig.o"
         compile_object(record, work / "IOHIDInterface.iig.cpp", obj, includes=includes, flags=flags)
         objects.append(obj)
+        if event_probe:
+            sources = [
+                family / "IOHIDEvent.cpp", family / "IOHIDEventServiceQueue.cpp",
+                family / "IOHIDEventServiceUserClient.cpp", work / "IOHIDEventService.iig.cpp",
+                adapt_touch_service(family / "IOHIDEventService.cpp", work),
+                driver.with_name("SagitTouchEventService.cpp"), event_probe,
+            ]
+            for src in sources:
+                obj = work / src.with_suffix(".o").name
+                compile_object(record, src, obj, includes=includes, flags=flags)
+                objects.append(obj)
     # Keep the original report's device/IIG pair first, including for isolated builds.
     pair = []
     for src in (driver, work / "IOHIDDevice.iig.cpp"):

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import uuid
 
+import event_check
 import file_targets
 import run as vm
 from run import check, sha
@@ -155,7 +156,7 @@ def block_stats(path):
     return result
 
 
-def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, expected=None):
+def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, expected=None, events=False):
     request, read, breakpoint_at, resume = vm.debug_session(connection)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
@@ -165,6 +166,9 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
     if expected:
         targets[symbols[FILE]] = FILE
         connection.settimeout(120)
+    touch = event_check.EventCheck() if events else None
+    if touch:
+        targets[symbols[event_check.CHECKPOINT]] = event_check.CHECKPOINT
     for address in targets:
         breakpoint_at(address, "Z")
 
@@ -174,7 +178,8 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
     trace, devices, media, observed = [], {}, {}, {}
     file_count = sum(len(files) for files in expected.values()) if expected else 0
     with disk.open("rb") as source:
-        for _ in range(12 + file_count):
+        event_count = len(event_check.CONTACTS) + 1 if touch else 0
+        for _ in range(12 + file_count + event_count):
             registers = resume()
             pc = registers[32]
             check(pc in targets, f"unexpected stop at {pc:#x}")
@@ -208,6 +213,8 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
                 devices[name] = {"mmio": hex(address), "sectors": sectors, "sector_sha256": digest.hex()}
             elif event == FILE:
                 parse_file(read(registers[0], FILE_ROW.size), windows, expected, observed)
+            elif event == event_check.CHECKPOINT:
+                touch.observe(read, registers)
             elif event == MEDIA:
                 item = parse_media(read(registers[0], ROW_SIZE), windows, source, files=bool(expected))
                 name = item["name"]
@@ -218,9 +225,9 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
                     check(probe["files"].keys() == expected[name].keys(), f"missing files on {name}")
                     item["apfs"] = probe
                 media[name] = {**item, **devices[name]}
-                if len(media) == 2:
-                    break
-            if event in (READ, MEDIA, FILE):
+            if len(media) == 2 and (not touch or touch.finished):
+                break
+            if event in (READ, MEDIA, FILE, event_check.CHECKPOINT):
                 check(request("s").startswith(("T05", "S05")), "cannot step past storage checkpoint")
                 breakpoint_at(pc, "Z")
 
@@ -233,7 +240,8 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
     check(number("_armcpu_gic_ready") == 1, "GIC did not start")
     check(all(event in trace for event in START), "missing kernel initialization checkpoint")
     stop = f"{file_count} APFS files on two read-only whole media" if expected else "two read-only whole media"
-    return {"stop": stop, "checkpoints": trace, "gic_ready": True,
+    extra = {"touch_events": touch.report()} if touch else {}
+    return {"stop": stop, "checkpoints": trace, "gic_ready": True, **extra,
             "native_read_count": reads, "native_read_failures": failures,
             "media": media, "xnu_virtio_publication_verified": True}
 
@@ -261,20 +269,23 @@ def run(args, temp):
     command = vm.qemu_options(args.qemu, disk, windows)
     storage = args.target == "storage"
     files = storage and "file_manifest_sha256" in target
-    if files:
+    events = storage and "event_archive_sha256" in target
+    if files or events:
         # Charge virtual time for guest instructions, independent of host
         # scheduling and external disk latency during the multi-GiB scan.
         command += ["-icount", "shift=0,align=off,sleep=on"]
     tree = vm.make_tree(args, temp, command, None if storage else windows[0]["volume_uuid"])
     if storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
-        extra = (FILE,) if files else ()
+        extra = [FILE] if files else []
+        if events:
+            archive = args.build / "driver-tree/build/events/libSagitIOHID.a"
+            check(sha(archive) == target["event_archive_sha256"], "wrong event archive")
+            extra.append(event_check.CHECKPOINT)
         symbols = vm.load_symbols(link_map, (*GUARDS, *START, READ, MEDIA, *STATE, *extra))
         if files:
             check(target["file_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file manifest")
-            observer = partial(observe_media, expected=file_targets.targets(root))
-        else:
-            observer = observe_media
+        observer = partial(observe_media, expected=file_targets.targets(root) if files else None, events=events)
     else:
         data = vm.checked_bytes(root / "owner-data-20H392-32.cdr",
                                 expected["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
@@ -293,6 +304,8 @@ def run(args, temp):
     if files:
         check_file_io(result)
         result["file_manifest_sha256"] = file_targets.FILES_SHA256
+    if events:
+        result["event_archive_sha256"] = target["event_archive_sha256"]
     return {"target": args.target, "kernel_sha256": target["kernel_sha256"],
             "prelink_sha256": target["candidate_sha256"], "component_count": len(plan["components"]),
             "virtio_archive_sha256": build["transport_archive_sha256"], "shngroot_sha256": layout["image_sha256"],

@@ -8,6 +8,9 @@
 #include <IOKit/hid/IOHIDInterface.h>
 #include <IOKit/IOLib.h>
 #include <libkern/libkern.h>
+#ifdef SAGIT_SOURCE_EVENTS
+#include "SagitTouchEventService.h"
+#endif
 static_assert(sizeof(IOHIDDevice) == 0xd0, "20H392 IOHIDDevice layout");
 static_assert(sizeof(IOHIDInterface) == 0x108, "20H392 IOHIDInterface layout");
 #endif
@@ -196,18 +199,31 @@ SagitDigitizer::consume(const uint8_t *bytes, size_t length, void *context)
 }
 
 #ifdef SAGIT_SOURCE_IOHID
-// A bounded kernel client receives the interrupt report from IOHIDInterface.
+// A single kernel client receives the interrupt report from IOHIDInterface.
 // The poll thread owns the client and device until the final neutral report.
+#ifdef SAGIT_SOURCE_EVENTS
+using SagitInterfaceClient = SagitTouchEventService;
+#else
+using SagitInterfaceClient = IOService;
+#endif
+
 struct SagitInputSession {
     SagitDigitizer *device;
     IOHIDInterface *interface;
-    IOService *client;
+    SagitInterfaceClient *client;
     unsigned received;
     unsigned previous;
     uint8_t report[SAGIT_HID_DIGITIZER_REPORT_BYTES];
 };
 
 static SagitInputSession session;
+
+#ifdef SAGIT_SOURCE_EVENTS
+SagitTouchEventService *sagit_digitizer_event_service()
+{
+    return session.client;
+}
+#endif
 
 extern "C" bool
 sagit_digitizer_ready(void)
@@ -226,6 +242,11 @@ receiveReport(OSObject *target, AbsoluteTime timestamp, IOMemoryDescriptor *repo
         report->readBytes(0, s->report, sizeof(s->report)) != sizeof(s->report)) {
         return;
     }
+#ifdef SAGIT_SOURCE_EVENTS
+    if (!s->client->submit(timestamp, s->report)) {
+        return;
+    }
+#endif
     ++s->received;
 }
 
@@ -257,8 +278,12 @@ sagit_digitizer_end(void)
 {
     if (session.client) {
         session.interface->close(session.client);
+#ifdef SAGIT_SOURCE_EVENTS
+        session.client->terminate(kIOServiceSynchronous);
+#else
         session.client->stop(session.interface);
         session.client->detach(session.interface);
+#endif
         OSSafeReleaseNULL(session.client);
     }
     OSSafeReleaseNULL(session.interface);
@@ -271,7 +296,7 @@ sagit_digitizer_end(void)
 static bool
 openClient(IOHIDInterface *nub)
 {
-    auto *client = new IOService;
+    auto *client = new SagitInterfaceClient;
     if (!client) {
         return false;
     }
@@ -284,9 +309,17 @@ openClient(IOHIDInterface *nub)
         session.client = client;
         return true;
     }
+#ifdef SAGIT_SOURCE_EVENTS
+    if (started) {
+        client->terminate(kIOServiceSynchronous);
+        client->release();
+        return false;
+    }
+#else
     if (started) {
         client->stop(nub);
     }
+#endif
     client->detach(nub);
     client->release();
     return false;
