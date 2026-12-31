@@ -90,7 +90,7 @@ def make_tree(args, temp, command, volume_uuid):
     return tree
 
 
-def stage_memory(temp, kernel, tree, data, trust, *, storage_test=False):
+def stage_memory(temp, kernel, tree, data, trust, *, storage_test=False, dev_init=False):
     import native_prelink
 
     image = native_prelink.macho(kernel)
@@ -125,7 +125,9 @@ def stage_memory(temp, kernel, tree, data, trust, *, storage_test=False):
     struct.pack_into("<QI", args, 0x60, base + tree_pa - physical, len(adt))
     struct.pack_into("<Q", args, 0x478, WINDOW)
     command = b"-v -enable_kprintf_spam debug=0x14e serial=3"
-    if storage_test:
+    if dev_init:
+        command += b" rd=md0"
+    elif storage_test:
         # Wait for an absent BSD name so publication order cannot select a test disk.
         command += b" rd=vmprobe"
     args[0x6c:0x6c + len(command)] = command

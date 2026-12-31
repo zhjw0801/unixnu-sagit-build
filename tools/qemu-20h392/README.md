@@ -198,3 +198,50 @@ The [QEMU replay](../../reports/m6c-qemu-f12-replay-20h392.json) delivered
 opened the event receiver and recorded 335 completed neutral reports.
 The log ended during the next frame. Physical contact delivery to this
 receiver and backboardd consumption still need live evidence.
+
+## Boot the development RAM init
+
+Use a separate local copy of the three M6c build inputs. The final
+`CONFIG_XNU_NATIVE_PAN` setting in its `unixnu-sagit/configs/sagit_defconfig`
+must be `y` for the Cortex-A710 guest. The physical MSM8998 uses its own
+board profile. Setting just the shell variable is insufficient because
+UniXNU takes the last value from the combined configuration. With the
+phone configuration the first user syscall repeatedly faults on the
+first byte of the devfs name in `_bcopyinstr`.
+
+Build the isolated copy with the same local inputs as the source HID
+RAM root. Set `P` to the directory containing the three private copies
+and use an empty output path for `B`. These commands run on macOS.
+
+```sh
+UNIXNU_SRC="$P/unixnu-src" UNIXNU_DEVICE="$P/unixnu-sagit" \
+  UNIXNU_DONOR="$P/unixnu-sagit-donor" \
+  UNIXNU_KERNELCACHE="$PWD/../artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed" \
+  SAGIT_IOHID_SOURCE="$PWD/../artifacts/local-mac-inputs/IOHIDFamily-1915.140.3" \
+  V140_VARIANT=extra STAGE1B_RAMROOT=1 SAGIT_INCLUDE_PROBES=1 \
+  SAGIT_UFS_PROBE=1 SAGIT_INPUT_PROBE=1 SAGIT_DISP_PROBE=2 \
+  SAGIT_HID_PUBLISH=1 SAGIT_UFS_MEDIA=1 SAGIT_FB_SAMPLE=1 \
+  SAGIT_TOUCH_CONFIGURE=1 SAGIT_SOURCE_IOHID=1 SOURCE_DATE_EPOCH=1798543163 \
+  bash build-v140.sh
+
+TREE="$P/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree"
+B="$D/qemu-dev-init-20H392"
+python3 -B tools/qemu-20h392/build-storage.py --dev-init \
+  --tree "$TREE" --baseline "$BASE" --closure-dir "$D" \
+  --kernelcache ../artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed \
+  --unixnu ../unixnu-src --donor ../xiahaor-unixnu-sagit \
+  --wave2 ../worktree-stage3-wave2 --output-dir "$B"
+DYLD_LIBRARY_PATH="$Q" python3 -B tools/qemu-20h392/verify-storage.py \
+  --qemu "$Q/qemu-system-aarch64" --unixnu ../unixnu-src \
+  --wave2 ../worktree-stage3-wave2 --closure-dir "$D" --baseline "$BASE" \
+  --build "$B" --target dev-init --report "$B/dev-init-result.json"
+```
+
+The [development run](../../reports/m7-qemu-development-init-20h392.json)
+mounted the 8 MiB HFS+ RAM disk on md0. Its freestanding test init
+executed at EL0, returned PID 1, read its own Mach-O header, printed
+the four bytes and successfully called posix_spawn for /sbin/hello.
+The observer checks the copied buffers and syscall returns at kernel
+entry and exit. The OS and SystemOS backends stay read-only.
+This test uses the donor init from the RAM-root build. The original
+Apple launchd and authenticated APFS root still require Wave 2 evidence.

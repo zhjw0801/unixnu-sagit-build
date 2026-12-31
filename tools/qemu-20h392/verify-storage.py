@@ -16,6 +16,7 @@ import uuid
 
 import event_check
 import file_targets
+import ram_init
 import touch_trace
 import run as vm
 from run import check, sha
@@ -267,6 +268,7 @@ def run(args, temp):
     check(plan["candidate_sha256"] == target["candidate_sha256"] == sha(dest / "kernel.macho"),
           "wrong prelinked kernel")
     command = vm.qemu_options(args.qemu, disk, windows)
+    dev_init = args.target == "dev-init"
     storage = args.target == "storage"
     files = storage and "file_manifest_sha256" in target
     events = storage and "event_archive_sha256" in target
@@ -274,12 +276,19 @@ def run(args, temp):
     check(bool(args.touch_trace) == replay, "provide --touch-trace only for a trace replay build")
     if replay:
         check(sha(args.touch_trace) == target["touch_trace_sha256"], "input trace mismatch")
-    if files or events:
+    if files or events or dev_init:
         # Charge virtual time for guest instructions, independent of host
         # scheduling and external disk latency during the multi-GiB scan.
         command += ["-icount", "shift=0,align=off,sleep=on"]
-    tree = vm.make_tree(args, temp, command, None if storage else windows[0]["volume_uuid"])
-    if storage:
+    direct = storage or dev_init
+    tree = vm.make_tree(args, temp, command, None if direct else windows[0]["volume_uuid"])
+    if dev_init:
+        check(len(plan["components"]) == 5 and target["root_sha256"] == ram_init.ROOT_SHA256,
+              "wrong development kernel or root")
+        data = vm.checked_bytes(dest / "rootfs.hfs", ram_init.ROOT_SHA256)
+        symbols = vm.load_symbols(link_map, ram_init.SYMBOLS)
+        observer = ram_init.observe
+    elif storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
         extra = [FILE] if files else []
         if events:
@@ -301,12 +310,16 @@ def run(args, temp):
                         "--kernel", dest / "kernel.macho", "--adt", temp / "secured.adt",
                         "--target-wave", "2", "--strict"], check=True)
 
-    physical, args_pa, entry = vm.stage_memory(temp, kernel, tree, data, trust, storage_test=storage)
-    vm.compile_probe(args.unixnu, temp, args_pa, entry, storage_test=storage)
-    if storage:
+    physical, args_pa, entry = vm.stage_memory(temp, kernel, tree, data, trust, storage_test=storage, dev_init=dev_init)
+    vm.compile_probe(args.unixnu, temp, args_pa, entry, storage_test=direct)
+    if direct:
         command += ["-qmp", f"unix:{temp}/stats.sock,server=on,wait=off"]
     result = vm.run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry,
-                       observer=observer, paused_check=block_stats if storage else None)
+                       observer=observer, paused_check=block_stats if direct else None)
+    if dev_init:
+        result["pan_native_sha256"] = target["pan_native_sha256"]
+        check(result["native_read_count"] == sum(s["rd_operations"] for s in result["backend"].values()),
+              "development root VirtIO counters disagree")
     if files:
         check_file_io(result)
         result["file_manifest_sha256"] = file_targets.FILES_SHA256
@@ -314,18 +327,19 @@ def run(args, temp):
         result["event_archive_sha256"] = target["event_archive_sha256"]
     if replay:
         result["touch_trace_sha256"] = target["touch_trace_sha256"]
+    result.setdefault("xnu_root_mount_verified", False)
     return {"target": args.target, "kernel_sha256": target["kernel_sha256"],
             "prelink_sha256": target["candidate_sha256"], "component_count": len(plan["components"]),
             "virtio_archive_sha256": build["transport_archive_sha256"], "shngroot_sha256": layout["image_sha256"],
             "emulator": subprocess.check_output([args.qemu, "--version"], text=True).splitlines()[0],
-            **result, "xnu_root_mount_verified": False, "native_launchd_pid1_verified": False,
+            **result, "native_launchd_pid1_verified": False,
             "device_booted": False}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu", default="qemu-system-aarch64")
-    parser.add_argument("--target", required=True, choices=("storage", "wave2"))
+    parser.add_argument("--target", required=True, choices=("storage", "wave2", "dev-init"))
     parser.add_argument("--touch-trace", type=Path, help="original F12 log for the replay build")
     for flag in ("unixnu", "wave2", "closure-dir", "baseline", "build", "report"):
         parser.add_argument("--" + flag, required=True, type=Path)
@@ -340,7 +354,7 @@ def main():
         print(report["stop"], report.get("panic", ""))
     except (KeyError, ValueError, OSError, subprocess.SubprocessError, struct.error) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
-    return 0 if args.target == "storage" else 3
+    return 3 if args.target == "wave2" else 0
 
 
 if __name__ == "__main__":

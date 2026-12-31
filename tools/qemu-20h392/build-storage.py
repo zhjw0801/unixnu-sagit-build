@@ -13,6 +13,7 @@ import sys
 import tomllib
 
 import file_targets
+import ram_init
 import touch_trace
 from run import BASELINE, HERE, PYTHON, check, sha
 
@@ -204,6 +205,22 @@ def prelink(args, dest, baseline, *, wave2):
             "map_sha256": sha(dest / "kernel-link.map"), "plan_sha256": sha(dest / "kernel.json")}
 
 
+def check_pan_tree(tree, obj, source):
+    plan = WAVE["load_json"](tree.parent / "kernel/kernel.json")
+    check(plan["native_sha256"] == sha(obj / "mach.development.bcm2837.unstripped.noctf"),
+          "development kernel does not match object tree")
+    check(plan["candidate_sha256"] == sha(tree.parent / "kernel/kernel.macho"), "wrong development kernel")
+    for key in ("components", "original_sha256", "original_executable_sha256", "early_security_initializers"):
+        check(plan[key] == source[key], f"unexpected development kernel {key}")
+    for unit in ("copyio", "pcb", "platform_tests"):
+        record = recipe(obj, f"osfmk/DEVELOPMENT/{unit}.o")
+        flags = record["arguments"]
+        check("XNU_NATIVE_PAN=1" in flags and "-march=armv8.1-a" in flags,
+              f"{unit} needs the QEMU native PAN configuration")
+    ram_init.check_offsets(obj)
+    return plan["native_sha256"]
+
+
 def build(args):
     output = args.output_dir.resolve()
     obj = args.tree / "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837"
@@ -213,8 +230,11 @@ def build(args):
     metadata = WAVE["load_json"](BASELINE)
     check(source["candidate_sha256"] == sha(args.baseline / "kernel.macho") ==
           "4590ae9dc67f939a371ab2b0ce9a439855602170e1e5c9cac0bdd4f3edd1fee3", "wrong M6c kernel")
-    check(source["native_sha256"] == sha(obj / "mach.development.bcm2837.unstripped.noctf"),
-          "object tree does not match the M6c kernel")
+    if args.dev_init:
+        pan_native = check_pan_tree(args.tree, obj, source)
+    else:
+        check(source["native_sha256"] == sha(obj / "mach.development.bcm2837.unstripped.noctf"),
+              "object tree does not match the M6c kernel")
     check(sha(args.kernelcache) == WAVE["KC_SHA256"] == source["original_sha256"] ==
           target["original_sha256"], "kernelcache mismatch")
     check(target["candidate_sha256"] == metadata["wave2_transport"]["prelink_sha256"] ==
@@ -223,10 +243,9 @@ def build(args):
     for parent in (args.tree, args.unixnu, args.wave2, HERE.parents[1]):
         check(not output.is_relative_to(parent), "use a new output directory outside the source trees")
     output.mkdir(parents=True)
-    dev = output / "storage"
+    dev = output / ("dev-init" if args.dev_init else "storage")
     wave = output / "wave2"
     dev.mkdir()
-    wave.mkdir()
 
     archive = build_driver(args, output)
     build_irq(args.tree, obj, output)
@@ -242,9 +261,21 @@ def build(args):
     compile_object(args.tree, observer, HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
     link(obj, dev, archive, events=events)
     fixture = prelink(args, dev, source, wave2=False)
+    if args.dev_init:
+        root = dev / "rootfs.hfs"
+        subprocess.run(["bash", HERE.parent / "build-rootfs-hfs.sh", root], check=True,
+                       env=dict(os.environ, DONOR=str(args.donor), SOURCE_DATE_EPOCH="1798543163"))
+        check(sha(root) == ram_init.ROOT_SHA256, "unexpected development HFS root")
+        fixture.update(root_sha256=ram_init.ROOT_SHA256, pan_native_sha256=pan_native)
+        result = {"dev-init": fixture, "transport_archive_sha256": sha(archive), "source_sha256": VIRTIO_SHA,
+                  "runtime_qualified": False}
+        (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
+        print("Development init fixture", fixture["kernel_sha256"])
+        return
 
     # Independently link the same transport to the original 20H392 storage family.
     # Keep the early security initializer and the startup trust-cache calls.
+    wave.mkdir()
     build_config(args.tree, obj, wave, observer=False)
     WAVE["trust_startup"](obj / (STARTUP + ".json"), wave / "trust-startup.o", os.environ)
     glue = args.wave2 / "scripts/build-stage3-storage-glue.py"
@@ -283,6 +314,7 @@ def build(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dev-init", action="store_true", help="build the native PAN development HFS test")
     parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
     parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
                         help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
@@ -290,6 +322,8 @@ def main():
     for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
         parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
     args = parser.parse_args()
+    if args.dev_init and (args.files or args.event_source):
+        parser.error("--dev-init uses a separate PAN build tree and root")
     if args.touch_trace and not args.event_source:
         parser.error("--touch-trace requires --event-source")
     os.environ.update(PYTHONDONTWRITEBYTECODE="1", UNIXNU_XNU_ARCH="arm64", UNIXNU_IOS_VERSION="16.0")

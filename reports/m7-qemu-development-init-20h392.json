@@ -1,0 +1,176 @@
+{
+  "target": "dev-init",
+  "kernel_sha256": "cf67551184eaf02ec202e7de08e1ec5b6576ebe862046c791ed4e3f5e113134b",
+  "prelink_sha256": "db4ce81efde74d3ab9598af00f3ebbc9cfd45a9fa2fe2f662f32219cd33b492a",
+  "component_count": 5,
+  "virtio_archive_sha256": "24ae7af7ad2fb3551f4a5ccfd8c93a1973550fbc0cef28dd36c4fbec0c57aba0",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "emulator": "QEMU emulator version 9.2.4",
+  "xnu_root_mount_verified": true,
+  "stop": "development init spawned /sbin/hello",
+  "checkpoints": [
+    "_vfs_mountroot",
+    "_hfs_mountfs",
+    "_load_init_program",
+    "_load_init_program_at_path",
+    "_exec_mach_imgact",
+    "_load_machfile",
+    "_unix_syscall",
+    "_getpid"
+  ],
+  "root": "md0 HFS+ development RAM disk",
+  "root_sha256": "813a7e31de66e41f51800a7df28544c562dc683626d743802ea954b23cb07dd2",
+  "apfs_root_mount_verified": false,
+  "development_init": {
+    "pid": 1,
+    "paths_attempted": [
+      "/usr/appleinternal/sbin/launchd.development",
+      "/sbin/launchd"
+    ],
+    "user_mode": "AArch64 EL0",
+    "syscalls": [
+      {
+        "syscall": 167,
+        "pc": "0x1000004c0",
+        "result": 0
+      },
+      {
+        "syscall": 5,
+        "pc": "0x1000004e0",
+        "result": 0,
+        "path": "/dev/console"
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000510",
+        "result": 55
+      },
+      {
+        "syscall": 20,
+        "pc": "0x10000052c",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000550",
+        "result": 10
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000005fc",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000628",
+        "result": 1
+      },
+      {
+        "syscall": 5,
+        "pc": "0x100000648",
+        "result": 1,
+        "path": "/sbin/launchd"
+      },
+      {
+        "syscall": 3,
+        "pc": "0x100000670",
+        "result": 4
+      },
+      {
+        "syscall": 6,
+        "pc": "0x100000690",
+        "result": 0
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000006b8",
+        "result": 20
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000764",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000790",
+        "result": 3
+      },
+      {
+        "syscall": 4,
+        "pc": "0x10000083c",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x10000086c",
+        "result": 5
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000008b0",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000008e8",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000920",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000958",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000009c0",
+        "result": 1
+      },
+      {
+        "syscall": 244,
+        "pc": "0x100000a20",
+        "result": 0
+      }
+    ],
+    "console_writes": [
+      "hello from userspace on Xiaomi Mi 6 (XNU ramdisk root)",
+      "init: pid=1",
+      "init: vfs self-open=1 n=4 hdr=cffaedfe"
+    ],
+    "self_read_hex": "cffaedfe",
+    "first_spawn": "/sbin/hello"
+  },
+  "gic_ready": true,
+  "native_read_count": 6,
+  "native_read_failures": 0,
+  "backend": {
+    "OS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    },
+    "SystemOS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    }
+  },
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering unchanged kernel"
+  ],
+  "pan_native_sha256": "cfcef8fa2fea268854800b9b8a857da72015aa4835112454b643385e15b23945",
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}

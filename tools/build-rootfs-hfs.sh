@@ -94,22 +94,28 @@ mkdir "$MOUNT" "$WORK/sbin"
 # Keep the donor checkout immutable.  The tracked launchd source is extended
 # in the temporary workspace so the bounded UFS/GPT read-only diagnostic runs
 # after the regular RAM-root smoke services.
-python3 - "$SOURCE/launchd_main.c" "$WORK/launchd_main.c" <<'PY'
+python3 - "$SOURCE" "$WORK" <<'PY'
 from pathlib import Path
 import sys
 
-source = Path(sys.argv[1]).read_text()
+donor, work = map(Path, sys.argv[1:])
+source = (donor / "launchd_main.c").read_text()
 needle = '"/sbin/fbinfo" };'
 replacement = '"/sbin/fbinfo", "/sbin/ufsbsd" };'
 if source.count(needle) != 1:
     raise SystemExit("launchd_main.c: expected one service-list anchor")
-Path(sys.argv[2]).write_text(source.replace(needle, replacement))
+# Darwin returns two values in x0 and x1 and sets the carry flag. An input-only
+# x1 lets clang reuse a stale buffer address for the next write syscall.
+for path in donor.glob("*_main.c"):
+    text = source.replace(needle, replacement) if path.name == "launchd_main.c" else path.read_text()
+    text = text.replace(': "+r"(x0) : "r"(x1), ', ': "+r"(x0), "+r"(x1) : ')
+    text = text.replace('"r"(x16) : "memory"', '"r"(x16) : "cc", "memory"')
+    (work / path.name).write_text(text)
 PY
 for program in launchd hello svc2 heartbeat wtest dtest ltest looper stest crasher mtest ipcchild ipctest fbtest fbinfo ttest ufsbsd; do
   source_name="$program"
   [[ "$program" != svc2 ]] || source_name=svc
-  source_path="$SOURCE/${source_name}_main.c"
-  [[ "$program" != launchd ]] || source_path="$WORK/launchd_main.c"
+  source_path="$WORK/${source_name}_main.c"
   [[ "$program" != ufsbsd ]] || source_path="$ROOTFS_SOURCE/ufsbsd_main.c"
   extra_objects=()
   if [[ "$program" == ttest ]]; then
