@@ -321,3 +321,35 @@ file data. In the full Wave 2 kernel AppleImage4 still requires the
 previous stage's authenticated manifest identity before startup can
 continue. AMFI execution authorization, original launchd and the
 SpringBoard resource envelope remain unverified.
+
+## Resolve the six dyld dependency graphs at EL0
+
+Add `--dyld-closure` to a fresh `--dev-init --view --mapped --code-pages`
+build. Use the same `--target dev-init` command to verify it. After the
+code-page scan the reader reopens the original files and uses pread to
+parse the six OS images, dyld index and split caches. The host counts
+successful reads for this phase separately and checks each return size.
+
+The reader binds the 42 subcaches and symbols file to the main header
+by suffix and UUID. The symbols file contributes no runtime region.
+For the pinned release the 51 regions are ordered and disjoint.
+Each visited library must match its LC_ID_DYLIB. Executables name
+/usr/lib/dyld as interpreter. Missing weak loads are recorded per root.
+A missing required dependency stops the check.
+
+For the layout digest, hash each SystemOS path with its terminating NUL,
+the 16 UUID bytes and each mapping's three little-endian 64-bit fields
+(address, size and file offset) in path order. Append each install name
+with NUL and its 64-bit address in cache index order. For the graph digest,
+hash the root path with NUL followed by the binary SHA-256 of its Mach-O
+header and load commands. Append each visited install name with NUL and
+its corresponding header digest in cache index order. The combined graph
+uses each visited cache image once and omits the root records. The host
+checks these SHA-256 values against independent parses of the original
+volumes and compares the counts with the mounted-volume audit.
+
+The [captured run](../../reports/m7-qemu-dyld-closure-20h392.json)
+observed 1,157 pread calls covering 73,183,232 bytes. The six roots reached
+1,102 distinct cache images. The launchd graph had 36 images and 355 edges.
+The reader ran with UID 501 and treated every image as non-executable
+data. The original loader and launchd still require a trusted boot path.

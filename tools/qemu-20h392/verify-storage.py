@@ -18,6 +18,7 @@ import event_check
 import file_targets
 import ram_init
 import code_pages
+import dyld_check
 import touch_trace
 import view_check
 import run as vm
@@ -288,19 +289,23 @@ def run(args, temp):
         view = "view_manifest_sha256" in target
         mapped = target.get("mapped_files", False)
         pages = target.get("code_pages", False)
-        root_sha = ram_init.root_digest(view, mapped, pages)
+        dyld = target.get("dyld_closure", False)
+        root_sha = ram_init.root_digest(view, mapped, pages, dyld)
         check(len(plan["components"]) == 5 and target["root_sha256"] == root_sha,
               "wrong development kernel or root")
         data = vm.checked_bytes(dest / "rootfs.hfs", root_sha)
         extra = view_check.EXTRA if view else ()
         if mapped:
             extra += view_check.MAPPING_SYMBOLS
+        if dyld:
+            extra += ("_pread",)
         symbols = vm.load_symbols(link_map, ram_init.SYMBOLS + extra)
         observer = ram_init.observe
         if view:
             check(target["view_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file view targets")
             checks = code_pages.CodePages(root) if pages else None
-            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root), mapped, checks))
+            closure = dyld_check.DyldCheck(root) if dyld else None
+            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root), mapped, checks, closure))
     elif storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
         extra = [FILE] if files else []

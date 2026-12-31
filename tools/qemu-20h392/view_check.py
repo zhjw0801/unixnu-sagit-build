@@ -69,9 +69,13 @@ class Mappings:
 
 
 class ViewCheck:
-    def __init__(self, targets, mapped=False, code_pages=None):
+    def __init__(self, targets, mapped=False, code_pages=None, dyld=None):
         self.mapped = Mappings() if mapped else None
         self.code_pages = code_pages
+        self.dyld = dyld
+        self.in_closure = False
+        self.pread_count = 0
+        self.pread_bytes = 0
         self.targets = targets
         self.volumes = ("OS", "SystemOS")
         self.disks = {}
@@ -97,6 +101,22 @@ class ViewCheck:
             check(len(self.disks) == 2 and value == 501, "file client did not drop privileges")
             self.uid = value
             print(f"Reader PID {pid} UID {value}", flush=True)
+            return
+        if kind == 15 and self.dyld:
+            check(self.uid == 501 and not self.in_closure and not self.pread_count, "bad closure start")
+            check(self.files.keys() == self.targets.keys() and all(
+                self.files[k].keys() == v.keys() for k, v in self.targets.items()), "closure before file checks")
+            self.in_closure = True
+            return
+        if 11 <= kind <= 14 and self.dyld:
+            check(self.in_closure, "unexpected dyld receipt")
+            self.dyld.accept(kind, volume, index, value, digest)
+            if kind == 12:
+                path = sorted(self.targets["OS"])[volume]
+                print(f"Dyld {path} images={index} edges={value} graph={digest[:12]}", flush=True)
+            if kind == 14:
+                check(index == self.pread_count, "EL0 and XNU pread counts disagree")
+                self.in_closure = False
             return
         if kind == 4:
             check(value == 0 and self.uid == 501, "bad final receipt")
@@ -151,6 +171,9 @@ class ViewCheck:
         effective_uid = symbols["_geteuid"]
         write = symbols["_write"]
         getpid = symbols["_getpid"]
+        if self.dyld:
+            pread = symbols["_pread"]
+            breakpoint_at(pread, "Z")
         if self.mapped:
             mmap = symbols["_mmap"]
             munmap = symbols["_munmap"]
@@ -162,7 +185,7 @@ class ViewCheck:
         write_return = None
         ids = {}
         pids = {}
-        for _ in range(8000):
+        for _ in range(12000 if self.dyld else 8000):
             registers = resume()
             pc, lr = registers[32], registers[30]
             if pc == symbols["_panic"]:
@@ -208,6 +231,11 @@ class ViewCheck:
                         break
                 elif call == getpid:
                     pids[process] = struct.unpack("<I", read(address, 4))[0]
+                elif self.dyld and call == pread:
+                    actual = int.from_bytes(read(address, 8), "little")
+                    check(actual == requested, "short pread while parsing dyld graph")
+                    self.pread_count += 1
+                    self.pread_bytes += actual
                 elif self.mapped and call == mmap:
                     self.mapped.mapped(int.from_bytes(read(address, 8), "little"))
                 elif self.mapped and call == munmap:
@@ -233,6 +261,13 @@ class ViewCheck:
                     chunk = registers[2]
                     check(0 < chunk <= LENGTH - len(record), "receipt overflow")
                     pending = (lr, pc, registers[1])
+            elif self.dyld and pc == pread:
+                if self.in_closure:
+                    check(not pending and registers[0] == self.reader_proc, "wrong pread process")
+                    fd, _, requested, offset = struct.unpack("<4Q", read(registers[1], 32))
+                    check(fd < 256 and 0 < requested <= 65536 and offset + requested <= (1 << 30),
+                          "out-of-bounds dyld pread")
+                    pending = (lr, pc, registers[2])
             elif self.mapped and pc in (mmap, munmap):
                 if self.uid and registers[0] == self.reader_proc:
                     check(not pending, "overlapping mapping calls")
@@ -268,6 +303,9 @@ class ViewCheck:
         extra = {"mappings": self.mapped.report(read, symbols, file_sizes)} if self.mapped else {}
         if self.code_pages:
             extra["code_pages"] = self.code_pages.report()
+        if self.dyld:
+            check(not self.in_closure, "incomplete guest dyld scan")
+            extra["dyld_closure"] = {**self.dyld.report(), "pread_bytes": self.pread_bytes}
         return {"reader_pid": self.reader_pid, "uid": self.uid, "euid": ids[effective_uid], **extra,
                 "filesystem": "sagitapfs", "logical_bytes": sum(file_sizes), "file_count": len(file_sizes),
                 "boundary_preads": sum(size >= 65544 for size in file_sizes),

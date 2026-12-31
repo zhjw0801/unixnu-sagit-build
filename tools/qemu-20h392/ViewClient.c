@@ -11,7 +11,8 @@ enum {
 
 enum {
     Mount = 1, Access = 2, File = 3, Complete = 4, Progress = 5, Failure = 6, Drop = 7,
-    Mapped = 8, MapProgress = 9, Directory = 10
+    Mapped = 8, MapProgress = 9, Directory = 10, CacheLayout = 11,
+    RootGraph = 12, WeakNames = 13, UnionGraph = 14, BeginClosure = 15
 };
 
 static long call(long number, long a, long b, long c, long d)
@@ -88,6 +89,9 @@ static void mountView(unsigned volume, const char *path, const uint8_t *uuid)
 
 #ifdef SAGIT_CODE_PAGES
 #include "CodePages.h"
+#endif
+#ifdef SAGIT_DYLD_CLOSURE
+#include "DyldClosure.h"
 #endif
 
 #ifdef SAGIT_MAPPED_FILES
@@ -187,6 +191,12 @@ static void readFile(unsigned volume, unsigned index, const char *path)
 #endif
     if (call(SysPread, fd, (long)buffer, 1, total) != 0 || call(SysClose, fd, 0, 0, 0))
         fail(volume, index, -1003);
+#ifdef SAGIT_DYLD_CLOSURE
+    if (volume)
+        cacheLength[index] = total;
+    else
+        osLength[index] = total;
+#endif
     file_digest_final(&digest, output);
     send(File, volume, index, total, output);
 }
@@ -227,6 +237,9 @@ void main_user(void)
     send(Drop, 2, 0, 501, 0);
     scan(0, "/OS", pathsOS, sizeof(pathsOS) / sizeof(pathsOS[0]));
     scan(1, "/SystemOS", pathsSystemOS, sizeof(pathsSystemOS) / sizeof(pathsSystemOS[0]));
+#ifdef SAGIT_DYLD_CLOSURE
+    verifyClosure();
+#endif
     send(Complete, 2, 0, 0, 0);
     call(SysClose, console, 0, 0, 0);
     call(SysExit, 0, 0, 0, 0);

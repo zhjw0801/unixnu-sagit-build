@@ -4,9 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 case "$#:${2:-}" in
-  1:|3:--qemu-view|3:--qemu-mapped|3:--qemu-code-pages) ;;
+  1:|3:--qemu-view|3:--qemu-mapped|3:--qemu-code-pages|3:--qemu-dyld) ;;
   *)
-    echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view|--qemu-mapped|--qemu-code-pages HEADER_DIR]" >&2
+    echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view|--qemu-mapped|--qemu-code-pages|--qemu-dyld HEADER_DIR]" >&2
     exit 2
     ;;
 esac
@@ -146,7 +146,10 @@ if [[ -n "$VIEW_HEADERS" ]]; then
   [[ "$OS" == Darwin && -f "$VIEW_HEADERS/FileTargets.hpp" ]] || exit 2
   view_flags=()
   [[ "$2" == --qemu-view ]] || view_flags+=(-DSAGIT_MAPPED_FILES=1)
-  [[ "$2" != --qemu-code-pages ]] || view_flags+=(-DSAGIT_CODE_PAGES=1)
+  case "$2" in
+    --qemu-code-pages|--qemu-dyld) view_flags+=(-DSAGIT_CODE_PAGES=1) ;;
+  esac
+  [[ "$2" != --qemu-dyld ]] || view_flags+=(-DSAGIT_DYLD_CLOSURE=1)
   "$CLANG" -target arm64-apple-ios16.0 -march=armv8.2-a+crypto -ffreestanding \
     -fno-builtin -fno-stack-protector -O2 -I"$VIEW_HEADERS" \
     ${view_flags[@]+"${view_flags[@]}"} \
