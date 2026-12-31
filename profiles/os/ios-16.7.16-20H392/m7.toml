@@ -1,0 +1,22 @@
+# Append to the 20H392 OS profile after selecting Wave 1 and Wave 2 roots.
+# The board supplies any physical geometry. All values here describe host files.
+[ipsw.sha256]
+"087-86684-044.dmg" = "9317e9414fd6265bc9ef54d986241ccfddc1db8469f80d70c430e4684ddbdb5e"
+"087-86580-047.dmg" = "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6"
+
+[userdata]
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS" },
+]
+image_sha256 = "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1"
+manifest_sha256 = "5b432d6cfbf7c68f5ebaf591287e736f00299fe1bf0187c2f175b7cc98d799d6"
+
+[root]
+os_volume_uuid = "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE"
+systemos_volume_uuid = "50A2C063-4499-4960-A8ED-EEB276A2B550"
+os_image_sha256 = "a0b777b7b494ac26ebf65e2afd1a05bf44d8cd3bc5932ae6a8ece9411fd19d62"
+systemos_image_sha256 = "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6"
+
+[payload]
+trust_cache_sha256 = ["2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d"]
