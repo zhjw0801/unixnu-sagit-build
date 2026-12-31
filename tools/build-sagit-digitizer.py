@@ -31,7 +31,9 @@ def build(tree, source, destination):
     # Use the same compile record, target checks and source revision as the parser.
     os.environ.update(UNIXNU_XNU_ARCH="arm64", UNIXNU_IOS_VERSION="16.0")
     sys.path.insert(0, str(tree / "scripts"))
-    from sagit_kernel_archive import XNU, RECORD, STORAGE_HEADERS, compile_object, compile_record
+    from sagit_kernel_archive import RECORD
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from sagit_iohid import compile_stack
     from kernel_target import check_object
 
     pinned = (tree / "build/sagit-hid/source-revision").read_text().strip()
@@ -46,46 +48,16 @@ def build(tree, source, destination):
     if manifest["hid_parser"]["revision"] != pinned:
         raise ValueError("manifest differs from the parser revision")
 
-    sdk = Path(output("xcrun", "--sdk", "macosx", "--show-sdk-path"))
-    sdk_headers = sdk / "System/Library/Frameworks/Kernel.framework/Versions/A/Headers"
     device = ROOT / "drivers/SagitDigitizer.cpp"
     definition = source / "HIDDriverKit/IOHIDDevice.iig"
-    family = source / "IOHIDFamily"
-    system = source / "IOHIDSystem"
     destination.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination) as directory:
         work = Path(directory)
-        headers = work / "include"
-        kit = headers / "IOKit"
-        driverkit = headers / "HIDDriverKit"
-        kit.mkdir(parents=True)
-        driverkit.mkdir()
-        (kit / "hid").symlink_to(family)
-        (kit / "hidsystem").symlink_to(system / "IOKit/hidsystem")
-        (kit / "IOReporter.h").symlink_to(XNU / "iokit/IOKit/IOKernelReporters.h")
-        (driverkit / "IOHIDDeviceTypes.h").symlink_to(family / "IOHIDDeviceTypes.h")
-        header = driverkit / "IOHIDDevice.h"
-        implementation = work / "IOHIDDevice.iig.cpp"
-        subprocess.run([
-            "xcrun", "iig", "--def", definition, "--header", header, "--impl", implementation,
-            "--framework-name", "HIDDriverKit", "--", "-x", "c++", "-std=gnu++17",
-            "-fno-exceptions", "-fno-rtti", "-D__IIG=1", "-DDRIVERKIT_PRIVATE=1",
-            "-DPRIVATE_WIFI_ONLY=1", "-DXNU_PLATFORM_DriverKit=1", "-isysroot", sdk,
-            "-I", headers, "-I", XNU / "iokit", "-I", XNU / "osfmk", "-I", XNU / "bsd",
-            "-I", tree / "build/xnu/ios-obj/bsd",
-        ], check=True)
-        record = compile_record()
-        objects = []
-        for unit in (device, implementation):
-            obj = work / unit.with_suffix(".o").name
-            compile_object(record, unit, obj,
-                           includes=(headers, STORAGE_HEADERS, family, system, kit / "hidsystem",
-                                     XNU / "osfmk", XNU / "osfmk/arm64"),
-                           flags=("-std=gnu++17", "-idirafter", str(sdk_headers),
-                                  "-Werror=overloaded-virtual", "-Werror=inconsistent-missing-override",
-                                  f"-ffile-prefix-map={work}=/sagit-digitizer",
-                                  f"-ffile-prefix-map={source}=/IOHIDFamily"))
-            objects.append(obj)
+        header = work / "include/HIDDriverKit/IOHIDDevice.h"
+        native_source = "source_iohid" in manifest
+        # Rebuild the pair independently, checking the actual kernel's exports.
+        objects, sdk = compile_stack(source, device, work, with_family=native_source,
+                                     pair_only=True)
 
         combined = work / "SagitHID.partial.o"
         # Keep debug data on the original objects. OSO records embed the temporary
@@ -100,7 +72,7 @@ def build(tree, source, destination):
         report = {
             "source_revision": pinned, "kernel_sha256": digest(native),
             "driver_sha256": digest(device), "iig_definition_sha256": digest(definition),
-            "iig_header_sha256": digest(header), "sdk": sdk.name,
+            "iig_header_sha256": digest(header), "sdk": sdk,
             "object_sha256": {path.name: digest(path) for path in [*objects, combined]},
             "imports": len(imports), "provided_by_kernel": len(imports & exports),
             "provided_by_iig": sorted(missing - remaining),

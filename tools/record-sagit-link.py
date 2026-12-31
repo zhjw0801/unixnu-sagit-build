@@ -28,6 +28,12 @@ def record_link(build, manifest, series):
     if probes:
         required += ["__ZTV16SagitUFSReadOnly", "_sagit_hid_publish_frame"]
     hid_parser = "0062-sagit-hid-parser.patch" in manifest["patch_provenance"]
+    source_hid = "0063-sagit-source-iohid.patch" in manifest["patch_provenance"]
+    if source_hid:
+        required += ["_sagit_digitizer_begin", "_sagit_digitizer_submit", "_sagit_digitizer_end",
+                     "_sagit_digitizer_ready", "__ZTV14SagitDigitizer", "__ZTV11IOHIDDevice",
+                     "__ZTV14IOHIDInterface", "__ZN11IOHIDDevice10gMetaClassE",
+                     "__ZN11IOHIDDevice12handleReportEP18IOMemoryDescriptor15IOHIDReportTypej"]
     if hid_parser:
         required += ["_HIDOpenReportDescriptor", "_HIDGetUsageValue", "_HIDGetButtonsOnPage",
                      "_sagit_hid_parser_open", "_sagit_hid_parser_read", "_sagit_hid_parser_close"]
@@ -60,11 +66,32 @@ def record_link(build, manifest, series):
         }
     if hid_parser != provenance.get("libSagitHIDParser.a", {}).get("force_load", False):
         raise ValueError(f"{archives}: HID parser archive does not match the selected patches")
+    if source_hid != provenance.get("libSagitIOHID.a", {}).get("force_load", False):
+        raise ValueError(f"{archives}: source HID archive and selected patches disagree")
+    if source_hid:
+        evidence = json.loads((tree / "build/sagit-hid/source-link.json").read_text())
+        plan = json.loads((build / "kernel/kernel.json").read_text())
+        if "com.apple.iokit.IOHIDFamily" in plan["components"]:
+            raise ValueError("duplicate source and binary IOHIDFamily providers")
+        imports = evidence["iohid_device_imports"]
+        if len(set(imports)) != 54 or evidence["missing"] or set(imports) - set(symbols):
+            raise ValueError("unresolved IOHIDDevice imports in linked kernel")
+        base = tree / "build/sagit-hid"
+        abi_path = base / "source-abi.json"
+        abi = json.loads(abi_path.read_text())
+        checked = abi["source_crosscheck"]
+        if (set(imports) != set(abi["unresolved_imports"])
+                or checked["source_definitions"] != 54
+                or checked["base_sha256"] != evidence["objects"]["IOHIDDevice.o"]
+                or checked["object_sha256"] != sha256(base / "SagitHID.partial.o")):
+            raise ValueError("source and ABI evidence disagree")
+        evidence["abi_sha256"] = sha256(abi_path)
+        manifest["source_iohid"] = evidence
     if hid_parser:
         manifest["hid_parser"] = {
             "source": "apple-oss-distributions/IOHIDFamily",
             "revision": (tree / "build/sagit-hid/source-revision").read_text().strip(),
-            "sink": "diagnostic",
+            "sink": "IOHIDInterface" if source_hid else "diagnostic",
         }
     for archive in ("libSourceStorage.a", "libRamBlock.a", "libHfsSource.a", "libmockfs_fixture.a"):
         if not provenance.get(archive, {}).get("force_load"):

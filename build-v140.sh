@@ -23,6 +23,7 @@ SAGIT_UFS_MEDIA="${SAGIT_UFS_MEDIA:-0}"
 SAGIT_FB_SAMPLE="${SAGIT_FB_SAMPLE:-0}"
 SAGIT_TOUCH_CONFIGURE="${SAGIT_TOUCH_CONFIGURE:-0}"
 SAGIT_IOHID_SOURCE="${SAGIT_IOHID_SOURCE:-}"
+export SAGIT_SOURCE_IOHID="${SAGIT_SOURCE_IOHID:-0}"
 PINNED_STOCK_KERNELCACHE_SHA256=ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71
 PINNED_20H392_IPSW_URL=https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw
 PINNED_20H392_IPSW_SHA256=601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b
@@ -113,6 +114,17 @@ if [ "$SAGIT_TOUCH_CONFIGURE" = 1 ] && [ "$SAGIT_INPUT_PROBE" != 1 ]; then
   echo "SAGIT_TOUCH_CONFIGURE=1 requires SAGIT_INPUT_PROBE=1" >&2
   exit 2
 fi
+case "$SAGIT_SOURCE_IOHID" in
+  0) ;;
+  1)
+    if [ -z "$SAGIT_IOHID_SOURCE" ] || [ "$(uname -s)" != Darwin ]; then
+      echo "SAGIT_SOURCE_IOHID=1 requires macOS and SAGIT_IOHID_SOURCE" >&2
+      exit 2
+    fi
+    export SAGIT_IOHID_DRIVER="$ROOT/drivers/SagitDigitizer.cpp"
+    ;;
+  *) echo "SAGIT_SOURCE_IOHID must be 0 or 1" >&2; exit 2 ;;
+esac
 if [ -n "$SAGIT_IOHID_SOURCE" ]; then
   if [ "$STAGE1B_RAMROOT" != 1 ] || [ "$SAGIT_HID_PUBLISH" != 1 ]; then
     echo "SAGIT_IOHID_SOURCE requires STAGE1B_RAMROOT=1 and SAGIT_HID_PUBLISH=1" >&2
@@ -402,6 +414,7 @@ sed_in_place '/0006-sagit-boot-ladder/d; /0033-sagit-log-to-reserved-page/d; /00
   "$DEV/patches/xnu/series"
 printf '\n../0055-sagit-ramoops-wdt.patch\n../0056-sagit-dwc3-console.patch\n' >> "$DEV/patches/xnu/series"
 sed_in_place '/0062-sagit-hid-parser/d' "$DEV/patches/xnu/series"
+sed_in_place '/0063-sagit-source-iohid/d' "$DEV/patches/xnu/series"
 if [ "$SAGIT_INCLUDE_PROBES" = 1 ]; then
   for probe_patch in \
     0057-sagit-ufs-ro-probe.patch \
@@ -416,6 +429,10 @@ fi
 if [ -n "$SAGIT_IOHID_SOURCE" ]; then
   cp "$ROOT/rebased/0062-sagit-hid-parser.patch" "$DEV/patches/"
   printf '../0062-sagit-hid-parser.patch\n' >> "$DEV/patches/xnu/series"
+fi
+if [ "$SAGIT_SOURCE_IOHID" = 1 ]; then
+  cp "$ROOT/rebased/0063-sagit-source-iohid.patch" "$DEV/patches/"
+  printf '../0063-sagit-source-iohid.patch\n' >> "$DEV/patches/xnu/series"
 fi
 if [ "${V140_VARIANT:-}" = "extra" ]; then
   LADDER=v2-extras.patch
@@ -630,6 +647,9 @@ PY
   )
   if [ -n "$SAGIT_IOHID_SOURCE" ]; then
     ARCHIVES+=("$BUILD/tree/build/sagit-hid/libSagitHIDParser.a")
+  fi
+  if [ "$SAGIT_SOURCE_IOHID" = 1 ]; then
+    ARCHIVES+=("$BUILD/tree/build/sagit-hid/libSagitIOHID.a")
   fi
   printf -v XNU_EXTRA_LD_ARCHIVES ' -Wl,-force_load,%s' "${ARCHIVES[@]}"
   if [ "$TOOLCHAIN_KIND" = xcode ] && [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
@@ -896,6 +916,8 @@ patches = {
 }
 if os.environ.get("SAGIT_IOHID_SOURCE"):
     patches['0062-sagit-hid-parser.patch'] = patch_provenance('0062-sagit-hid-parser.patch', True)
+if os.environ.get("SAGIT_SOURCE_IOHID") == "1":
+    patches['0063-sagit-source-iohid.patch'] = patch_provenance('0063-sagit-source-iohid.patch', True)
 manifest = {
     'source_date_epoch': int(os.environ['SOURCE_DATE_EPOCH']) if os.getenv('SOURCE_DATE_EPOCH') else None,
     'adt_entropy': 'offline_replay' if os.getenv('SAGIT_REBUILD_ADT') else 'fresh',
@@ -938,6 +960,12 @@ manifest = {
 (stage / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 PY
 if [ "$STAGE1B_RAMROOT" = 1 ]; then
+  if [ "$SAGIT_SOURCE_IOHID" = 1 ]; then
+    HID_OUT="$BUILD/tree/build/sagit-hid"
+    python3 -B "$ROOT/tools/recover-20h392-hid-device-abi.py" \
+      --kernelcache "$UNIXNU_KERNELCACHE" --object "$HID_OUT/SagitHID.partial.o" \
+      --base-object "$HID_OUT/IOHIDDevice.o" > "$HID_OUT/source-abi.json"
+  fi
   python3 "$ROOT/tools/record-sagit-link.py" "$BUILD" "$STAGE/manifest.json" "$DEV/patches/xnu/series"
 fi
 mv "$STAGE/payload.img" "$DEV/out/payload.img"

@@ -45,9 +45,94 @@
   },
   "report": "M6c stock 20H392 IOHIDDevice ABI recovery",
   "source_crosscheck": {
+    "base_sha256": "02cba46f40f5941bd0a8639e4f6e68870fcf1fe337102af1a6947762be2fc708",
     "iohid_family_source": "artifacts/local-mac-inputs/IOHIDFamily-1915.140.3",
-    "link_report": "/Users/zhangjiawei/Projects/active/MI6 IOS/artifacts/sagit-hid-parser-20261230T161621+0800/digitizer/link.json",
-    "method": "SagitHID.partial.o relocations aligned to stock vtable slots"
+    "link_report": null,
+    "method": "ARM64 vtable relocations and target instructions",
+    "object_sha256": "310c1e5375cc03309135473f4004fab8adc6e24ed86918b22ad74b73f742c1cc",
+    "relocation_count": 207,
+    "source_definitions": 54,
+    "source_overrides": [
+      0,
+      1,
+      7,
+      14,
+      111,
+      168,
+      169,
+      171,
+      173,
+      180,
+      182,
+      183
+    ]
+  },
+  "subclasses": {
+    "AppleUserHIDDevice": {
+      "address_point": "0xfffffff006cb7ce8",
+      "descriptor": "0xfffffff00571100c",
+      "initializer": "0xfffffff005712618",
+      "overrides": [
+        0,
+        1,
+        7,
+        14,
+        21,
+        23,
+        44,
+        76,
+        85,
+        86,
+        87,
+        168,
+        169,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        180,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        204
+      ]
+    },
+    "IOHIDUserDevice": {
+      "address_point": "0xfffffff006cbf030",
+      "descriptor": "0xfffffff00574674c",
+      "initializer": "0xfffffff005746948",
+      "overrides": [
+        0,
+        1,
+        7,
+        14,
+        168,
+        169,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        180,
+        182,
+        183,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        198
+      ]
+    }
   },
   "target": {
     "iohid_device_class_string": "0xfffffff004e1bc54",
@@ -55,7 +140,7 @@
     "iohid_family_load_address": "0xfffffff004e1a6c0",
     "iohid_family_text_exec_sha256": "65bd5c8a6d32f2cb18ffb7f1497ae89c6156ee4f0b7f40ed28f33f854155b099",
     "iohid_family_uuid": "ba576f00111f36d28d3f02226d4183e0",
-    "kernelcache": "/Users/zhangjiawei/Projects/active/MI6 IOS/artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed",
+    "kernelcache": "../artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed",
     "kernelcache_sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71",
     "symtab_symbol_count": 0
   },
@@ -397,8 +482,9 @@
     ],
     "slot_180": "0xfffffff00770ace4",
     "slot_207": "0x0",
-    "slot_count": 208,
+    "slot_count": 207,
     "symbol": "__ZTV11IOHIDDevice",
-    "table_start": "0xfffffff006cba2c0"
+    "table_start": "0xfffffff006cba2c0",
+    "trailing_zero_qwords": 3
   }
 }

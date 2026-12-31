@@ -30,7 +30,7 @@ IOHID_TEXT_EXEC_SIZE = 0x438A4
 IOHID_DEVICE_CLASS_STRING = 0xFFFF_FFF0_04E1_BC54
 VTABLE_TABLE_START = 0xFFFF_FFF0_06CB_A2C0
 VTABLE_ADDRESS_POINT = 0xFFFF_FFF0_06CB_A2D0
-VTABLE_SLOT_COUNT = 208
+VTABLE_SLOT_COUNT = 207
 PURE_VIRTUAL = 0xFFFF_FFF0_0770_ACE4
 GMETACLASS = 0xFFFF_FFF0_07A1_28E0
 METACLASS_CONSTRUCTOR = 0xFFFF_FFF0_0571_AB64
@@ -126,7 +126,7 @@ def _read_link_symbols(path: Path | None) -> set[str]:
     if not isinstance(missing, list) or not all(isinstance(item, str) for item in missing):
         raise RecoveryError(f"link report {path} has no string missing-symbol list")
     actual = set(missing)
-    if actual != expected:
+    if actual != expected or len(missing) != len(expected):
         raise RecoveryError(
             "link report missing-symbol set differs from the recovered 54-symbol set"
         )
@@ -172,22 +172,170 @@ def _resolve_iohid(data: bytes, audit: Any) -> tuple[list[dict[str, object]], li
     }
 
 
-def _read_vtable(data: bytes, top_segments: list[dict[str, object]], audit: Any) -> list[int]:
-    if VTABLE_ADDRESS_POINT != VTABLE_TABLE_START + 0x10:
-        raise RecoveryError("vtable table start and address point are inconsistent")
-    file_offset = audit._file_offset_for_va(
-        top_segments,
-        VTABLE_ADDRESS_POINT,
-        VTABLE_SLOT_COUNT * 8,
-        label="IOHIDDevice vtable",
-    )
-    return [
-        struct.unpack_from("<Q", data, file_offset + index * 8)[0]
-        for index in range(VTABLE_SLOT_COUNT)
-    ]
+def _symbols(blob, symtab):
+    if not symtab:
+        raise RecoveryError("missing symbol table")
+    syms, count, strings, size = symtab
+    if syms + 16 * count > len(blob) or strings + size > len(blob):
+        raise RecoveryError("invalid Mach-O symbol/string extent")
+    rows = []
+    for offset in range(syms, syms + 16 * count, 16):
+        index, kind, section, _, address = struct.unpack_from("<IBBHQ", blob, offset)
+        end = blob.find(b"\0", strings + index, strings + size)
+        if end < 0:
+            raise RecoveryError("invalid symbol string")
+        rows.append((blob[strings + index:end].decode(), kind, section, address))
+    return rows
 
 
-def recover(kernelcache: Path, expected_sha256: str, link_report: Path | None) -> dict[str, object]:
+def object_slots(path, symbol, audit):
+    """Follow the compiler's absolute 64-bit vtable relocations in an ARM64 MH_OBJECT."""
+    raw = path.read_bytes()
+    segments, symtab = audit._parse_macho_segments(raw, 0, label=path.name, allowed_filetypes=(1,))
+    names = _symbols(raw, symtab)
+    tables = [(section, address) for name, kind, section, address in names
+              if name == symbol and kind & 0x0e == 0x0e]
+    if len(tables) != 1:
+        raise RecoveryError(f"{path.name}: expected one definition of {symbol}")
+    ordinal, address = tables[0]
+    sections = [sec for segment in segments for sec in segment["sections"]]
+    if not 1 <= ordinal <= len(sections):
+        raise RecoveryError("invalid vtable section")
+    sec = sections[ordinal - 1]
+    first = address - sec["vmaddr"] + 16
+    end = first + 8 * VTABLE_SLOT_COUNT
+    if first < 16 or end > sec["size"] or sec["reloff"] + 8 * sec["nreloc"] > len(raw):
+        raise RecoveryError("invalid vtable bounds")
+    relocs = {}
+    for i in range(sec["nreloc"]):
+        offset, bits = struct.unpack_from("<II", raw, sec["reloff"] + i * 8)
+        if not first <= offset <= end:
+            continue
+        # ARM64_RELOC_UNSIGNED, extern, 8-byte, absolute.
+        index = bits & 0xffffff
+        if bits >> 24 != 0x0e or index >= len(names) or offset in relocs:
+            raise RecoveryError("invalid or duplicate vtable relocation")
+        relocs[offset] = names[index][0]
+    if sorted(relocs) != list(range(first, end, 8)):
+        raise RecoveryError(f"{symbol}: expected 207 contiguous pointer relocations")
+    return [relocs[o] for o in sorted(relocs)], names
+
+
+def _adrp(instruction, pc, reg):
+    if instruction & 0x9f00001f != 0x90000000 | reg:
+        raise RecoveryError(f"expected ADRP x{reg} at {pc:#x}")
+    immediate = ((instruction >> 3) & 0x1ffffc) | ((instruction >> 29) & 3)
+    return (pc & ~4095) + (((immediate ^ 0x100000) - 0x100000) << 12)
+
+
+def instruction_evidence(data, segments, slots, audit):
+    def read(addr, fmt):
+        offset = audit._file_offset_for_va(segments, addr, struct.calcsize("<" + fmt), label="HID")
+        return struct.unpack_from("<" + fmt, data, offset)
+
+    def address(pc, reg):
+        page, add = read(pc, "II")
+        if add & 0xffc003ff != 0x91000000 | reg << 5 | reg:
+            raise RecoveryError(f"expected ADD x{reg} at {pc + 4:#x}")
+        return _adrp(page, pc, reg) + ((add >> 10) & 4095)
+
+    def verify(value, expected, name):
+        if value != expected:
+            raise RecoveryError(f"unexpected {name}: {value!r}")
+
+    _, symtab = audit._parse_macho_segments(data, 0, label="kernel", allowed_filetypes=(2,))
+    exports = {name: addr for name, kind, _, addr in _symbols(data, symtab) if kind & 0xe == 0xe}
+
+    def branch(pc, call, symbol):
+        word, = read(pc, "I")
+        verify(word >> 26, 37 if call else 5, "B/BL opcode")
+        stub = pc + (((word & 0x3ffffff) ^ 0x2000000) - 0x2000000) * 4
+        page, load, jump = read(stub, "III")
+        verify(load & 0xffc003ff, 0xf9400210, "LDR x16")
+        verify(jump, 0xd61f0200, "BR x16")
+        got = _adrp(page, stub, 16) + ((load >> 10) & 4095) * 8
+        verify(read(got, "Q")[0], exports[symbol], symbol)
+
+    verify(address(METACLASS_CONSTRUCTOR + 8, 1), IOHID_DEVICE_CLASS_STRING, "class name")
+    verify(read(METACLASS_CONSTRUCTOR + 24, "I")[0], 0x52801a03, "mov w3, #208")
+    branch(METACLASS_CONSTRUCTOR + 28, True, "__ZN11OSMetaClassC2EPKcPKS_j")
+    branch(INSTANCE_CONSTRUCTOR + 8, True, "__ZN9IOServiceC2EPK11OSMetaClass")
+    verify(address(INSTANCE_CONSTRUCTOR + 12, 8), VTABLE_ADDRESS_POINT, "vptr")
+    verify(read(INSTANCE_CONSTRUCTOR + 20, "I")[0], 0xf9000008, "str x8, [x0]")
+    branch(INSTANCE_DESTRUCTOR, False, "__ZN9IOServiceD2Ev")
+    verify(address(slots[7], 0), GMETACLASS, "metaclass accessor")
+    verify(slots[180], exports["___cxa_pure_virtual"], "descriptor pure virtual")
+    base = read(exports["__ZTV9IOService"] + 16, "168Q")
+    changed = [i for i, value in enumerate(base) if value != slots[i]]
+    verify(changed, [0, 1, 7, 12, 14, 21, 23, 76, 81, 82, 86, 87, 91, 92, 93, 101, 132, 140],
+           "IOService overrides")
+    # Offsets within the pinned Dispatch selector cases. Derive the five handler
+    # pointers from their ADRP/ADD pairs, never from a rebuilt kernel address.
+    handler_offsets = {"_Start_Impl": 0xc8, "_HandleReport_Impl": 0x120,
+                       "_ProcessReport_Impl": 0x148, "_CompleteReport_Impl": 0x170,
+                       "_SetProperty_Impl": 0x1a0}
+    for name, delta in handler_offsets.items():
+        target = next(v for k, v in NON_VTABLE_ADDRESSES.items() if name in k)
+        verify(address(slots[12] + delta, 2), target, name)
+    subclasses = {}
+    for name, initializer, vptr in (
+        ("AppleUserHIDDevice", 0xfffffff005712618, 0xfffffff006cb7ce8),
+        ("IOHIDUserDevice", 0xfffffff005746948, 0xfffffff006cbf030),
+    ):
+        child = read(vptr, "207Q")
+        verify(address(initializer, 0), address(child[7], 0), name)
+        verify(read(address(initializer + 8, 1), f"{len(name) + 1}s")[0], name.encode() + b"\0", name)
+        verify(address(initializer + 16, 2), GMETACLASS, "superclass")
+        branch(initializer + 28, True, "__ZN11OSMetaClassC2EPKcPKS_j")
+        overrides = [i for i, value in enumerate(child) if value != slots[i]]
+        if 180 not in overrides or child[181] != slots[181]:
+            raise RecoveryError(f"{name}: unexpected descriptor or input dispatch")
+        subclasses[name] = {"address_point": hex(vptr), "initializer": hex(initializer),
+                            "overrides": overrides, "descriptor": hex(child[180])}
+    return subclasses, exports
+
+
+def _read_vtable(data, top_segments, audit):
+    offset = audit._file_offset_for_va(top_segments, VTABLE_TABLE_START,
+                                       (2 + VTABLE_SLOT_COUNT + 3) * 8, label="IOHIDDevice")
+    words = struct.unpack_from(f"<{2 + VTABLE_SLOT_COUNT + 3}Q", data, offset)
+    if words[:2] != (0, 0) or words[-3:] != (0, 0, 0) or not all(words[2:-3]):
+        raise RecoveryError("unexpected ABI header, null slot, or vtable boundary")
+    return words[2:-3]
+
+
+def crosscheck_objects(pair, base, audit, slots, exports):
+    details = {"relocation_count": 0, "method": "stock metadata only"}
+    if pair is None:
+        return details
+    derived, names = object_slots(pair, "__ZTV14SagitDigitizer", audit)
+    imports = {name for name, kind, _, _ in names if kind == 1 and "11IOHIDDevice" in name}
+    if imports != set(VIRTUAL_SLOT_MAP) | set(NON_VTABLE_ADDRESSES):
+        raise RecoveryError("partial object differs from the 54 required IOHIDDevice imports")
+    observed = {name: i for i, name in enumerate(derived) if name in imports}
+    if observed != VIRTUAL_SLOT_MAP:
+        raise RecoveryError("compiler's IOHIDDevice virtual slots differ from the calibration")
+    details.update(method="ARM64 vtable relocations and target instructions",
+                   object_sha256=hashlib.sha256(pair.read_bytes()).hexdigest(),
+                   relocation_count=len(derived))
+    if base is not None:
+        source, base_names = object_slots(base, "__ZTV11IOHIDDevice", audit)
+        definitions = {name for name, kind, _, _ in base_names if kind & 0x0f == 0x0f}
+        if imports - definitions:
+            raise RecoveryError("source base object is missing IOHIDDevice definitions")
+        changes = [i for i, name in enumerate(derived) if name != source[i]]
+        if changes != [0, 1, 7, 14, 111, 168, 169, 171, 173, 180, 182, 183]:
+            raise RecoveryError(f"unexpected source driver overrides: {changes}")
+        for i, name in enumerate(source):
+            if "11IOHIDDevice" not in name and exports.get(name) != slots[i]:
+                raise RecoveryError(f"mismatched original inherited slot {i}: {name}")
+        details.update(base_sha256=hashlib.sha256(base.read_bytes()).hexdigest(),
+                       source_overrides=changes, source_definitions=len(imports))
+    return details
+
+
+def recover(kernelcache: Path, expected_sha256: str, link_report: Path | None,
+            pair: Path | None = None, base: Path | None = None) -> dict[str, object]:
     audit = _load_audit_module()
     data = kernelcache.read_bytes()
     actual_sha256 = hashlib.sha256(data).hexdigest()
@@ -212,7 +360,17 @@ def recover(kernelcache: Path, expected_sha256: str, link_report: Path | None) -
     if class_record is None or int(str(class_record["vm_address"]), 0) != IOHID_DEVICE_CLASS_STRING:
         raise RecoveryError("IOHIDDevice class string anchor does not match the pinned image")
 
-    unresolved = _read_link_symbols(link_report)
+    subclasses, exports = instruction_evidence(data, top_segments, slots, audit)
+    if link_report:
+        link = json.loads(link_report.read_bytes())
+        pair = pair or link_report.with_name("SagitHID.partial.o")
+        digest = hashlib.sha256(pair.read_bytes()).hexdigest()
+        if link["object_sha256"]["SagitHID.partial.o"] != digest:
+            raise RecoveryError("partial object SHA-256 differs from link report")
+    if base is not None and pair is None:
+        raise RecoveryError("--base-object requires --object or --link-report")
+    checked = crosscheck_objects(pair, base, audit, slots, exports)
+    unresolved = _read_link_symbols(link_report) if pair else set()
     virtual_bindings = [
         {
             "symbol": symbol,
@@ -251,9 +409,11 @@ def recover(kernelcache: Path, expected_sha256: str, link_report: Path | None) -
             "header_qwords": [0, 0],
             "slot_count": VTABLE_SLOT_COUNT,
             "slot_180": f"0x{slots[180]:x}",
-            "slot_207": f"0x{slots[207]:x}",
+            "slot_207": "0x0",
+            "trailing_zero_qwords": 3,
             "all_recovered_virtual_slots_executable": True,
         },
+        "subclasses": subclasses,
         "non_vtable_bindings": non_vtable_bindings,
         "virtual_bindings": virtual_bindings,
         "unresolved_import_count": len(unresolved),
@@ -261,7 +421,7 @@ def recover(kernelcache: Path, expected_sha256: str, link_report: Path | None) -
         "source_crosscheck": {
             "iohid_family_source": "artifacts/local-mac-inputs/IOHIDFamily-1915.140.3",
             "link_report": str(link_report) if link_report else None,
-            "method": "SagitHID.partial.o relocations aligned to stock vtable slots",
+            **checked,
         },
     }
 
@@ -271,14 +431,17 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--kernelcache", required=True, type=Path)
     parser.add_argument("--expected-sha256", default=PINNED_SHA256)
     parser.add_argument("--link-report", type=Path)
+    parser.add_argument("--object", type=Path, help="ARM64 SagitHID.partial.o")
+    parser.add_argument("--base-object", type=Path, help="source-built IOHIDDevice.o")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
-        result = recover(args.kernelcache, args.expected_sha256, args.link_report)
-    except (OSError, RecoveryError) as exc:
+        result = recover(args.kernelcache, args.expected_sha256, args.link_report,
+                         args.object, args.base_object)
+    except (OSError, KeyError, ValueError, struct.error, RecoveryError) as exc:
         print(f"recover-20h392-hid-device-abi: error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, sort_keys=True))

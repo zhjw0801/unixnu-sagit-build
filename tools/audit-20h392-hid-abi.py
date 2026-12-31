@@ -238,6 +238,8 @@ def _parse_macho_segments(
                         "vmaddr": section_vmaddr,
                         "size": section_size,
                         "fileoff": section_fileoff,
+                        "reloff": _reloff,
+                        "nreloc": _nreloc,
                         "flags": section_flags,
                     }
                 )

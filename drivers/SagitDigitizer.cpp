@@ -1,13 +1,22 @@
 /*
- * Source-built S3330 digitizer. Only the source-interface build compiles this
- * class while 20H392 IOHIDFamily linkage remains unqualified.
+ * S3330 digitizer for the pinned, source-built IOHIDFamily device stack.
  */
 #include <IOKit/hid/IOHIDDevice.h>
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
+#ifdef SAGIT_SOURCE_IOHID
+#include <IOKit/hid/IOHIDInterface.h>
+#include <IOKit/IOLib.h>
+#include <libkern/libkern.h>
+static_assert(sizeof(IOHIDDevice) == 0xd0, "20H392 IOHIDDevice layout");
+static_assert(sizeof(IOHIDInterface) == 0x108, "20H392 IOHIDInterface layout");
+#endif
 
 extern "C" {
 #include "sagit_hid_publication.h"
+#ifdef SAGIT_SOURCE_IOHID
+bool sagit_digitizer_ready(void);
+#endif
 }
 
 class SagitDigitizer final : public IOHIDDevice {
@@ -17,6 +26,10 @@ public:
     using IOHIDDevice::getReport;
     using IOHIDDevice::setReport;
 
+#ifdef SAGIT_SOURCE_IOHID
+    bool prepareInput();
+    IOWorkLoop *getWorkLoop() const override { return inputLoop; }
+#endif
     bool handleStart(IOService *provider) override;
     void handleStop(IOService *provider) override;
     void free() override;
@@ -40,17 +53,32 @@ private:
 
 OSDefineMetaClassAndStructors(SagitDigitizer, IOHIDDevice)
 
+#ifdef SAGIT_SOURCE_IOHID
+bool
+SagitDigitizer::prepareInput()
+{
+    // IOHIDDevice::start queries this before it invokes handleStart.
+    inputLoop = IOWorkLoop::workLoop();
+    return inputLoop && setProperty("Built-In", true) &&
+        setProperty("DisplayIntegrated", true) &&
+        setProperty("DigitizerCollectionDispatch", true) &&
+        setProperty("HIDDefaultBehavior", true);
+}
+#endif
+
 bool
 SagitDigitizer::handleStart(IOService *provider)
 {
-    if (!IOHIDDevice::handleStart(provider) || inputLoop) {
+    if (!IOHIDDevice::handleStart(provider) || inputBuffer) {
         return false;
     }
+#ifndef SAGIT_SOURCE_IOHID
     inputLoop = getWorkLoop();
     if (!inputLoop) {
         return false;
     }
     inputLoop->retain();
+#endif
     inputBuffer = IOBufferMemoryDescriptor::withCapacity(
         SAGIT_HID_DIGITIZER_REPORT_BYTES, kIODirectionInOut);
     accepting = inputBuffer != nullptr;
@@ -154,10 +182,173 @@ SagitDigitizer::consume(const uint8_t *bytes, size_t length, void *context)
         return SAGIT_HID_ERR_INVALID;
     }
     auto *device = static_cast<SagitDigitizer *>(context);
-    if (!device->inputLoop || !sagit_hid_native_abi_qualified()) {
+#ifdef SAGIT_SOURCE_IOHID
+    const bool ready = sagit_digitizer_ready();
+#else
+    const bool ready = sagit_hid_native_abi_qualified();
+#endif
+    if (!device->inputLoop || !ready) {
         return SAGIT_HID_ERR_NO_SINK;
     }
     IOReturn result = device->inputLoop->runAction(gatedReport, device,
         const_cast<uint8_t *>(bytes));
     return result == kIOReturnSuccess ? SAGIT_HID_OK : SAGIT_HID_ERR_NO_SINK;
 }
+
+#ifdef SAGIT_SOURCE_IOHID
+// A bounded kernel client receives the interrupt report from IOHIDInterface.
+// The poll thread owns the client and device until the final neutral report.
+struct SagitInputSession {
+    SagitDigitizer *device;
+    IOHIDInterface *interface;
+    IOService *client;
+    unsigned received;
+    unsigned previous;
+    uint8_t report[SAGIT_HID_DIGITIZER_REPORT_BYTES];
+};
+
+static SagitInputSession session;
+
+extern "C" bool
+sagit_digitizer_ready(void)
+{
+    return session.client && !session.client->isInactive() &&
+        !session.interface->isInactive() && !session.device->isInactive();
+}
+
+static void
+receiveReport(OSObject *target, AbsoluteTime timestamp, IOMemoryDescriptor *report,
+              IOHIDReportType type, UInt32 reportID, void *context)
+{
+    auto *s = static_cast<SagitInputSession *>(context);
+    if (target != s->client || !timestamp || !report || type != kIOHIDReportTypeInput ||
+        reportID != SAGIT_HID_DIGITIZER_REPORT_ID || report->getLength() != sizeof(s->report) ||
+        report->readBytes(0, s->report, sizeof(s->report)) != sizeof(s->report)) {
+        return;
+    }
+    ++s->received;
+}
+
+static IOHIDInterface *
+copyInterface(SagitDigitizer *device)
+{
+    // IOHIDDevice creates its nubs in its asynchronous first-match callback.
+    for (unsigned attempt = 0; attempt < 150; ++attempt) {
+        OSIterator *clients = device->getClientIterator();
+        if (clients) {
+            while (OSObject *object = clients->getNextObject()) {
+                auto *nub = OSDynamicCast(IOHIDInterface, object);
+                if (nub && nub->getProvider() == device &&
+                    (nub->getState() & kIOServiceRegisteredState) && !nub->isInactive()) {
+                    nub->retain();
+                    clients->release();
+                    return nub;
+                }
+            }
+            clients->release();
+        }
+        IOSleep(10);
+    }
+    return nullptr;
+}
+
+extern "C" void
+sagit_digitizer_end(void)
+{
+    if (session.client) {
+        session.interface->close(session.client);
+        session.client->stop(session.interface);
+        session.client->detach(session.interface);
+        OSSafeReleaseNULL(session.client);
+    }
+    OSSafeReleaseNULL(session.interface);
+    if (session.device) {
+        session.device->terminate();
+        OSSafeReleaseNULL(session.device);
+    }
+}
+
+static bool
+openClient(IOHIDInterface *nub)
+{
+    auto *client = new IOService;
+    if (!client) {
+        return false;
+    }
+    if (!client->init() || !client->attach(nub)) {
+        client->release();
+        return false;
+    }
+    bool started = client->start(nub);
+    if (started && nub->open(client, 0, receiveReport, &session)) {
+        session.client = client;
+        return true;
+    }
+    if (started) {
+        client->stop(nub);
+    }
+    client->detach(nub);
+    client->release();
+    return false;
+}
+
+extern "C" int
+sagit_digitizer_begin(void)
+{
+    if (session.device) {
+        return SAGIT_HID_ERR_INVALID;
+    }
+    IOService *provider = IOService::getResourceService();
+    auto *device = provider ? new SagitDigitizer : nullptr;
+    if (!device || !device->init() || !device->prepareInput() || !device->attach(provider)) {
+        OSSafeReleaseNULL(device);
+        printf("sagit_iohid: IOResources attach failed\n");
+        return SAGIT_HID_ERR_NO_SINK;
+    }
+    // start() registers the service on success and invokes stop() on failure.
+    if (!device->start(provider)) {
+        device->detach(provider);
+        device->release();
+        printf("sagit_iohid: IOHIDDevice start failed\n");
+        return SAGIT_HID_ERR_NO_SINK;
+    }
+    session.device = device;
+    session.received = session.previous = 0;
+    session.interface = copyInterface(device);
+    if (!session.interface || !openClient(session.interface)) {
+        printf("sagit_iohid: interface=%u client open failed\n", session.interface ? 1U : 0U);
+        sagit_digitizer_end();
+        return SAGIT_HID_ERR_NO_SINK;
+    }
+    printf("sagit_iohid: IOHIDFamily attach source=1915.140.3 device=%llx interface=%llx "
+           "provider=%llx client=%llx\n", device->getRegistryEntryID(),
+           session.interface->getRegistryEntryID(), session.interface->getProvider()->getRegistryEntryID(),
+           session.client->getRegistryEntryID());
+    return SAGIT_HID_OK;
+}
+
+extern "C" int
+sagit_digitizer_submit(const uint8_t *bytes, size_t length, void *)
+{
+    if (!session.client || length != sizeof(session.report)) {
+        return SAGIT_HID_ERR_NO_SINK;
+    }
+    unsigned before = session.received;
+    int rc = SagitDigitizer::consume(bytes, length, session.device);
+    if (rc != SAGIT_HID_OK || session.received != before + 1 ||
+        memcmp(session.report, bytes, length) != 0) {
+        printf("sagit_iohid: delivery failed rc=%d callbacks=%u\n", rc, session.received - before);
+        return SAGIT_HID_ERR_NO_SINK;
+    }
+    unsigned count = session.report[length - 3];
+    const char *event = count ? (session.previous ? "move" : "down")
+                              : (session.previous ? "up" : "neutral");
+    if (session.received <= 3 || count || session.previous || !(session.received % 50)) {
+        printf("sagit_iohid: callback=%u event=%s contacts=%u scan=%u len=%zu\n",
+               session.received, event, count,
+               session.report[length - 2] | (session.report[length - 1] << 8), length);
+    }
+    session.previous = count;
+    return SAGIT_HID_OK;
+}
+#endif

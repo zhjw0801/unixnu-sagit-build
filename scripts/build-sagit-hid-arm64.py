@@ -4,6 +4,7 @@
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 
 from sagit_kernel_archive import (
     STORAGE_HEADERS, TREE, XNU, compile_object, compile_record, create_archive, run_builder,
@@ -36,6 +37,11 @@ def main():
     includes = (STORAGE_HEADERS, feed / "IOHIDSystem/IOKit/hidsystem",
                 feed / "IOHIDFamily", XNU / "osfmk")
     sources = [parser / f"{name}.c" for name in SOURCES]
+    native = os.environ.get("SAGIT_SOURCE_IOHID") == "1"
+    if native:
+        sources.extend(parser / name for name in (
+            "HIDGetButtonCaps.c", "HIDGetValueCaps.c", "HIDUsageInRange.c",
+        ))
     sources.append(XNU / "osfmk/arm64/sagit_hid_parser.c")
     objects = []
     for source in sources:
@@ -44,6 +50,18 @@ def main():
                        flags=("-std=gnu11", f"-ffile-prefix-map={feed}=/IOHIDFamily"))
         objects.append(obj)
     create_archive(out / "libSagitHIDParser.a", objects)
+    if native:
+        from sagit_iohid import compile_stack, check_source_pair
+
+        driver = Path(os.environ["SAGIT_IOHID_DRIVER"]).resolve(strict=True)
+        with tempfile.TemporaryDirectory(dir=out) as scratch:
+            work = Path(scratch)
+            units, _ = compile_stack(feed, driver, work, with_family=True)
+            report = check_source_pair(units, work)
+            create_archive(out / "libSagitIOHID.a", units)
+            for name in ("source-link.json", "SagitHID.partial.o", "IOHIDDevice.o", "SagitDigitizer.o"):
+                (work / name).replace(out / name)
+            print("Resolved IOHIDDevice imports:", len(report["iohid_device_imports"]))
     (out / "source-revision").write_text(revision + "\n")
 
 
