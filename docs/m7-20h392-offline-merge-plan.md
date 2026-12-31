@@ -1,49 +1,71 @@
-# M7 20H392 offline closure and stage3-wave2 merge
+# M7 · 20H392 offline userspace and Wave 2 integration
 
-## Verified inputs
+The host built and read back two APFS disk images in a single SHNGROOT v1 file. It also built a separate Wave 2 FAT16 test payload. Its boot entry selects the existing HFS test root with `rd=md0`. Native APFS root selection, policy authorization, launchd as PID 1 and SpringBoard still require runtime evidence.
 
-- Restore IPSW SHA-256 `601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b`.
-- `OS.dmg` extracted at `/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/OS.dmg`, 4,601,371,757 bytes, manifest SHA-384 matched.
-- `Cryptex1,SystemOS.dmg` extracted at `/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/Cryptex1,SystemOS.dmg`, 2,743,074,816 bytes, manifest SHA-384 matched.
-- `StaticTrustCache` and `Cryptex1,SystemTrustCache` were extracted and validated against `BuildManifest.plist`.
-- The generated two-module bundle is `2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537`.
-- The supplied three-module bundle `/Volumes/BACKUP_A/sagit-20h392/trustcache-20h392.bin` passed `inject-trustcache.py --validate-only`, with SHA-256 `2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d`, 3 modules, and 2,845 entries. This supplied bundle is the selected merge input because it preserves the third 30-entry module already present on the external disk.
+## Inputs and results
 
-## Userspace closure result
+The source is the d20ap Customer Upgrade Install identity in iPhone10,1 build 20H392. The IPSW SHA-256 is `601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b`. The device class, chip ID `0x8015` and board ID `0x02` come from BuildManifest.plist.
 
-The two images mount read-only as `/Volumes/SydneyUpdate20H392.D20D201OS` and `/Volumes/SydneyUpdate20H392.D20D201SystemCryptex`.
+The extractor checks seven SHA-384 digests. OS and Cryptex1,SystemOS provide the two disks. SystemVolume supplies OS.root_hash and Cryptex1,SystemVolume supplies Cryptex1,SystemOS.root_hash. The remaining members supply the static, System and App trust caches. The selected bundle matches those three modules byte for byte, in that order. It contains 2,754 + 61 + 30 entries. The two-module bundle is also validated. The separate AppOS disk is outside this six-executable audit.
 
-- `launchd` is arm64, 541,600 bytes, SHA-256 `12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c`, with 2 declared dependencies.
-- `backboardd` is arm64, 1,184,848 bytes, SHA-256 `7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c`, with 46 declared dependencies.
-- `SpringBoard` is arm64, 112,960 bytes, SHA-256 `ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475`, with 4 declared dependencies.
-- The framework implementations are in the System Cryptex dyld shared cache. The cache directory contains 44 files totaling 3,329,294,336 bytes. The OS volume contains the framework layout and app binaries, while the executable framework implementations resolve from the Cryptex cache.
+| Window | Offset in bytes | Decoded bytes | APFS UUID |
+| --- | ---: | ---: | --- |
+| OS | 1,048,576 | 5,488,281,088 | CA538815-24C1-4EB7-9295-4D7B0F5BB9EE |
+| SystemOS | 5,490,343,936 | 2,743,074,816 | 50A2C063-4499-4960-A8ED-EEB276A2B550 |
 
-The host closure is verified. Native rootfs staging, `launchd` as PID 1, and SpringBoard runtime execution remain unverified until the offline payload is assembled and booted in the next stage.
+An independent rebuild reproduced the 8,233,418,752-byte image and its 4,096-byte header. The OS DMG digest covers the compressed file. The root policy needs the decoded window digest. Both hashes and the complete header SHA-256 appear in [the offline report](../reports/m7-20h392-offline-closure.json).
 
-## OwnerData seed
+The SystemOS dyld cache has one index, 42 subcaches and one symbols file. The audit checks UUIDs, mappings, file signatures and original module membership. It walks ARM64 load commands for launchd, dyld, launchd_cache_loader, runningboardd, backboardd and SpringBoard. Of 2,705 indexed images, 1,102 distinct cache images were visited. All required load commands resolved. The launchd graph contains 36 cached libraries plus the executable and dyld. Its sole missing weak import is libobjc-env.dylib. Runtime lookups such as dlopen remain untested.
 
-- `owner-data-20H392-32.cdr` was created from the verified 20H392 `private/var` tree after enforcing the measured `launchd` SHA-256.
-- Raw seed SHA-256 `53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4`.
-- Packed `DBRDISK1` seed `/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/owner-data-20H392-32.dbr` preserves the same logical SHA-256.
-- `seed-data-skip-setup.py --build=20H392 --no-auto-dim` produced `owner-data-20H392-skip.dbr` with packed SHA-256 `2df862a8a7dd25b4052679143ecd71bb88832269d718bdd81cec7ef4f86b11b4` and `LastSystemVersion=20H392` in the generated preferences.
+The detached launchd.plist signature passed host verification. The cache holds 532 launch daemons. The three selected jobs match their individual property lists and expected executable paths. Host codesign returned exit 1 for SpringBoard with `resource envelope is obsolete (custom omit rules)`. The binary CDHash occurs in the original static module. The complete host signature check stays open.
 
-## stage3-wave2 merge order
+Both 32 MiB OwnerData variants were decoded and mounted read-only. The base DBR reconstructs the raw seed exactly and has no LastSystemVersion preference. The previously transformed seed reports 20H392. The FAT fixture uses rootfs.hfs.
 
-Use the existing arm64 XNU series order and keep the closure artifacts external to the Git worktree. The relevant sequence is already:
+## Reproduce on macOS
 
-1. `offline-owner-boot-manifest.patch`
-2. `offline-owner-systemos-mount.patch`
-3. `zzy-native-gpu-addon-mount.patch`
-4. `zzy-staged-system-apps.patch`
-5. `zzyb-native-cryptex-os-view.patch`
+Use Python 3.11 or newer, Xcode command line tools and mtools. Run from this build worktree with sibling checkouts unixnu-src at 8542980d, xiahaor-unixnu-sagit at 2ae120f3, worktree-stage3-wave2 at 010a66e3 and worktree-stage3-sec at f44a22a2. Set `TREE` to the original tree directory of a successful source IOHID Stage 2 macOS build. Its compiler records and linker file list contain paths into that build. Set `BASE` to its artifact directory with manifest.json, payload.img, kernel.macho.adt and rootfs.hfs.
 
-The payload merge should then perform these offline-only steps.
+Use fresh output directories for each build. Set `OS_MOUNT` and `SYS_MOUNT` to the mount points reported by the two read-only attachments. Detach only the images attached for that run when finished.
 
-1. Reserve `/chosen/memory-map/TrustCache` and inject the supplied three-module `ValidTrustCaches` bundle as `EFI/UniXNU/Payloads/kernel.macho.trustcache`.
-2. Stage the verified `OS.dmg`, `Cryptex1,SystemOS.dmg`, root hash, and `owner-data-20H392-skip.dbr` into the stage3 payload assembly directory.
-3. Keep the dyld cache source in `Cryptex1,SystemOS`. Do not copy framework stubs into RAM-root as if they were executable framework implementations.
-4. Apply the 20H392 profile values for `os_volume_uuid`, `systemos_volume_uuid`, `trust_cache_sha256`, and `LastSystemVersion`.
-5. Run `patch-sagit-adt-security.py`, `build-stage3-storage-glue.py`, `check-stage3-closure.py --target-wave 2 --strict`, and `test-stage3-tools.py` before any device-facing action.
-6. Build an offline candidate with `STAGE3_WAVE2=1 STAGE1B_RAMROOT=1`. The acceptance target is native `launchd` PID 1 evidence from the candidate payload. No partition write is part of this merge.
+```sh
+EXT=/Volumes/BACKUP_A/sagit-20h392
+D="$EXT/offline-closure-20H392"
+W=../worktree-stage3-wave2
+KC=../artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed
+python3 -B tools/extract-20h392-ipsw-closure.py \
+  --ipsw "$EXT/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw" \
+  --destination "$D" --supplied-trustcache "$EXT/trustcache-20h392.bin"
+hdiutil attach -readonly -nobrowse "$D/OS.dmg"
+hdiutil attach -readonly -nobrowse "$D/Cryptex1,SystemOS.dmg"
+python3 -B tools/audit-20h392-userspace-closure.py \
+  --os-root "$OS_MOUNT" --system-cryptex-root "$SYS_MOUNT" \
+  --trust-cache "$D/ValidTrustCaches-supplied.bin" --report "$D/userspace-closure-report.json"
+python3 -B tools/stage-20h392-root.py --closure-dir "$D" --output-dir "$D/stage3-20H392"
+python3 -B tools/stage-20h392-root.py --verify-only --output-dir "$D/stage3-20H392"
+python3 -B tools/build-20h392-wave2-offline.py --tree "$TREE" --wave2 "$W" \
+  --kernelcache "$KC" --output-dir "$D/wave2-static"
+python3 -B tools/stage-20h392-wave2-payload.py --build "$D/wave2-static" \
+  --baseline "$BASE" --closure-dir "$D" --unixnu ../unixnu-src \
+  --donor ../xiahaor-unixnu-sagit --wave2 "$W" --output-dir "$D/wave2-20H392"
+python3 -B "$W/scripts/test-stage3-tools.py"
+python3 -B "$W/scripts/check-stage3-closure.py" --target-wave 2 --strict \
+  --kernel "$D/wave2-static/kernel.macho" --adt "$D/wave2-20H392/kernel.macho.adt" \
+  --manifest "$D/wave2-20H392/manifest.json"
+```
 
-The extraction, trust-cache validation, userspace audit, and OwnerData preparation are recorded in `reports/m7-20h392-offline-closure.json`.
+The audit exits successfully when it can produce the report. Inspect `status` and the individual codesign results for acceptance. Complete file inventories stay on the external volume.
+
+## What the Wave 2 build establishes
+
+1. A first prelink against the pinned 20H392 kernelcache supplies measured storage bindings. The original Stage 2 native kernel contains 11 duplicate IOStorageFamily classes with the Wave 2 roots.
+2. A second link substitutes one 16-symbol storage binding archive for libSourceStorage.a. It retains the source HID family and parser, the read-only Sagit UFS driver and the RAM block driver. A rebuilt startup object enables XNU_NATIVE_TRUST_CACHE. The final 17 components match all 14 roots and three expected dependencies. Both passes produce identical binding assembly.
+3. The AMFI early initializer uses stock address `0xfffffff0056f8320` and slide `-0x1000000`. The plan records `0xfffffff0046f8320`. The packed kernel contains consecutive calls to trust_cache_runtime_init and load_static_trust_cache.
+4. The host fixture adds the 16-byte TrustCache slot to the ADT, uses a fresh nonce for the structural check, injects the original bundle with the Wave 2 tool and reads back the four FAT files. The host compiles DarwinBoot AdtNode and ValidTrustCaches directly. The real bundle passes and a one-byte truncation fails. The loader checks structure. XNU and AMFI still decide which modules can load.
+5. The adjacent profile.toml combines the local 20H392 profile with the tracked M7 overlay. UniXNU version_env reads both owner UUIDs, raw hashes and the iOS 16.0 target. A fresh nonce and debug Mach-O metadata can change artifact hashes between builds.
+
+## Remaining runtime dependencies
+
+- The 896 MiB owned region has a 960 MiB configured ceiling. The 7.67 GiB SHNGROOT image needs a separate read-only backing store. The donor RootLayout.h parsed both real windows under a synthetic in-memory GPT entry named userdata. A synthetic unixnu-only entry returned `no userdata partition`. Changing a header byte produced manifest status 3. Current Sagit media exposes read-only LUN0. No physical geometry is specified by the overlay.
+- Root authentication needs an authorized policy, the matching block verification data, volume selection and a separate writable volatile Data volume. The IPSW root hashes and measured image digests alone establish input identity. The current host build has no verified native root mount.
+- The SystemOS mount has to precede the OS root's dependency on its shared cache. On 20H392 the OS link points to ../../private/preboot/Cryptexes/OS. The WebContentExtension.appex probe in zzyb-native-cryptex-os-view.patch is absent from these images. Use the versioned dyld cache and its UUIDs as the visibility check. The patch also assumes a Data mount and bindfs, and contains cache deletion operations outside this offline run.
+- The static IOAESAccelerator extraction verifies 181 slots and 22 bindings. The original Wave 2 build additionally needs matching live class metadata for SoftwareAES, a qualified PMGR provider and live security initialization. The upstream audit script pins a different stock kernelcache. No live metadata was synthesized. The FAT fixture is for host inspection only.

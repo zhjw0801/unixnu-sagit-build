@@ -1,532 +1,388 @@
 {
-  "report": "M7 20H392 offline closure and launchd seed",
-  "source": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392",
-  "closure": {
-    "report": "20H392 offline IPSW closure",
-    "ipsw": {
-      "path": "/Volumes/BACKUP_A/sagit-20h392/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw",
-      "sha256": "601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b",
-      "bytes": 6035280776,
-      "product_version": "16.7.16",
-      "product_build_version": "20H392",
-      "device_class": "d20ap",
-      "variant": "Customer Upgrade Install (IPSW)"
+  "report": "20H392 offline restore, root windows and Wave 2 host checks",
+  "ipsw": {
+    "sha256": "601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b",
+    "bytes": 6035280776,
+    "product_version": "16.7.16",
+    "product_build_version": "20H392",
+    "device_class": "d20ap",
+    "chip_id": 32789,
+    "board_id": 2,
+    "variant": "Customer Upgrade Install (IPSW)"
+  },
+  "entries": [
+    {
+      "name": "OS",
+      "member": "087-86684-044.dmg",
+      "bytes": 4601371757,
+      "sha256": "9317e9414fd6265bc9ef54d986241ccfddc1db8469f80d70c430e4684ddbdb5e",
+      "sha384": "632664f509236533a4be1c8a420694cf48a81c8e336f40fe7a18c3dc9a59a4c696d492025583b3e731f572b43bb7e9bc",
+      "sha384_match": true,
+      "file": "OS.dmg"
     },
-    "entries": [
+    {
+      "name": "Cryptex1,SystemOS",
+      "member": "087-86580-047.dmg",
+      "bytes": 2743074816,
+      "sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
+      "sha384": "124b623e2e6d7317988848edb83f91394898bbb4b4067bac8c0cb31ca0a92057748072d54ce3295eed7e308ce6fb80c3",
+      "sha384_match": true,
+      "file": "Cryptex1,SystemOS.dmg"
+    },
+    {
+      "name": "StaticTrustCache",
+      "member": "Firmware/087-86684-044.dmg.trustcache",
+      "bytes": 66145,
+      "sha256": "ce9298134bb6129fa3c4b05ea9e8c7c97d8d8b1b03c28ebb7611bb41dbed1e04",
+      "sha384": "af7b24e6a7072490421390d63f4366b0fc6a0dd016b97e3b03f39b0c08647c412c6bb79104869508a890695d989392dc",
+      "sha384_match": true,
+      "file": "StaticTrustCache.bin"
+    },
+    {
+      "name": "Cryptex1,SystemTrustCache",
+      "member": "Firmware/087-86580-047.dmg.trustcache",
+      "bytes": 1511,
+      "sha256": "7b4a5a0e3baa1d844e52618e7fb5e67457e0457c8aab9c487f1f164638319ab8",
+      "sha384": "b3a2c7ca0d99bbd45359769cf18634821f35be7f5ff42d6e77a49c7deb54f1ca62f6a212828c27d3888ff651855e9a61",
+      "sha384_match": true,
+      "file": "Cryptex1,SystemTrustCache.bin"
+    },
+    {
+      "name": "Cryptex1,AppTrustCache",
+      "member": "Firmware/087-86715-047.dmg.trustcache",
+      "bytes": 767,
+      "sha256": "4e5fc21a171e7fc0e05698c83b9c080307e7cf57a3e88b09cfe0b4e135674067",
+      "sha384": "a58d8b89f43b8f0eeb097dc554df95def3ea62692b3bd9b0aeda2b710a1203815f829f56ef14e1c993245c130247f0ca",
+      "sha384_match": true,
+      "file": "Cryptex1,AppTrustCache.bin"
+    },
+    {
+      "name": "SystemVolume",
+      "member": "Firmware/087-86684-044.dmg.root_hash",
+      "bytes": 229,
+      "sha256": "82777ea8886a3043a34848c9588909169250aaa093ced8974d7c255b885810fc",
+      "sha384": "f9b14c06904122bea2e2a416937711ad642b33705ccf3118643de282c9772734a2806f20a5a3fdf5fb3e3b00749615a7",
+      "sha384_match": true,
+      "file": "OS.root_hash"
+    },
+    {
+      "name": "Cryptex1,SystemVolume",
+      "member": "Firmware/087-86580-047.dmg.root_hash",
+      "bytes": 229,
+      "sha256": "6a2f1a006e706a6494a0601e751394e56f78075d2b090d94c4b1fd5ce16f664c",
+      "sha384": "60510d24f434332775587cab8b95a54075502fbb5859173fdbfe5720b040779da817fba097997e86ff4383f50f5cc0cc",
+      "sha384_match": true,
+      "file": "Cryptex1,SystemOS.root_hash"
+    }
+  ],
+  "two_module_bundle": {
+    "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537",
+    "module_count": 2,
+    "entry_count": 2815,
+    "bytes": 67620
+  },
+  "original_three_module_bundle": {
+    "sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+    "module_count": 3,
+    "entry_count": 2845,
+    "bytes": 68368,
+    "modules": [
       {
-        "name": "OS",
-        "member": "087-86684-044.dmg",
-        "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/OS.dmg",
-        "bytes": 4601371757,
-        "sha256": "9317e9414fd6265bc9ef54d986241ccfddc1db8469f80d70c430e4684ddbdb5e",
-        "sha384": "632664f509236533a4be1c8a420694cf48a81c8e336f40fe7a18c3dc9a59a4c696d492025583b3e731f572b43bb7e9bc",
-        "manifest_sha384": "632664f509236533a4be1c8a420694cf48a81c8e336f40fe7a18c3dc9a59a4c696d492025583b3e731f572b43bb7e9bc",
-        "sha384_match": true
+        "offset": 16,
+        "version": 2,
+        "uuid": "8e4a06b32a7a4486a1ade19b7d84e5f0",
+        "entry_count": 2754
       },
       {
-        "name": "Cryptex1,SystemOS",
-        "member": "087-86580-047.dmg",
-        "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/Cryptex1,SystemOS.dmg",
-        "bytes": 2743074816,
-        "sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
-        "sha384": "124b623e2e6d7317988848edb83f91394898bbb4b4067bac8c0cb31ca0a92057748072d54ce3295eed7e308ce6fb80c3",
-        "manifest_sha384": "124b623e2e6d7317988848edb83f91394898bbb4b4067bac8c0cb31ca0a92057748072d54ce3295eed7e308ce6fb80c3",
-        "sha384_match": true
+        "offset": 66136,
+        "version": 2,
+        "uuid": "398fba82d37c4898a06e7b99372609a8",
+        "entry_count": 61
       },
       {
-        "name": "StaticTrustCache",
-        "member": "Firmware/087-86684-044.dmg.trustcache",
-        "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/StaticTrustCache.bin",
-        "bytes": 66145,
-        "sha256": "ce9298134bb6129fa3c4b05ea9e8c7c97d8d8b1b03c28ebb7611bb41dbed1e04",
-        "sha384": "af7b24e6a7072490421390d63f4366b0fc6a0dd016b97e3b03f39b0c08647c412c6bb79104869508a890695d989392dc",
-        "manifest_sha384": "af7b24e6a7072490421390d63f4366b0fc6a0dd016b97e3b03f39b0c08647c412c6bb79104869508a890695d989392dc",
-        "sha384_match": true
-      },
-      {
-        "name": "Cryptex1,SystemTrustCache",
-        "member": "Firmware/087-86580-047.dmg.trustcache",
-        "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/Cryptex1,SystemTrustCache.bin",
-        "bytes": 1511,
-        "sha256": "7b4a5a0e3baa1d844e52618e7fb5e67457e0457c8aab9c487f1f164638319ab8",
-        "sha384": "b3a2c7ca0d99bbd45359769cf18634821f35be7f5ff42d6e77a49c7deb54f1ca62f6a212828c27d3888ff651855e9a61",
-        "manifest_sha384": "b3a2c7ca0d99bbd45359769cf18634821f35be7f5ff42d6e77a49c7deb54f1ca62f6a212828c27d3888ff651855e9a61",
-        "sha384_match": true
-      },
-      {
-        "name": "SystemVolume",
-        "member": "Firmware/087-86684-044.dmg.root_hash",
-        "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/Cryptex1,SystemOS.root_hash",
-        "bytes": 229,
-        "sha256": "82777ea8886a3043a34848c9588909169250aaa093ced8974d7c255b885810fc",
-        "sha384": "f9b14c06904122bea2e2a416937711ad642b33705ccf3118643de282c9772734a2806f20a5a3fdf5fb3e3b00749615a7",
-        "manifest_sha384": "f9b14c06904122bea2e2a416937711ad642b33705ccf3118643de282c9772734a2806f20a5a3fdf5fb3e3b00749615a7",
-        "sha384_match": true
+        "offset": 67624,
+        "version": 2,
+        "uuid": "e80bce1c547f45a0bafe9704a557ce85",
+        "entry_count": 30
       }
     ],
-    "valid_trust_caches": {
-      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/ValidTrustCaches.bin",
-      "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537",
-      "bytes": 67620,
-      "module_count": 2,
-      "entry_count": 2815,
-      "modules": [
-        {
-          "name": "StaticTrustCache",
-          "bytes": 66120,
-          "entries": 2754
-        },
-        {
-          "name": "Cryptex1,SystemTrustCache",
-          "bytes": 1488,
-          "entries": 61
-        }
-      ]
-    },
-    "supplied_valid_trust_caches": {
-      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/ValidTrustCaches-supplied.bin",
-      "sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
-      "bytes": 68368,
-      "module_count": 3,
-      "entry_count": 2845,
-      "modules": [
-        {
-          "offset": 16,
-          "version": 2,
-          "uuid": "8e4a06b32a7a4486a1ade19b7d84e5f0",
-          "entry_count": 2754
-        },
-        {
-          "offset": 66136,
-          "version": 2,
-          "uuid": "398fba82d37c4898a06e7b99372609a8",
-          "entry_count": 61
-        },
-        {
-          "offset": 67624,
-          "version": 2,
-          "uuid": "e80bce1c547f45a0bafe9704a557ce85",
-          "entry_count": 30
-        }
-      ],
-      "selected_for_merge": true
-    },
-    "closure": {
-      "os_volume": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/OS.dmg",
-      "system_cryptex_volume": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/Cryptex1,SystemOS.dmg",
-      "dyld_shared_cache_location": "Cryptex1,SystemOS.dmg/System/Library/Caches/com.apple.dyld",
-      "trust_cache_bundle": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/ValidTrustCaches.bin",
-      "native_launchd_pid1": "not executed; offline extraction only",
-      "real_device_written": false
-    }
+    "selected_for_merge": true
   },
-  "userspace": {
-    "report": "20H392 mounted native userspace closure",
-    "build": "20H392",
-    "ios": "16.7.16",
-    "os_root": "/Volumes/SydneyUpdate20H392.D20D201OS",
-    "system_cryptex_root": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex",
-    "binaries": {
-      "launchd": {
-        "path": "/Volumes/SydneyUpdate20H392.D20D201OS/sbin/launchd",
-        "bytes": 541600,
-        "sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c",
-        "dependencies": [
-          "/usr/lib/libSystem.B.dylib",
-          "/usr/lib/libobjc.A.dylib"
-        ],
-        "arch": "arm64"
+  "shngroot_v1": {
+    "image_bytes": 8233418752,
+    "windows": [
+      {
+        "name": "OS",
+        "offset": 1048576,
+        "size": 5488281088,
+        "sha256": "a0b777b7b494ac26ebf65e2afd1a05bf44d8cd3bc5932ae6a8ece9411fd19d62",
+        "dmg_sha256": "9317e9414fd6265bc9ef54d986241ccfddc1db8469f80d70c430e4684ddbdb5e",
+        "volume_uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE"
       },
-      "backboardd": {
-        "path": "/Volumes/SydneyUpdate20H392.D20D201OS/usr/libexec/backboardd",
-        "bytes": 1184848,
-        "sha256": "7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c",
-        "dependencies": [
-          "/System/Library/PrivateFrameworks/StudyLog.framework/StudyLog",
-          "/usr/appleinternal/lib/liblinkguard.dylib",
-          "/System/Library/PrivateFrameworks/ButtonResolver.framework/ButtonResolver",
-          "/System/Library/PrivateFrameworks/Haptics.framework/Haptics",
-          "/System/Library/PrivateFrameworks/BiometricKit.framework/BiometricKit",
-          "/System/Library/PrivateFrameworks/CarKit.framework/CarKit",
-          "/usr/lib/libsp.dylib",
-          "/System/Library/PrivateFrameworks/CrashReporterSupport.framework/CrashReporterSupport",
-          "/usr/lib/liblockdown.dylib",
-          "/System/Library/PrivateFrameworks/IOMobileFramebuffer.framework/IOMobileFramebuffer",
-          "/System/Library/PrivateFrameworks/HangTracer.framework/HangTracer",
-          "/System/Library/PrivateFrameworks/WatchdogClient.framework/WatchdogClient",
-          "/System/Library/PrivateFrameworks/CoreAccessories.framework/CoreAccessories",
-          "/System/Library/PrivateFrameworks/SystemWake.framework/SystemWake",
-          "/System/Library/PrivateFrameworks/RunningBoardServices.framework/RunningBoardServices",
-          "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
-          "/System/Library/PrivateFrameworks/BackBoardHIDEventFoundation.framework/BackBoardHIDEventFoundation",
-          "/System/Library/PrivateFrameworks/BackBoardHIDEventProcessors.framework/BackBoardHIDEventProcessors",
-          "/System/Library/PrivateFrameworks/BoardServices.framework/BoardServices",
-          "/System/Library/Frameworks/Metal.framework/Metal",
-          "/System/Library/PrivateFrameworks/AggregateDictionary.framework/AggregateDictionary",
-          "/System/Library/Frameworks/AVFoundation.framework/AVFoundation",
-          "/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices",
-          "/System/Library/PrivateFrameworks/BaseBoard.framework/BaseBoard",
-          "/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness",
-          "/System/Library/PrivateFrameworks/CoreAnalytics.framework/CoreAnalytics",
-          "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
-          "/System/Library/Frameworks/CoreMotion.framework/CoreMotion",
-          "/System/Library/Frameworks/CoreText.framework/CoreText",
-          "/System/Library/PrivateFrameworks/DataMigration.framework/DataMigration",
-          "/System/Library/Frameworks/Foundation.framework/Foundation",
-          "/System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices",
-          "/System/Library/Frameworks/ImageIO.framework/ImageIO",
-          "/System/Library/Frameworks/CoreServices.framework/CoreServices",
-          "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
-          "/System/Library/Frameworks/IOSurface.framework/IOSurface",
-          "/usr/lib/libAccessibility.dylib",
-          "/usr/lib/libMobileGestalt.dylib",
-          "/System/Library/PrivateFrameworks/ProgressUI.framework/ProgressUI",
-          "/System/Library/Frameworks/Security.framework/Security",
-          "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration",
-          "/usr/lib/libobjc.A.dylib",
-          "/usr/lib/libc++.1.dylib",
-          "/usr/lib/libSystem.B.dylib",
-          "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-          "/System/Library/PrivateFrameworks/SoftLinking.framework/SoftLinking"
-        ],
-        "arch": "arm64"
-      },
-      "SpringBoard": {
-        "path": "/Volumes/SydneyUpdate20H392.D20D201OS/System/Library/CoreServices/SpringBoard.app/SpringBoard",
-        "bytes": 112960,
-        "sha256": "ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475",
-        "dependencies": [
-          "/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard",
-          "/System/Library/Frameworks/Foundation.framework/Foundation",
-          "/usr/lib/libobjc.A.dylib",
-          "/usr/lib/libSystem.B.dylib"
-        ],
-        "arch": "arm64"
+      {
+        "name": "SystemOS",
+        "offset": 5490343936,
+        "size": 2743074816,
+        "sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
+        "dmg_sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
+        "volume_uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550"
       }
-    },
-    "dyld_shared_cache": {
-      "root": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld",
-      "file_count": 44,
-      "total_bytes": 3329294336,
-      "files": [
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
-          "bytes": 393216,
-          "sha256": "64d392d818ad12cc34bd9a79ba935c1831b0f29a11cda6a0c1a1c379220bb2c1"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.01",
-          "bytes": 114622464,
-          "sha256": "098f3eb0d44174fcaeefc6390f4b70c3ce3648b5d6fbfb51f951bf8adfd2c303"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.02",
-          "bytes": 98304,
-          "sha256": "cc75eae2f8c79dc33aa7b42f0fc3ec49086af8478f92ab381c1e310fdd1e2ec4"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.03",
-          "bytes": 115769344,
-          "sha256": "a19049e502898a225f65a5ac9451bce9cd892e4e0befc3127ad5c5af6a927ba6"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.04",
-          "bytes": 180224,
-          "sha256": "9a490247a3e67aaefe3c2b21f734ae6cc63593c1af79828a574f208c524a3e97"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.05",
-          "bytes": 114540544,
-          "sha256": "89051b739f6b7a47299697086e2a8c3a836368071ed44cc2ac049ddbdceb8c73"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.06",
-          "bytes": 376832,
-          "sha256": "4cadea1ab2fb8f330ac0967b53d949e1b880714d81666dc1eb4f893fda52e973"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07",
-          "bytes": 115408896,
-          "sha256": "4086babaf98d16b463113e11c58153aa8f52a809722086be40b9161c004dc19b"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.08",
-          "bytes": 278528,
-          "sha256": "225374e99ff783b30bc544a4a96165b454f121e88e678b383985f6c396858aff"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.09",
-          "bytes": 115752960,
-          "sha256": "918a58e09bf8ac15af7d7d7505ad61a15d414147494b11ecd4975a85a43855db"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.10",
-          "bytes": 409600,
-          "sha256": "b3ef84ff18cec39f350ba25f0bf25a8563b1e7611d9893587f067f245b9ef8f3"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.11",
-          "bytes": 115818496,
-          "sha256": "66feeb673a32eb5ea746911bc5b04a8755f774a0592106d01d4b9120c7d28ce8"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.12",
-          "bytes": 393216,
-          "sha256": "433973d097cdab3610a6de8e74328c27076290818e3993d72896f1a20fa6c37a"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.13",
-          "bytes": 107970560,
-          "sha256": "15aa076b6efd8aefa867edd9318ba90cdb40b5241ee38a727937cc4ef30cb040"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.14",
-          "bytes": 409600,
-          "sha256": "911db17150a8e9282b6020b521d57ae6506de3081224feba0d7479dea7d76d32"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.15",
-          "bytes": 115097600,
-          "sha256": "2249e3262633805b879242c0e6f2683ec0dac1a02b0e19e67adb1a27679ef70b"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.16",
-          "bytes": 458752,
-          "sha256": "7010161f3d94f28d2957940714ef1567fdb8f54cc1bc5d28800c64f87359a377"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.17",
-          "bytes": 97419264,
-          "sha256": "dd9b3c77d79f56ba14f341a5442ccf4436b003e0f5e997812b7ebf90a557af06"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.18",
-          "bytes": 376832,
-          "sha256": "5d9adb6e3c0beac6eb9c099a3cd4df9b475748f848f557e048e5bb2cf3ff44d5"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.19",
-          "bytes": 107610112,
-          "sha256": "bfaeb14c53e4b0235cc32ccc67a4667187615ddb612619ce01ba2048f934070a"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.20",
-          "bytes": 262144,
-          "sha256": "93c2896f1d1d736ff1641b0949fd1057b51a712b03c4a89fd1f2cb20d54a317a"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.21",
-          "bytes": 115130368,
-          "sha256": "9ef5c39922f1e1b35cee107aedd55f99b8873fc6950350e9d597b289d1672a8e"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.22",
-          "bytes": 442368,
-          "sha256": "6ea065a93aea8dd6bf66e1e4c521903291f87516c2f4cc1c4847e03beb216e38"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.23",
-          "bytes": 115015680,
-          "sha256": "52d032331f203ed6824d9aefa0441c36c609f591c59f1d5a21d1ccbc851e4ad7"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.24",
-          "bytes": 507904,
-          "sha256": "8650723427a4bfe7280e97ed6797adaacf8b271a109d304c8b1f5cd9fc2df098"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.25",
-          "bytes": 83607552,
-          "sha256": "32690a6d441435f3f687935d3cca046482da97d3a2e90c8bf40361c78543ce70"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.26",
-          "bytes": 245760,
-          "sha256": "3b9c72a69fca24dcc894e78db4a236b87b83e4ade62a55923f76c1364a225aa0"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.27.dylddata",
-          "bytes": 187105280,
-          "sha256": "75f3a6cd6e4e587bc27211cc775f0fcaff4bec63a6f5219751d2f8284cd2a2d7"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.28.dyldlinkedit",
-          "bytes": 19906560,
-          "sha256": "138224533df04a03d40e32fdb2de054451a0cb1c00a357f0383a27149a01a557"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.29",
-          "bytes": 115539968,
-          "sha256": "a87f32d1f8fcc28a74b72b11efc48cc91509feae8d4218a86aada3b072e13eb1"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.30",
-          "bytes": 507904,
-          "sha256": "f041263b23eb0d1df33257abc7a7d8b932e70a73e5d19ec8daffbdef64309c36"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.31",
-          "bytes": 103038976,
-          "sha256": "d4f8dd0329c9ecc973ef0d50d4eca347515e8dcc632c3504fb74842e98815e29"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.32",
-          "bytes": 573440,
-          "sha256": "f4c8eff884a217c6935a10bc7fe976f03583cd422c843c78fdacee83966354d5"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.33",
-          "bytes": 115916800,
-          "sha256": "d7bb0e5936f9d697fcf8a0849d682300147278a9fa6c2dcf04873f6664a747ac"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.34",
-          "bytes": 638976,
-          "sha256": "33b988701995a88fedbb531dd100bc26cb42e260c3965b49077afff94ab210d8"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.35",
-          "bytes": 115671040,
-          "sha256": "9580ad5e88b013eca08cbfeb10903c735da9f2c1a2ff64f8594040c852791173"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.36",
-          "bytes": 491520,
-          "sha256": "ca73451a9ebb0f4d1150e4f4781e9f105d5132a6e648d16e1ea3e85ad76ba2e7"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.37",
-          "bytes": 114475008,
-          "sha256": "9e34ee2e4ce4798208016ad666e951390499b8847e070f46f7ba2f15b632897b"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.38",
-          "bytes": 573440,
-          "sha256": "7024376b8fcb2943048b63da72ea4191b5fc472c6807735b7ae22dc079291c41"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.39",
-          "bytes": 87343104,
-          "sha256": "65872ebfee8a97b8290d0004e98fcc715d2bdfdd5f6159ebdfe460481759b358"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.40",
-          "bytes": 557056,
-          "sha256": "9c45901ac9a66a34c7b7a5b690308ae4c602ef7cf59b9cb28389ddb03f8ce56c"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.41.dylddata",
-          "bytes": 102432768,
-          "sha256": "8593eb67c280aeae9c602e59b0df3d8e36a79b4cd436bd8174afd60badc82609"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.42.dyldlinkedit",
-          "bytes": 333905920,
-          "sha256": "076f14dd5639880d585c39ab20e29514b95a657344664037a3aa6fa89fd189b5"
-        },
-        {
-          "path": "/Volumes/SydneyUpdate20H392.D20D201SystemCryptex/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.symbols",
-          "bytes": 592019456,
-          "sha256": "7b8b1835917552ccbd43278fdec8facc1612eb0a584521ef8c44d89768821a40"
-        }
-      ],
-      "implementation_location": "Cryptex1,SystemOS"
-    },
-    "dependency_closure": {
-      "declared_system_dependencies": [
-        "/System/Library/Frameworks/AVFoundation.framework/AVFoundation",
-        "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation",
-        "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics",
-        "/System/Library/Frameworks/CoreMotion.framework/CoreMotion",
-        "/System/Library/Frameworks/CoreServices.framework/CoreServices",
-        "/System/Library/Frameworks/CoreText.framework/CoreText",
-        "/System/Library/Frameworks/Foundation.framework/Foundation",
-        "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
-        "/System/Library/Frameworks/IOSurface.framework/IOSurface",
-        "/System/Library/Frameworks/ImageIO.framework/ImageIO",
-        "/System/Library/Frameworks/Metal.framework/Metal",
-        "/System/Library/Frameworks/QuartzCore.framework/QuartzCore",
-        "/System/Library/Frameworks/Security.framework/Security",
-        "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration",
-        "/System/Library/PrivateFrameworks/AggregateDictionary.framework/AggregateDictionary",
-        "/System/Library/PrivateFrameworks/BackBoardHIDEventFoundation.framework/BackBoardHIDEventFoundation",
-        "/System/Library/PrivateFrameworks/BackBoardHIDEventProcessors.framework/BackBoardHIDEventProcessors",
-        "/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices",
-        "/System/Library/PrivateFrameworks/BaseBoard.framework/BaseBoard",
-        "/System/Library/PrivateFrameworks/BiometricKit.framework/BiometricKit",
-        "/System/Library/PrivateFrameworks/BoardServices.framework/BoardServices",
-        "/System/Library/PrivateFrameworks/ButtonResolver.framework/ButtonResolver",
-        "/System/Library/PrivateFrameworks/CarKit.framework/CarKit",
-        "/System/Library/PrivateFrameworks/CoreAccessories.framework/CoreAccessories",
-        "/System/Library/PrivateFrameworks/CoreAnalytics.framework/CoreAnalytics",
-        "/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness",
-        "/System/Library/PrivateFrameworks/CrashReporterSupport.framework/CrashReporterSupport",
-        "/System/Library/PrivateFrameworks/DataMigration.framework/DataMigration",
-        "/System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices",
-        "/System/Library/PrivateFrameworks/HangTracer.framework/HangTracer",
-        "/System/Library/PrivateFrameworks/Haptics.framework/Haptics",
-        "/System/Library/PrivateFrameworks/IOMobileFramebuffer.framework/IOMobileFramebuffer",
-        "/System/Library/PrivateFrameworks/ProgressUI.framework/ProgressUI",
-        "/System/Library/PrivateFrameworks/RunningBoardServices.framework/RunningBoardServices",
-        "/System/Library/PrivateFrameworks/SoftLinking.framework/SoftLinking",
-        "/System/Library/PrivateFrameworks/SpringBoard.framework/SpringBoard",
-        "/System/Library/PrivateFrameworks/StudyLog.framework/StudyLog",
-        "/System/Library/PrivateFrameworks/SystemWake.framework/SystemWake",
-        "/System/Library/PrivateFrameworks/WatchdogClient.framework/WatchdogClient",
-        "/usr/lib/libAccessibility.dylib",
-        "/usr/lib/libMobileGestalt.dylib",
-        "/usr/lib/libSystem.B.dylib",
-        "/usr/lib/libc++.1.dylib",
-        "/usr/lib/liblockdown.dylib",
-        "/usr/lib/libobjc.A.dylib",
-        "/usr/lib/libsp.dylib"
-      ],
-      "framework_implementation_location": "Cryptex1,SystemOS dyld_shared_cache",
-      "main_volume_has_native_framework_macho": false,
-      "dyld_cache_present": true
-    },
-    "status": {
-      "host_closure_verified": true,
-      "native_rootfs_staged": false,
-      "native_launchd_pid1_verified": false,
-      "springboard_runtime_verified": false,
-      "real_device_written": false
-    }
+    ],
+    "image_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+    "manifest_sha256": "5b432d6cfbf7c68f5ebaf591287e736f00299fe1bf0187c2f175b7cc98d799d6",
+    "verified_readback": true,
+    "device_write": false,
+    "native_launchd_pid1": false
   },
-  "owner_data": {
-    "build": "20H392",
-    "source_os": "/Volumes/SydneyUpdate20H392.D20D201OS",
-    "launchd_sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c",
-    "image": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/owner-data-20H392-32.cdr",
-    "bytes": 33554432,
-    "sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
-    "source_regular_files": 36,
-    "source_regular_bytes": 589907,
-    "guest_mutable": true,
-    "last_system_version": "20H392",
-    "native_launchd_pid1_verified": false,
-    "real_device_written": false
-  },
-  "owner_data_skip_setup": {
-    "base_sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
-    "output": {
+  "owner_data_readback": {
+    "owner-data-20H392-32": {
+      "bytes": 33554432,
+      "sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
+      "encoded_bytes": 966736,
+      "encoded_sha256": "b578ace1f6667e40da9fa6206f51b054140e923dae00e10c7ddaba3ea6df79e4",
+      "packed": true,
+      "last_system_version": null,
+      "volume_uuid": "F2E4D24D-E80C-4629-9BDA-A8FED1557B59"
+    },
+    "owner-data-20H392-skip": {
       "bytes": 33554432,
       "sha256": "cad54370cbbc94231794fc9742081ab28ff7af0ebc84689ca63d97b2d377e26b",
       "encoded_bytes": 1097808,
       "encoded_sha256": "2df862a8a7dd25b4052679143ecd71bb88832269d718bdd81cec7ef4f86b11b4",
-      "packed": true
-    },
-    "preferences": [
-      "com.apple.migration",
-      "com.apple.springboard",
-      "com.apple.purplebuddy",
-      "com.apple.purplebuddy.notbackedup",
-      "com.apple.managedconfiguration.notbackedup"
-    ],
-    "no_auto_dim": true,
-    "build": "20H392",
-    "source": "github.com/dipa-studio/ios-sweet tools/sweet-root-tweaks.py"
+      "packed": true,
+      "last_system_version": "20H392",
+      "volume_uuid": "F2E4D24D-E80C-4629-9BDA-A8FED1557B59"
+    }
   },
-  "stage3_tool_tests": "ALL STAGE 3 TOOL TESTS PASSED",
-  "real_device_written": false
-}\n
+  "executables": {
+    "launchd": {
+      "sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c",
+      "cdhash": "b65c36c9f5b287a6a8f5ca83d9427fb55ef04f4e",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 36,
+        "missing_required": [],
+        "missing_weak": [
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "dyld": {
+      "sha256": "5806834564fe6462ae981d0915d612b1eb2f6f168822b5d278bee56254933757",
+      "cdhash": "684d847c40e6e873eeaec693011d4d997a869d2a",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": null,
+      "closure": {
+        "cache_images": 0,
+        "missing_required": [],
+        "missing_weak": []
+      }
+    },
+    "launchd_cache_loader": {
+      "sha256": "e1f0b581b73222465a36778af0c3260d7f52ab0e24c374b9111c599830b1e00f",
+      "cdhash": "24edfda4520d9f9b246a0c6c91facbd9f0954a38",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 173,
+        "missing_required": [],
+        "missing_weak": [
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "runningboardd": {
+      "sha256": "f10b5614d269c8a8d2b2fe50604998ee57a6f9a428aab543d0973af23f1f3a9f",
+      "cdhash": "3227a20ff63924eca408a736db27e883d966f493",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 313,
+        "missing_required": [],
+        "missing_weak": [
+          "/System/Library/PrivateFrameworks/Darwinup.framework/Darwinup",
+          "/System/Library/PrivateFrameworks/MLCompilerRuntime.framework/MLCompilerRuntime",
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "backboardd": {
+      "sha256": "7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c",
+      "cdhash": "89e6328541c2e37522d90fa4a693c746825b22a8",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 299,
+        "missing_required": [],
+        "missing_weak": [
+          "/System/Library/PrivateFrameworks/Darwinup.framework/Darwinup",
+          "/System/Library/PrivateFrameworks/MLCompilerRuntime.framework/MLCompilerRuntime",
+          "/usr/appleinternal/lib/liblinkguard.dylib",
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "SpringBoard": {
+      "sha256": "ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475",
+      "cdhash": "ea637d6bde7ac2fcdb20b8403d7fdc10e15f206e",
+      "trust_module": 0,
+      "codesign_exit": 1,
+      "codesign_detail": "SpringBoard: resource envelope is obsolete (custom omit rules)",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 1095,
+        "missing_required": [],
+        "missing_weak": [
+          "/System/Library/PrivateFrameworks/Darwinup.framework/Darwinup",
+          "/System/Library/PrivateFrameworks/MLCompilerRuntime.framework/MLCompilerRuntime",
+          "/usr/appleinternal/lib/liblinkguard.dylib",
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    }
+  },
+  "launchd_cache": {
+    "job_count": 532,
+    "jobs": {
+      "backboardd": {
+        "label": "com.apple.backboardd",
+        "path": "/usr/libexec/backboardd",
+        "mach_services": 18
+      },
+      "runningboardd": {
+        "label": "com.apple.runningboardd",
+        "path": "/usr/libexec/runningboardd",
+        "mach_services": 3
+      },
+      "SpringBoard": {
+        "label": "com.apple.SpringBoard",
+        "path": "/System/Library/CoreServices/SpringBoard.app/SpringBoard",
+        "mach_services": 33
+      }
+    },
+    "sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+    "signature_sha256": "e0493ef2eb7ddda73621bd07f0a233d6ba2c625952b1a79aafc9e125d08cb9a1",
+    "cdhash": "0929c21f782ca30589264a21a24be6ec19bdaecf",
+    "trust_module": 0,
+    "codesign_exit": 0,
+    "codesign_detail": ""
+  },
+  "dyld": {
+    "image_count": 2705,
+    "file_count": 44,
+    "total_bytes": 3329294336,
+    "implementation_location": "Cryptex1,SystemOS"
+  },
+  "cryptex_view": {
+    "os_link_target": "../../private/preboot/Cryptexes/OS",
+    "systemos_probe": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+    "zzyb_extension_probe_in_systemos": false,
+    "runtime_mount_verified": false
+  },
+  "dependency_closure": {
+    "scope": "arm64 LC_LOAD_DYLINKER and recursive load, weak, reexport, upward and lazy dylib commands",
+    "unique_cached_images_visited": 1102,
+    "missing_required": [],
+    "host_codesign_failures": [
+      "SpringBoard"
+    ]
+  },
+  "status": {
+    "host_closure_verified": false,
+    "static_dependencies_resolved": true,
+    "launchd_inputs_verified": true,
+    "native_rootfs_staged": false,
+    "native_launchd_pid1_verified": false,
+    "springboard_runtime_verified": false,
+    "real_device_written": false
+  },
+  "wave2_baselines": {
+    "unixnu": "8542980d",
+    "stage3_wave2": "010a66e3",
+    "stage3_sec": "f44a22a2",
+    "donor": "2ae120f3",
+    "source_iohid": "8aa95cf"
+  },
+  "wave2_build": {
+    "status": "static-prelink-complete",
+    "runtime_qualified": false,
+    "authorization_qualified": false,
+    "candidate_sha256": "69acd5034159a4e0fb888db0b0e266cfe15745c31e748fc292c39d1e3c5fe80d",
+    "kernelcache_sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71",
+    "diagnostic_candidate_sha256": "8bfb5bea6f81d12864835f178dd748f2797e8a4f2c3d3eb7303bb768b9d710f0",
+    "early_security_initializers": {
+      "com.apple.driver.AppleMobileFileIntegrity": "0xfffffff0046f8320"
+    },
+    "component_count": 17,
+    "storage_glue_byte_identical": true,
+    "storage_glue_original_bindings_sha256": "d549d065ad136176c1cfc5b2868a9beb91c1fcd8870ee1a859085e5d6760b390",
+    "aes_runtime_audit_performed": false
+  },
+  "wave2_static_check": {
+    "gate_ok": true,
+    "target_wave": 2,
+    "prelink_kext_count": 17,
+    "missing_dependencies": [],
+    "lib_source_storage_duplicate_classes": [],
+    "duplicate_bundles": [],
+    "blockers": [],
+    "forbidden_boot_args_hits": []
+  },
+  "wave2_transport": {
+    "scope": "offline Wave 2 FAT16 transport with HFS RAM test root",
+    "boot_args": "-v -enable_kprintf_spam debug=0x14e sagit_wdt=31 rd=md0 armcpu-skip-gic=1 sagit_ufs_probe=1 sagit_input_probe=1 sagit_disp_probe=2 sagit_hid_publish=1 sagit_ufs_media=1 sagit_fb_sample=1 sagit_qup5_clk_enable=1 sagit_touch_release_reset=1 sagit_touch_configure=1",
+    "payload_sha256": "d2a9f685b06601dcbf3147224b5c3cc30126c3300073ca760e3d222230f76252",
+    "prelink_sha256": "69acd5034159a4e0fb888db0b0e266cfe15745c31e748fc292c39d1e3c5fe80d",
+    "readback_sha256": {
+      "kernel.macho": "90301a56bfd42acbdfe3c34a6e51fa78061bbe4bc74b508c0676042e90e8a623",
+      "kernel.macho.adt": "169a3d955526c31175ab04782cadde7a9341d55aecc03d87a4c3b235fe59274f",
+      "root.img": "701a3983c2dd267e314ced6d1af72d4045eaaa6ca9a8004cdb1c2f18c130eccc",
+      "kernel.macho.trustcache": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d"
+    },
+    "profile_sha256": "381b1afce45a70eeab3f8157c46078bafb61d885067456935b418ab2e9aa0e0f",
+    "darwinboot_host": {
+      "owned_bytes": 939524096,
+      "ramdisk_offset": 11344,
+      "trust_offset": 11396,
+      "valid_trust_caches": true,
+      "rejected_truncation": true
+    },
+    "startup_calls": [
+      {
+        "call": "0xfffffff007a08a3c",
+        "function": "_trust_cache_runtime_init",
+        "target": "0xfffffff0077218e8"
+      },
+      {
+        "call": "0xfffffff007a08a40",
+        "function": "_load_static_trust_cache",
+        "target": "0xfffffff007722064"
+      }
+    ],
+    "device_boot_qualified": false,
+    "trust_cache_runtime_verified": false,
+    "apfs_root_mounted": false,
+    "native_launchd_pid1_verified": false,
+    "springboard_runtime_verified": false
+  },
+  "root_layout_host_probe": {
+    "driver": "NativeUfs/RootLayout.h",
+    "source": "donor",
+    "synthetic_gpt": true,
+    "real_shngroot_header": true,
+    "userdata_windows": 2,
+    "unixnu_only": "no userdata partition",
+    "altered_header_status": 3
+  }
+}
