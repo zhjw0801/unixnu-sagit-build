@@ -69,8 +69,9 @@ class Mappings:
 
 
 class ViewCheck:
-    def __init__(self, targets, mapped=False):
+    def __init__(self, targets, mapped=False, code_pages=None):
         self.mapped = Mappings() if mapped else None
+        self.code_pages = code_pages
         self.targets = targets
         self.volumes = ("OS", "SystemOS")
         self.disks = {}
@@ -121,6 +122,9 @@ class ViewCheck:
               "missing read-only check or bad file order")
         path = sorted(self.targets[name])[index]
         size, expected = self.targets[name][path]
+        if kind == 10 and self.code_pages:
+            self.code_pages.accept(path, size, value, digest)
+            return
         if kind == 9 and self.mapped:
             check(self.mapped.offset == value < size, "bad mapped window progress")
             return
@@ -262,6 +266,8 @@ class ViewCheck:
         check(ids == {real_uid: 501, effective_uid: 501}, "kernel did not return UID and EUID 501")
         file_sizes = [item["bytes"] for files in self.files.values() for item in files.values()]
         extra = {"mappings": self.mapped.report(read, symbols, file_sizes)} if self.mapped else {}
+        if self.code_pages:
+            extra["code_pages"] = self.code_pages.report()
         return {"reader_pid": self.reader_pid, "uid": self.uid, "euid": ids[effective_uid], **extra,
                 "filesystem": "sagitapfs", "logical_bytes": sum(file_sizes), "file_count": len(file_sizes),
                 "boundary_preads": sum(size >= 65544 for size in file_sizes),

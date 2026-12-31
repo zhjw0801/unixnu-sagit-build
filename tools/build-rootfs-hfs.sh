@@ -3,10 +3,13 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ $# != 1 && ( $# != 3 || ( "${2:-}" != --qemu-view && "${2:-}" != --qemu-mapped ) ) ]]; then
-  echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view|--qemu-mapped HEADER_DIR]" >&2
-  exit 2
-fi
+case "$#:${2:-}" in
+  1:|3:--qemu-view|3:--qemu-mapped|3:--qemu-code-pages) ;;
+  *)
+    echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view|--qemu-mapped|--qemu-code-pages HEADER_DIR]" >&2
+    exit 2
+    ;;
+esac
 VIEW_HEADERS="${3:-}"
 : "${DONOR:?Set DONOR to the Sagit donor checkout}"
 OS="$(uname -s)"
@@ -142,7 +145,8 @@ done
 if [[ -n "$VIEW_HEADERS" ]]; then
   [[ "$OS" == Darwin && -f "$VIEW_HEADERS/FileTargets.hpp" ]] || exit 2
   view_flags=()
-  [[ "$2" != --qemu-mapped ]] || view_flags+=(-DSAGIT_MAPPED_FILES=1)
+  [[ "$2" == --qemu-view ]] || view_flags+=(-DSAGIT_MAPPED_FILES=1)
+  [[ "$2" != --qemu-code-pages ]] || view_flags+=(-DSAGIT_CODE_PAGES=1)
   "$CLANG" -target arm64-apple-ios16.0 -march=armv8.2-a+crypto -ffreestanding \
     -fno-builtin -fno-stack-protector -O2 -I"$VIEW_HEADERS" \
     ${view_flags[@]+"${view_flags[@]}"} \

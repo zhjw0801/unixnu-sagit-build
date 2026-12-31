@@ -307,16 +307,20 @@ def build(args):
     if args.dev_init:
         root = dev / "rootfs.hfs"
         view_flag = "--qemu-mapped" if args.mapped else "--qemu-view"
+        if args.code_pages:
+            view_flag = "--qemu-code-pages"
         options = [view_flag, dev] if args.view else []
         subprocess.run(["bash", HERE.parent / "build-rootfs-hfs.sh", root, *options], check=True,
                        env=dict(os.environ, DONOR=str(args.donor), SOURCE_DATE_EPOCH="1798543163"))
-        root_sha = ram_init.root_digest(args.view, args.mapped)
+        root_sha = ram_init.root_digest(args.view, args.mapped, args.code_pages)
         check(sha(root) == root_sha, "unexpected development HFS root")
         fixture.update(root_sha256=root_sha, pan_native_sha256=pan_native)
         if args.view:
             fixture["view_manifest_sha256"] = file_targets.FILES_SHA256
         if args.mapped:
             fixture["mapped_files"] = True
+        if args.code_pages:
+            fixture["code_pages"] = True
         result = {"dev-init": fixture, "transport_archive_sha256": sha(archive), "source_sha256": VIRTIO_SHA,
                   "runtime_qualified": False}
         (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -367,6 +371,7 @@ def main():
     parser.add_argument("--dev-init", action="store_true", help="build the native PAN development HFS test")
     parser.add_argument("--view", action="store_true", help="mount APFS as restricted data volumes under dev-init")
     parser.add_argument("--mapped", action="store_true", help="compare read and read-only mmap for all view files")
+    parser.add_argument("--code-pages", action="store_true", help="compare mapped pages with original CodeDirectories")
     parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
     parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
                         help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
@@ -378,6 +383,8 @@ def main():
         parser.error("--view requires --dev-init")
     if args.mapped and not args.view:
         parser.error("--mapped requires --view")
+    if args.code_pages and not args.mapped:
+        parser.error("--code-pages requires --mapped")
     if args.dev_init and (args.files or args.event_source):
         parser.error("--dev-init uses a separate PAN build tree and root")
     if args.touch_trace and not args.event_source:

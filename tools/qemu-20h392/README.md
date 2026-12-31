@@ -296,3 +296,28 @@ covers 52 files and 234 mapping windows. The two full scans produced
 the same 3,333,676,326 logical bytes, with 17,114 bytes of zero-filled
 page tails and no page-in errors. The number of page-in calls depends
 on the ranges requested by the VM.
+
+## Compare mapped pages with the original CodeDirectories
+
+Add `--code-pages` to a fresh `--dev-init --view --mapped` build and
+verify it with `--target dev-init`. The EL0 reader finds LC_CODE_SIGNATURE
+in the Mach-O load commands and the signature range in each dyld cache
+header. The launchd job cache uses its original detached .sig file. Its
+SHA-256 CodeDirectory is in the alternate slot. For each directory the
+reader hashes the actual mapped bytes of every code slot, including the
+short final slot. The host checks each reported CDHash against the
+mounted-volume audit and the original OS or SystemOS trust-cache module.
+
+The [captured run](../../reports/m7-qemu-code-pages-20h392.json) checked
+203,798 SHA-256 slots in 51 directories, covering 3,326,498,024 bytes.
+All 52 input files, including the detached signature, also passed the
+full-file read and mmap checks.
+
+The result covers content integrity. The five-component development
+kernel lacks the AMFI provider required by XNU's entitlement-processing
+path. An earlier diagnostic stopped in accelerate_entitlement_queries
+during an embedded-signature request. The current reader only inspects
+file data. In the full Wave 2 kernel AppleImage4 still requires the
+previous stage's authenticated manifest identity before startup can
+continue. AMFI execution authorization, original launchd and the
+SpringBoard resource envelope remain unverified.

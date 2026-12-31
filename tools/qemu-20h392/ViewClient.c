@@ -11,7 +11,7 @@ enum {
 
 enum {
     Mount = 1, Access = 2, File = 3, Complete = 4, Progress = 5, Failure = 6, Drop = 7,
-    Mapped = 8, MapProgress = 9
+    Mapped = 8, MapProgress = 9, Directory = 10
 };
 
 static long call(long number, long a, long b, long c, long d)
@@ -86,6 +86,10 @@ static void mountView(unsigned volume, const char *path, const uint8_t *uuid)
     fail(volume, 0, result);
 }
 
+#ifdef SAGIT_CODE_PAGES
+#include "CodePages.h"
+#endif
+
 #ifdef SAGIT_MAPPED_FILES
 static long mapReadOnly(long fd, long length, long offset)
 {
@@ -104,6 +108,11 @@ static long mapReadOnly(long fd, long length, long offset)
 
 static void mapFile(unsigned volume, unsigned index, long fd, long size)
 {
+#ifdef SAGIT_CODE_PAGES
+    struct CodePages pages;
+    if (!preparePages(&pages, volume, fd, size))
+        fail(volume, index, -1009);
+#endif
     FileDigest digest;
     unsigned char output[32];
     const long window = 16 * 1024 * 1024;
@@ -116,6 +125,10 @@ static void mapFile(unsigned volume, unsigned index, long fd, long size)
             fail(volume, index, address);
         const unsigned char *bytes = (const unsigned char *)address;
         file_digest_update(&digest, bytes, (size_t)count);
+#ifdef SAGIT_CODE_PAGES
+        if (!verifyPages(&pages, bytes, offset, count))
+            fail(volume, index, -1010);
+#endif
         for (long i = count; i < length; ++i) {
             if (bytes[i])
                 fail(volume, index, -1006);
@@ -126,6 +139,9 @@ static void mapFile(unsigned volume, unsigned index, long fd, long size)
             send(MapProgress, volume, index, offset + count, 0);
     }
     file_digest_final(&digest, output);
+#ifdef SAGIT_CODE_PAGES
+    reportPages(&pages, volume, index);
+#endif
     send(Mapped, volume, index, size, output);
 }
 #endif

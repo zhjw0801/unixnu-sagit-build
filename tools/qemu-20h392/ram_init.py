@@ -9,6 +9,7 @@ from run import check
 ROOT_SHA256 = "813a7e31de66e41f51800a7df28544c562dc683626d743802ea954b23cb07dd2"
 VIEW_ROOT_SHA256 = "a2cf291fa90f715c48a2cd15f3a83dcdb80f4429bce3572ce90f838ff7c9ffcc"
 MAPPED_ROOT_SHA256 = "b5d5ac8ab2d323ed76cdb51514b33c7f2ff3154aa5d7543d379623b46b5889d4"
+CODE_PAGES_ROOT_SHA256 = "b4ad10168e9b4ec73a710935aea5f873c963896bf9719b89dbe65ef60e16e332"
 START = ("_vfs_mountroot", "_hfs_mountfs", "_load_init_program", "_load_init_program_at_path",
          "_exec_mach_imgact", "_load_machfile", "_unix_syscall", "_getpid")
 FAIL = ("_panic", "_panic_with_options", "_DebuggerTrapWithState")
@@ -17,7 +18,10 @@ SYMBOLS = (*START, *FAIL, *COPIES, "_rootvnode", "_initproc", "_native_virtio_re
            "_native_virtio_read_failures", "_armcpu_gic_ready")
 
 
-def root_digest(view, mapped):
+def root_digest(view, mapped, code_pages=False):
+    if code_pages:
+        check(view and mapped, "code pages require the mapped development view")
+        return CODE_PAGES_ROOT_SHA256
     if mapped:
         check(view, "mapping test requires the development view")
         return MAPPED_ROOT_SHA256
@@ -202,7 +206,7 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, view
     stop = "two data volumes read and unmounted" if view else "development init spawned /sbin/hello"
     return {"stop": stop, "checkpoints": trace, **extra,
             "root": "md0 HFS+ development RAM disk",
-            "root_sha256": root_digest(view is not None, bool(view and view.mapped)),
+            "root_sha256": root_digest(bool(view), bool(view and view.mapped), bool(view and view.code_pages)),
             "xnu_root_mount_verified": True, "apfs_root_mount_verified": False,
             "development_init": init.report(), "gic_ready": True,
             "native_read_count": reads, "native_read_failures": failures}

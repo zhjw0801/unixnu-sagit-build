@@ -17,6 +17,7 @@ import uuid
 import event_check
 import file_targets
 import ram_init
+import code_pages
 import touch_trace
 import view_check
 import run as vm
@@ -286,7 +287,8 @@ def run(args, temp):
     if dev_init:
         view = "view_manifest_sha256" in target
         mapped = target.get("mapped_files", False)
-        root_sha = ram_init.root_digest(view, mapped)
+        pages = target.get("code_pages", False)
+        root_sha = ram_init.root_digest(view, mapped, pages)
         check(len(plan["components"]) == 5 and target["root_sha256"] == root_sha,
               "wrong development kernel or root")
         data = vm.checked_bytes(dest / "rootfs.hfs", root_sha)
@@ -297,7 +299,8 @@ def run(args, temp):
         observer = ram_init.observe
         if view:
             check(target["view_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file view targets")
-            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root), mapped))
+            checks = code_pages.CodePages(root) if pages else None
+            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root), mapped, checks))
     elif storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
         extra = [FILE] if files else []
