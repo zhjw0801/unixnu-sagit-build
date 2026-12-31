@@ -248,6 +248,7 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
             "Cryptex1,AppTrustCache": "Cryptex1,AppTrustCache.bin",
             "SystemVolume": "OS.root_hash",
             "Cryptex1,SystemVolume": "Cryptex1,SystemOS.root_hash",
+            "Ap,SystemVolumeCanonicalMetadata": "OS.mtree",
         }
         entries = []
         paths = {}
@@ -335,6 +336,7 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
         "supplied_valid_trust_caches": supplied,
         "closure": {
             "os_volume": str(destination / "OS.dmg"),
+            "os_canonical_metadata": str(destination / "OS.mtree"),
             "system_cryptex_volume": str(destination / "Cryptex1,SystemOS.dmg"),
             "dyld_shared_cache_location": "Cryptex1,SystemOS.dmg/System/Library/Caches/com.apple.dyld",
             "trust_cache_bundle": str(selected_bundle),

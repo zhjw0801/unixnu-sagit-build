@@ -73,6 +73,15 @@
       "sha384": "60510d24f434332775587cab8b95a54075502fbb5859173fdbfe5720b040779da817fba097997e86ff4383f50f5cc0cc",
       "sha384_match": true,
       "file": "Cryptex1,SystemOS.root_hash"
+    },
+    {
+      "name": "Ap,SystemVolumeCanonicalMetadata",
+      "member": "Firmware/087-86684-044.dmg.mtree",
+      "bytes": 21908239,
+      "sha256": "5fdd69c8852cd9d8db05e70cec6d7b0fd3d5c5fb98db9a3712db0b8df5011678",
+      "sha384": "2b346021017feac87a16545229f522c7ecd99a547ca6a8b34721145104e7ec08d25aa78aff63d9450402308953ade627",
+      "sha384_match": true,
+      "file": "OS.mtree"
     }
   ],
   "two_module_bundle": {

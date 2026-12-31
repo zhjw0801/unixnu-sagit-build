@@ -22,6 +22,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 
 
 MIB = 1 << 20
@@ -267,7 +268,13 @@ def same_file(left: Path, right: Path) -> bool:
         return os.path.realpath(left) == os.path.realpath(right)
 
 
-def mounted_raw_devices(closure_dir: Path) -> dict[str, Path]:
+class MountedVolume(NamedTuple):
+    raw: Path
+    device: str
+    info: dict
+
+
+def mounted_volumes(closure_dir: Path) -> dict[str, MountedVolume]:
     hdiutil = plist_command("hdiutil", "info", "-plist")
     images = hdiutil.get("images")
     require(isinstance(images, list), "hdiutil info has no image list")
@@ -313,17 +320,26 @@ def mounted_raw_devices(closure_dir: Path) -> dict[str, Path]:
         disk = plist_command("diskutil", "info", "-plist", whole_device)
         require(disk.get("TotalSize") == window["size"], f"{window['name']} whole-disk size mismatch")
         require(disk.get("Writable") is False, f"{window['name']} whole disk is writable")
-        devices[window["name"]] = Path("/dev/rdisk" + whole_device.removeprefix("/dev/disk"))
+        raw = Path("/dev/rdisk" + whole_device.removeprefix("/dev/disk"))
+        devices[window["name"]] = MountedVolume(raw, mount_device, volume)
 
     return devices
 
 
-def check_sources(closure_dir: Path) -> dict[str, Path]:
+def mounted_raw_devices(closure_dir: Path) -> dict[str, Path]:
+    return {name: volume.raw for name, volume in mounted_volumes(closure_dir).items()}
+
+
+def check_images(closure_dir: Path) -> None:
     require(closure_dir.is_dir(), f"closure directory is missing: {closure_dir}")
     for window in EXPECTED_WINDOWS:
         dmg = closure_dir / window["dmg_name"]
         require(dmg.exists(), f"missing closure image: {dmg}")
         require(sha256_file(dmg) == window["dmg_sha256"], f"{window['dmg_name']} original SHA-256 mismatch")
+
+
+def check_sources(closure_dir: Path) -> dict[str, Path]:
+    check_images(closure_dir)
     return mounted_raw_devices(closure_dir)
 
 
@@ -400,7 +416,7 @@ def ensure_new_output(output: Path) -> Path:
 
 
 def publish_exclusive(staging: Path, output: Path) -> None:
-    """Atomically publish a directory without replacing an existing path."""
+    """Atomically publish a file or directory without replacing an existing path."""
     libc = ctypes.CDLL(None, use_errno=True)
     try:
         rename = libc.renamex_np

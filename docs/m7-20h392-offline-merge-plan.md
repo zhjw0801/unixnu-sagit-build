@@ -6,7 +6,7 @@ The host built and read back two APFS disk images in a single SHNGROOT v1 file. 
 
 The source is the d20ap Customer Upgrade Install identity in iPhone10,1 build 20H392. The IPSW SHA-256 is `601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b`. The device class, chip ID `0x8015` and board ID `0x02` come from BuildManifest.plist.
 
-The extractor checks seven SHA-384 digests. OS and Cryptex1,SystemOS provide the two disks. SystemVolume supplies OS.root_hash and Cryptex1,SystemVolume supplies Cryptex1,SystemOS.root_hash. The remaining members supply the static, System and App trust caches. The selected bundle matches those three modules byte for byte, in that order. It contains 2,754 + 61 + 30 entries. The two-module bundle is also validated. The separate AppOS disk is outside this six-executable audit.
+The extractor checks eight SHA-384 digests. OS and Cryptex1,SystemOS provide the two disks. SystemVolume supplies OS.root_hash and Cryptex1,SystemVolume supplies Cryptex1,SystemOS.root_hash. Ap,SystemVolumeCanonicalMetadata supplies the original 21,908,239-byte OS.mtree. The remaining members supply the static, System and App trust caches. The selected bundle matches those three modules byte for byte, in that order. It contains 2,754 + 61 + 30 entries. The two-module bundle is also validated. The separate AppOS disk is outside this six-executable audit.
 
 | Window | Offset in bytes | Decoded bytes | APFS UUID |
 | --- | ---: | ---: | --- |
@@ -62,6 +62,19 @@ The audit exits successfully when it can produce the report. Inspect `status` an
 3. The AMFI early initializer uses stock address `0xfffffff0056f8320` and slide `-0x1000000`. The plan records `0xfffffff0046f8320`. The packed kernel contains consecutive calls to trust_cache_runtime_init and load_static_trust_cache.
 4. The host fixture adds the 16-byte TrustCache slot to the ADT, uses a fresh nonce for the structural check, injects the original bundle with the Wave 2 tool and reads back the four FAT files. The host compiles DarwinBoot AdtNode and ValidTrustCaches directly. The real bundle passes and a one-byte truncation fails. The loader checks structure. XNU and AMFI still decide which modules can load.
 5. The adjacent profile.toml combines the local 20H392 profile with the tracked M7 overlay. UniXNU version_env reads both owner UUIDs, raw hashes and the iOS 16.0 target. A fresh nonce and debug Mach-O metadata can change artifact hashes between builds.
+
+## Read-only APFS seal check
+
+With both original DMGs attached read-only, run the macOS checker from the worktree using a fresh report path.
+
+```sh
+python3 -B tools/audit-20h392-volume-seals.py \
+  --closure-dir "$D" --report "$D/volume-seals-20H392.json"
+```
+
+The checker verifies the two DMGs and three metadata files against their pinned digests. It checks each volume internally and then passes its original root-hash file to `apfs_checkseal -I`. Exit 0 requires all four checks to pass. Exit 3 records a completed audit with a failed check. Exit 2 indicates a problem with the inputs, environment or output.
+
+The [recorded audit](../reports/m7-volume-seals-20h392.json) returned 3. The OS restore volume was unsealed. SystemOS passed its internal check, and the checker reported an IMG4 decoding error for the supplied SystemOS root-hash file. Both volumes had zero snapshots. These observations describe the restore images mounted on the Mac. The guest still needs an authenticated root before launching the original PID 1.
 
 ## Remaining runtime dependencies
 
