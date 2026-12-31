@@ -179,3 +179,22 @@ captured seven collections with 37 child events. It covers sparse slots,
 separate lifts, repeated neutral reports, ten fingers, the panel edges
 and forced release. Physical input and backboardd consumption need
 separate runs.
+
+## Replay the S3330 capture
+
+For the 241-frame case add
+`--touch-trace ../artifacts/sagit-source-hid-5b19aec654ac/console-ramoops-0`
+to both the event build and its storage verification. The build requires
+the console hash from the original [interface capture](../../reports/m6c-source-iohid-20H392-run.json).
+The parser checks each scan, the active mask and contact count, and the
+reported normalized position when slot zero is active. It carries the
+last visible point forward between changes. The device logger suppresses
+small movements with unchanged contact dimensions. The guest reuses
+the captured scan values and assigns fresh event timestamps.
+
+The [QEMU replay](../../reports/m6c-qemu-f12-replay-20h392.json) delivered
+119 collections with 217 children and 34 lifts to a kernel client. The
+[separate phone run](../../reports/m6c-touch-event-receiver-20h392.json)
+opened the event receiver and recorded 335 completed neutral reports.
+The log ended during the next frame. Physical contact delivery to this
+receiver and backboardd consumption still need live evidence.

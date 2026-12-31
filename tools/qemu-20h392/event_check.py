@@ -43,7 +43,12 @@ def digitizer(data, index):
 
 
 class EventCheck:
-    def __init__(self):
+    def __init__(self, trace=None):
+        self.contacts = CONTACTS
+        self.source = "synthetic"
+        if trace:
+            self.contacts = [{i: p[:2] for i, p in active.items()} for _, active in trace]
+            self.source = "replayed F12 log"
         self.ids = None
         self.previous = {}
         self.positions = {}
@@ -64,12 +69,12 @@ class EventCheck:
             self.ids = ids
         check(self.ids == ids, "changed HID service chain")
         if finished:
-            check(frame == len(self.frames) == len(CONTACTS) and callbacks == self.callbacks and
+            check(frame == len(self.frames) == len(self.contacts) and callbacks == self.callbacks and
                   not self.previous and not ptr and not length, "incomplete event teardown")
             self.finished = True
             return
-        check(frame == len(self.frames) + 1 and frame <= len(CONTACTS), "out-of-order HID frame")
-        contacts = {i: fixed(xy) for i, xy in CONTACTS[frame - 1].items()}
+        check(frame == len(self.frames) + 1 and frame <= len(self.contacts), "out-of-order HID frame")
+        contacts = {i: fixed(xy) for i, xy in self.contacts[frame - 1].items()}
         slots = sorted(self.previous.keys() | contacts.keys())
         result = {"frame": frame, "active": len(contacts)}
         if slots:
@@ -114,6 +119,6 @@ class EventCheck:
     def report(self):
         check(self.finished, "missing final event checkpoint")
         chain = ("SagitDigitizer", "IOHIDInterface", "SagitTouchEventService", "client")
-        return {"input": "synthetic", "registry_ids": dict(zip(chain, self.ids)),
+        return {"input": self.source, "registry_ids": dict(zip(chain, self.ids)),
                 "callbacks": self.callbacks, "frames": self.frames, "closed": True,
                 "user_client_consumption_verified": False, "physical_input_verified": False}

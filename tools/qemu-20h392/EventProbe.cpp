@@ -4,6 +4,10 @@
 #include <kern/thread.h>
 #include "SagitTouchEventService.h"
 
+#ifdef SAGIT_CAPTURED_TRACE
+#include "TouchTrace.hpp"
+#endif
+
 extern "C" {
 int sagit_digitizer_begin(void);
 void sagit_digitizer_end(void);
@@ -51,12 +55,19 @@ static void sendFrames(Consumer &consumer)
     sagit_hid_delivery_state state = {};
     sagit_hid_digitizer_frame frame = {};
     sagit_hid_digitizer_report report = {};
+    auto &result = consumer.result;
+#ifdef SAGIT_CAPTURED_TRACE
+    constexpr unsigned count = sizeof(kCapturedFrames) / sizeof(kCapturedFrames[0]);
+#else
+    constexpr unsigned count = 10;
     frame.max_x = 1079;
     frame.max_y = 1919;
-    // Non-adjacent slots, an edge, partial lift, an empty frame, slot reuse
-    // at full capacity, then a forced release and a second empty frame.
-    auto &result = consumer.result;
-    for (unsigned i = 0; i < 10; ++i) {
+#endif
+    for (unsigned i = 0; i < count; ++i) {
+#ifdef SAGIT_CAPTURED_TRACE
+        frame = kCapturedFrames[i];
+#else
+        // Sparse slots, edge, partial lift, full capacity, forced release.
         if (i == 1) {
             frame.contacts[2] = {true, 100, 320, 9, 10};
             frame.contacts[8] = {true, 900, 1600, 11, 13};
@@ -82,6 +93,7 @@ static void sendFrames(Consumer &consumer)
             memset(frame.contacts, 0, sizeof(frame.contacts));
         }
         frame.scan_time_ns = (i + 1) * 10000000ULL;
+#endif
         int rc = sagit_hid_delivery_send(&state, &frame, sagit_digitizer_submit, nullptr, &report);
         if (rc != SAGIT_HID_OK || result.status) {
             if (!result.status)

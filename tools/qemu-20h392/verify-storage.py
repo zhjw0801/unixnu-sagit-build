@@ -16,6 +16,7 @@ import uuid
 
 import event_check
 import file_targets
+import touch_trace
 import run as vm
 from run import check, sha
 
@@ -156,7 +157,7 @@ def block_stats(path):
     return result
 
 
-def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, expected=None, events=False):
+def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, expected=None, touch=None):
     request, read, breakpoint_at, resume = vm.debug_session(connection)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
@@ -166,7 +167,6 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
     if expected:
         targets[symbols[FILE]] = FILE
         connection.settimeout(120)
-    touch = event_check.EventCheck() if events else None
     if touch:
         targets[symbols[event_check.CHECKPOINT]] = event_check.CHECKPOINT
     for address in targets:
@@ -178,7 +178,7 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *
     trace, devices, media, observed = [], {}, {}, {}
     file_count = sum(len(files) for files in expected.values()) if expected else 0
     with disk.open("rb") as source:
-        event_count = len(event_check.CONTACTS) + 1 if touch else 0
+        event_count = len(touch.contacts) + 1 if touch else 0
         for _ in range(12 + file_count + event_count):
             registers = resume()
             pc = registers[32]
@@ -270,6 +270,10 @@ def run(args, temp):
     storage = args.target == "storage"
     files = storage and "file_manifest_sha256" in target
     events = storage and "event_archive_sha256" in target
+    replay = events and "touch_trace_sha256" in target
+    check(bool(args.touch_trace) == replay, "provide --touch-trace only for a trace replay build")
+    if replay:
+        check(sha(args.touch_trace) == target["touch_trace_sha256"], "input trace mismatch")
     if files or events:
         # Charge virtual time for guest instructions, independent of host
         # scheduling and external disk latency during the multi-GiB scan.
@@ -285,7 +289,9 @@ def run(args, temp):
         symbols = vm.load_symbols(link_map, (*GUARDS, *START, READ, MEDIA, *STATE, *extra))
         if files:
             check(target["file_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file manifest")
-        observer = partial(observe_media, expected=file_targets.targets(root) if files else None, events=events)
+        trace = touch_trace.read_trace(args.touch_trace) if replay else None
+        touch = event_check.EventCheck(trace) if events else None
+        observer = partial(observe_media, expected=file_targets.targets(root) if files else None, touch=touch)
     else:
         data = vm.checked_bytes(root / "owner-data-20H392-32.cdr",
                                 expected["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
@@ -306,6 +312,8 @@ def run(args, temp):
         result["file_manifest_sha256"] = file_targets.FILES_SHA256
     if events:
         result["event_archive_sha256"] = target["event_archive_sha256"]
+    if replay:
+        result["touch_trace_sha256"] = target["touch_trace_sha256"]
     return {"target": args.target, "kernel_sha256": target["kernel_sha256"],
             "prelink_sha256": target["candidate_sha256"], "component_count": len(plan["components"]),
             "virtio_archive_sha256": build["transport_archive_sha256"], "shngroot_sha256": layout["image_sha256"],
@@ -318,6 +326,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     parser.add_argument("--target", required=True, choices=("storage", "wave2"))
+    parser.add_argument("--touch-trace", type=Path, help="original F12 log for the replay build")
     for flag in ("unixnu", "wave2", "closure-dir", "baseline", "build", "report"):
         parser.add_argument("--" + flag, required=True, type=Path)
     args = parser.parse_args()

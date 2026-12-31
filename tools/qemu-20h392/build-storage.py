@@ -13,6 +13,7 @@ import sys
 import tomllib
 
 import file_targets
+import touch_trace
 from run import BASELINE, HERE, PYTHON, check, sha
 
 
@@ -80,7 +81,7 @@ def recipe(obj, name):
     return WAVE["load_json"](obj / (name + ".json"))
 
 
-def build_events(feed, output):
+def build_events(feed, output, trace):
     work = output / "driver-tree"
     scripts = work / "scripts"
     for module in ("sagit_iohid.py", "sagit_kernel_archive.py"):
@@ -95,7 +96,13 @@ def build_events(feed, output):
     objects = work / "build/events"
     objects.mkdir()
     driver = HERE.parents[1] / "drivers/SagitDigitizer.cpp"
-    units, _ = compile_stack(feed, driver, objects, with_family=True, event_probe=HERE / "EventProbe.cpp")
+    probe = HERE / "EventProbe.cpp"
+    if trace:
+        touch_trace.write_header(touch_trace.read_trace(trace), objects / "TouchTrace.hpp")
+        source = probe.read_text()
+        probe = objects / probe.name
+        probe.write_text("#define SAGIT_CAPTURED_TRACE 1\n" + source)
+    units, _ = compile_stack(feed, driver, objects, with_family=True, event_probe=probe)
     check_source_pair(units, objects)
     archive = objects / "libSagitIOHID.a"
     create_archive(archive, units)
@@ -227,7 +234,7 @@ def build(args):
     observer = recipe(obj, PLATFORM)
     events = None
     if args.event_source:
-        events = build_events(args.event_source, output)
+        events = build_events(args.event_source, output, args.touch_trace)
         observer["arguments"] += ["-DSAGIT_SOURCE_EVENTS=1"]
     if args.files:
         file_targets.write_header(args.closure_dir, dev / "FileTargets.hpp")
@@ -267,6 +274,8 @@ def build(args):
         result["storage"]["file_manifest_sha256"] = file_targets.FILES_SHA256
     if events:
         result["storage"]["event_archive_sha256"] = sha(events)
+        if args.touch_trace:
+            result["storage"]["touch_trace_sha256"] = sha(args.touch_trace)
     (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
     print("Storage fixture", fixture["kernel_sha256"])
     print("Wave 2 link", merged["kernel_sha256"])
@@ -277,9 +286,12 @@ def main():
     parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
     parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
                         help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
+    parser.add_argument("--touch-trace", type=Path, help="replay the recorded F12 slot changes in QEMU")
     for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
         parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
     args = parser.parse_args()
+    if args.touch_trace and not args.event_source:
+        parser.error("--touch-trace requires --event-source")
     os.environ.update(PYTHONDONTWRITEBYTECODE="1", UNIXNU_XNU_ARCH="arm64", UNIXNU_IOS_VERSION="16.0")
     try:
         build(args)
