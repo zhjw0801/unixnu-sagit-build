@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Build the QEMU storage fixture and a separate Wave 2 link check on macOS."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import runpy
+import shlex
+import shutil
+import subprocess
+import sys
+import tomllib
+
+from run import BASELINE, HERE, PYTHON, check, sha
+
+
+WAVE = runpy.run_path(str(HERE.parent / "build-20h392-wave2-offline.py"))
+VIRTIO_SHA = "bfd6eac739590583f3154c248a153f02e84b0ce888185a0bfe73a697e4a842c5"
+CONFIG = "iokit/DEVELOPMENT/KernelConfigTables.cpo"
+IRQ = "osfmk/DEVELOPMENT/sleh.o"
+STARTUP = "osfmk/DEVELOPMENT/startup.o"
+PLATFORM = "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
+
+VIRTIO = """
+    "   {"
+    "     'IOClass'         = NativeVirtioBlock;"
+    "     'IOProviderClass' = IOPlatformDevice;"
+    "     'IOProbeScore'    = 1000:32;"
+    "   },"
+"""
+# Source storage needs its own personalities. Wave 2 has the stock storage family.
+OBSERVER = """
+    "   {"
+    "     'IOClass'         = IOBlockStorageDriver;"
+    "     'IOProviderClass' = NativeVirtioBlock;"
+    "   },"
+    "   {"
+    "     'IOClass'         = IOMediaBSDClient;"
+    "     'IOProviderClass' = IOMedia;"
+    "     'IOMatchCategory' = IOMediaBSDClient;"
+    "     'IOResourceMatch' = IOBSD;"
+    "     'IOProbeScore'    = 30000:32;"
+    "     'IOPropertyMatch' = { 'Whole' = .true.; };"
+    "     'IOParentMatch'   = { 'IOProviderClass' = NativeVirtioBlock; };"
+    "   },"
+    "   {"
+    "     'IOClass'         = SagitVirtioMediaProbe;"
+    "     'IOProviderClass' = IOMediaBSDClient;"
+    "     'IOMatchCategory' = SagitVirtioMediaProbe;"
+    "   },"
+"""
+
+
+def build_driver(args, output):
+    # The upstream builder derives its working tree from __file__. Give it a
+    # private build directory and only the inputs it reads from the original.
+    driver = args.unixnu / "drivers/VirtioMmioBlock"
+    check(sha(driver / "NativeVirtioBlock.cpp") == VIRTIO_SHA, "wrong VirtioMmioBlock source")
+    work = output / "driver-tree"
+    for name, source in {
+        "components.toml": args.tree / "components.toml",
+        ".cache/xnu-work": args.tree / ".cache/xnu-work",
+        "build/xnu/ios-obj": args.tree / "build/xnu/ios-obj",
+        "build/storage-abi": args.tree / "build/storage-abi",
+        "drivers/VirtioMmioBlock": driver,
+    }.items():
+        link = work / name
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(source.resolve(strict=True))
+    (work / "scripts").mkdir()
+    for name in ("kernel_target.py", "build-arm-driver.py"):
+        shutil.copyfile(args.tree / "scripts" / name, work / "scripts" / name)
+    subprocess.run([*PYTHON, work / "scripts/build-arm-driver.py", "VirtioMmioBlock"], check=True)
+    return work / "build/virtio-mmio-block/libVirtioMmioBlock.a"
+
+
+def recipe(obj, name):
+    return WAVE["load_json"](obj / (name + ".json"))
+
+
+def compile_object(tree, record, source, dest):
+    command = record["arguments"].copy()
+    command[command.index(record["file"])] = str(source)
+    command[command.index("-o") + 1] = str(dest)
+    command += ["-iquote", str(Path(record["file"]).parent), "-I", str(tree / "build/storage-abi/include"),
+                "-I", str(tree / ".cache/xnu-work/osfmk")]
+    with dest.with_suffix(".log").open("w") as log:
+        subprocess.run(command, cwd=record["directory"], check=True, stdout=log, stderr=log)
+
+
+def build_irq(tree, obj, output):
+    record = recipe(obj, IRQ)
+    original = Path(record["file"]).read_text()
+    # Use the registered ArmCpu interrupt handler on QEMU, as in
+    # strip-v2-extras-for-armcpu.py. Keep the board checkout intact.
+    first = original.index("#elif defined(ARM64_BOARD_CONFIG_BCM2837)\n\t/* LOCAL (sagit): MSM8998 delivers the timer")
+    last = original.index("#else\n\t/* Run the registered interrupt handler.", first)
+    check("pe_msm8998_handle_irq();" in original[first:last], "missing Sagit IRQ branch")
+    source = output / "sleh.c"
+    source.write_text(original[:first] + original[last:])
+    compile_object(tree, record, source, output / "sleh.o")
+
+
+def build_config(tree, obj, output, *, observer):
+    record = recipe(obj, CONFIG)
+    config = Path(record["file"]).read_text()
+    anchor = "    \"   {\"\n    \"     'IOClass'         = IOPanicPlatform;\""
+    check(config.count(anchor) == 1 and "NativeVirtioBlock" not in config, "unexpected IOKit tables")
+    source = output / "KernelConfigTables.cpp"
+    source.write_text(config.replace(anchor, VIRTIO + (OBSERVER if observer else "") + anchor))
+    compile_object(tree, record, source, output / "VMConfig.cpo")
+
+
+def link(obj, dest, archive, block_bindings=None):
+    flags = shlex.split((obj / ".LDFLAGS").read_bytes().rstrip(b"\0\r\n").decode())
+    metadata = obj / "mach.development.bcm2837.link/mach.development.bcm2837.linkarchives"
+    libs = shlex.split(metadata.read_text())
+    names = [WAVE["archive_name"](item) for item in libs]
+    for name in ("libSourceStorage.a", "libRamBlock.a", "libSagitHIDParser.a", "libSagitIOHID.a"):
+        check(names.count(name) == 1, f"missing or duplicate {name}")
+    check("libVirtioMmioBlock.a" not in names, "base already has a VirtIO driver")
+    map_index, = [i for i, item in enumerate(libs) if item.startswith("-Wl,-map,")]
+    libs[map_index] = f"-Wl,-map,{dest}/kernel-link.map"
+    libs.append(f"-Wl,-force_load,{archive}")
+    files = (obj / "link.filelist").read_text().splitlines()
+    replace = {CONFIG: dest / "VMConfig.cpo", IRQ: dest.parent / "sleh.o"}
+    if block_bindings is None:
+        files.append(str(dest / "MediaObserver.cpo"))
+    else:
+        libs[names.index("libSourceStorage.a")] = f"-Wl,-force_load,{block_bindings}"
+        replace[STARTUP] = dest / "trust-startup.o"
+    for name, new in replace.items():
+        old = str(obj / name)
+        check(files.count(old) == 1, f"expected one {name}")
+        files[files.index(old)] = str(new)
+    filelist = dest / "link.filelist"
+    filelist.write_text("\n".join(files) + "\n")
+    subprocess.run([*flags, "-filelist", filelist, "version.o", "lastkerneldataconst.o",
+                    "lastkernelconstructor.o", "-o", dest / "kernel.native", *libs], cwd=obj, check=True)
+
+
+def prelink(args, dest, baseline, *, wave2):
+    emit = args.tree / "kits/XnuPrelink/emit_prelink.py"
+    native = dest / "kernel.native"
+    kernel = dest / "kernel.macho"
+    if wave2:
+        profile = tomllib.loads((args.wave2 / "docs/stage3-20h392-waves.toml").read_text())
+        roots = [name for key in ("wave1", "wave2") for name in profile["waves"][key]["required_roots"]]
+        plan = WAVE["prelink"](emit, native, args.kernelcache, roots, WAVE["SLIDE"], WAVE["AMFI"],
+                               WAVE["AMFI_SLID"], kernel, args.tree, os.environ)
+        result = WAVE["verify_plan"](plan, kernel, native, set(baseline["components"]),
+                                     WAVE["AMFI"], WAVE["AMFI_SLID"], WAVE["SLIDE"])
+    else:
+        command = [*PYTHON, emit, "--kernel", native, "--prelinked", args.kernelcache,
+                   f"--slide={WAVE['SLIDE']}", "--output", kernel]
+        for root in baseline["components"]:
+            command += ["--root", root]
+        subprocess.run(command, cwd=args.tree, check=True)
+        result = WAVE["load_json"](dest / "kernel.json")
+    check(result["components"] == baseline["components"], "prelink component mismatch")
+    check(result["original_executable_sha256"] == baseline["original_executable_sha256"],
+          "component digests changed")
+    check(result["early_security_initializers"] == baseline["early_security_initializers"],
+          "security initializer mismatch")
+    check(result["candidate_sha256"] == sha(kernel), "candidate digest mismatch")
+    stripped = dest / "kernel.stripped.macho"
+    subprocess.run([*PYTHON, args.donor / "tools/strip-prelinked-kernel.py", kernel, stripped], check=True)
+    subprocess.run([*PYTHON, HERE.parent / "rebase-sagit-sections.py", kernel, stripped], check=True)
+    return {"components": result["components"], "early_security_initializers": result["early_security_initializers"],
+            "candidate_sha256": result["candidate_sha256"], "kernel_sha256": sha(stripped),
+            "map_sha256": sha(dest / "kernel-link.map"), "plan_sha256": sha(dest / "kernel.json")}
+
+
+def build(args):
+    output = args.output_dir.resolve()
+    obj = args.tree / "build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837"
+    source = WAVE["load_json"](args.baseline / "kernel.json")
+    full = args.closure_dir / "wave2-static"
+    target = WAVE["load_json"](full / "kernel.json")
+    metadata = WAVE["load_json"](BASELINE)
+    check(source["candidate_sha256"] == sha(args.baseline / "kernel.macho") ==
+          "4590ae9dc67f939a371ab2b0ce9a439855602170e1e5c9cac0bdd4f3edd1fee3", "wrong M6c kernel")
+    check(source["native_sha256"] == sha(obj / "mach.development.bcm2837.unstripped.noctf"),
+          "object tree does not match the M6c kernel")
+    check(sha(args.kernelcache) == WAVE["KC_SHA256"] == source["original_sha256"] ==
+          target["original_sha256"], "kernelcache mismatch")
+    check(target["candidate_sha256"] == metadata["wave2_transport"]["prelink_sha256"] ==
+          sha(full / "kernel.macho"), "wrong Wave 2 input")
+    check(len(source["components"]) == 5 and len(target["components"]) == 17, "unexpected component count")
+    for parent in (args.tree, args.unixnu, args.wave2, HERE.parents[1]):
+        check(not output.is_relative_to(parent), "use a new output directory outside the source trees")
+    output.mkdir(parents=True)
+    dev = output / "storage"
+    wave = output / "wave2"
+    dev.mkdir()
+    wave.mkdir()
+
+    archive = build_driver(args, output)
+    build_irq(args.tree, obj, output)
+    build_config(args.tree, obj, dev, observer=True)
+    compile_object(args.tree, recipe(obj, PLATFORM), HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
+    link(obj, dev, archive)
+    fixture = prelink(args, dev, source, wave2=False)
+
+    # Independently link the same transport to the original 20H392 storage family.
+    # Keep the early security initializer and the startup trust-cache calls.
+    build_config(args.tree, obj, wave, observer=False)
+    WAVE["trust_startup"](obj / (STARTUP + ".json"), wave / "trust-startup.o", os.environ)
+    glue = args.wave2 / "scripts/build-stage3-storage-glue.py"
+    subprocess.run([*PYTHON, glue, "--kernel", full / "kernel.macho", "--plan", full / "kernel.json",
+                    "--build-archive", "--asm-subset", "all16", "--out-dir", wave / "glue",
+                    "--check-object", args.tree / "build/ram-block/libRamBlock.a", "--check-object", archive,
+                    "--fail-on-missing-early-init", "--fail-on-source-storage"],
+                   env=dict(os.environ, PYTHONPATH=str(args.tree / "scripts")), check=True)
+    link(obj, wave, archive, wave / "glue/libSagitStorageBindings.a")
+    merged = prelink(args, wave, target, wave2=True)
+    WAVE["storage_glue"](glue, wave / "kernel.macho", wave / "kernel.json", archive,
+                         wave / "final-glue", args.tree, args.wave2, os.environ, final=True)
+    check(sha(wave / "glue/original-bindings.S") == sha(wave / "final-glue/original-bindings.S") ==
+          metadata["wave2_build"]["storage_glue_original_bindings_sha256"], "storage bindings changed")
+    for dest in (dev, wave):
+        link_map = (dest / "kernel-link.map").read_text(errors="replace")
+        check(link_map.count("libVirtioMmioBlock.a(NativeVirtioBlock.o)") == 1 and
+              "_native_virtio_read_checkpoint" in link_map, "VirtIO driver missing or duplicated")
+        check(("_sagit_vm_media_checkpoint" in link_map) == (dest == dev), "observer in wrong kernel")
+    result = {"storage": fixture, "wave2": merged, "transport_archive_sha256": sha(archive),
+              "source_sha256": VIRTIO_SHA, "runtime_qualified": False}
+    (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
+    print("Storage fixture", fixture["kernel_sha256"])
+    print("Wave 2 link", merged["kernel_sha256"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
+        parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
+    args = parser.parse_args()
+    os.environ.update(PYTHONDONTWRITEBYTECODE="1", UNIXNU_XNU_ARCH="arm64", UNIXNU_IOS_VERSION="16.0")
+    try:
+        build(args)
+    except (OSError, ValueError, KeyError, WAVE["BuildError"], subprocess.CalledProcessError) as error:
+        parser.exit(2, f"{parser.prog}: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

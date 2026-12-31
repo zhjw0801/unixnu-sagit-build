@@ -73,12 +73,13 @@ def make_tree(args, temp, command, volume_uuid):
     fdt = temp / "virt.dtb"
     subprocess.run(command + ["-machine", f"{MACHINE},dumpdtb={fdt}"], timeout=15, check=True)
     dt = temp / "virt.adt"
+    root = ["--data-ramdisk", "--root-match-volume-uuid", volume_uuid] if volume_uuid else ["--ramdisk"]
     subprocess.run([
         *PYTHON, args.unixnu / "scripts/qemu-entry/make-dt.py", "--output", dt,
         "--armvirt", "--armcpu", "--qemu-vmm-present", "--dram-size", "0x80000000",
         "--owned-memory-size", str(WINDOW), "--virtio-mmio-fdt", fdt,
         "--osenvironment", "main", "--crypto-hash-method", "sha2-384", "--amfi-platform-only",
-        "--nvram-proxy", "--trust-cache", "--data-ramdisk", "--root-match-volume-uuid", volume_uuid,
+        "--nvram-proxy", "--trust-cache", *root,
     ], check=True)
     patch = args.wave2 / "scripts/patch-sagit-adt-security.py"
     secured = temp / "secured.adt"
@@ -89,7 +90,7 @@ def make_tree(args, temp, command, volume_uuid):
     return tree
 
 
-def stage_memory(temp, kernel, tree, data, trust):
+def stage_memory(temp, kernel, tree, data, trust, *, storage_test=False):
     import native_prelink
 
     image = native_prelink.macho(kernel)
@@ -124,6 +125,9 @@ def stage_memory(temp, kernel, tree, data, trust):
     struct.pack_into("<QI", args, 0x60, base + tree_pa - physical, len(adt))
     struct.pack_into("<Q", args, 0x478, WINDOW)
     command = b"-v -enable_kprintf_spam debug=0x14e serial=3"
+    if storage_test:
+        # Wait for an absent BSD name so publication order cannot select a test disk.
+        command += b" rd=vmprobe"
     args[0x6c:0x6c + len(command)] = command
 
     with (temp / "memory.bin").open("xb") as out:
@@ -139,15 +143,20 @@ def stage_memory(temp, kernel, tree, data, trust):
     return physical, args_pa, physical + entry - base
 
 
-def compile_probe(unixnu, temp, args_pa, entry_pa):
+def compile_probe(unixnu, temp, args_pa, entry_pa, *, storage_test=False):
     entry = unixnu / "scripts/qemu-entry"
     cc = ["clang", "-target", "aarch64-none-elf", "-c"]
+    subprocess.run([*cc, entry / "entry.S", "-o", temp / "entry.o",
+                    f"-DBOOT_ARGS_PA={args_pa:#x}", f"-DKERNEL_ENTRY_PA={entry_pa:#x}"], check=True)
+    if storage_test:
+        # Leave both VirtIO devices untouched for the XNU driver.
+        subprocess.run(["ld.lld", "-T", entry / "link.ld", temp / "entry.o",
+                        "-o", temp / "probe.elf"], check=True)
+        return
     subprocess.run([*cc, "-ffreestanding", "-fno-builtin", "-mgeneral-regs-only",
                     "-fno-stack-protector", "-O2", "-Wall", "-Wextra", "-Werror",
                     HERE / "volume-probe.c", "-o", temp / "block.o"], check=True)
     subprocess.run([*cc, HERE / "volume-entry.S", "-o", temp / "guest.o"], check=True)
-    subprocess.run([*cc, entry / "entry.S", "-o", temp / "entry.o",
-                    f"-DBOOT_ARGS_PA={args_pa:#x}", f"-DKERNEL_ENTRY_PA={entry_pa:#x}"], check=True)
     subprocess.run(["ld.lld", "-T", entry / "link.ld", "-e", "volume_entry",
                     temp / "guest.o", temp / "block.o", temp / "entry.o",
                     "-o", temp / "probe.elf"], check=True)
@@ -174,17 +183,17 @@ def verify_samples(read, disk, windows):
     return observations
 
 
-def load_symbols(path):
+def load_symbols(path, required=(*CHECKPOINTS, GET_PROPERTY)):
     symbols = {}
     for line in path.read_text(errors="replace").splitlines():
         match = re.match(r"^(0x\w+)\s+(0x\w+)\s+\[\s*\d+\]\s+(\S+)$", line)
-        if match and match[3] in (*CHECKPOINTS, GET_PROPERTY):
+        if match and match[3] in required:
             symbols[match[3]] = int(match[1], 16)
-    check(set(symbols) == {*CHECKPOINTS, GET_PROPERTY}, "incomplete XNU link map")
-    return symbols
+    check(set(symbols) == set(required), f"missing link symbols: {set(required) - symbols.keys()}")
+    return {key: symbols[key] for key in required}
 
 
-def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
+def debug_session(connection):
     from gdb_packets import Packets
 
     request = Packets(connection).request
@@ -212,13 +221,18 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
         check(status.startswith(("T05", "S05")), f"guest stopped with {status}")
         return struct.unpack_from("<33Q", bytes.fromhex(request("g")))
 
+    return request, read, breakpoint_at, resume
+
+
+def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
+    request, read, breakpoint_at, resume = debug_session(connection)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
     check(registers[32] == entry_pa and registers[0] == args_pa, "unexpected XNU entry")
     samples = verify_samples(read, disk, windows)
     breakpoint_at(entry_pa, "z")
     print("Verified eight guest DMA samples at XNU entry", flush=True)
-    stops = {symbols[k]: k for k in CHECKPOINTS}
+    stops = {address: name for name, address in symbols.items() if name != GET_PROPERTY}
     getter = symbols[GET_PROPERTY]
     for pc in stops:
         breakpoint_at(pc, "Z")
@@ -268,7 +282,8 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
     raise ValueError("no terminal checkpoint")
 
 
-def run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa):
+def run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa, *,
+           observer=observe, paused_check=None):
     path = temp / "observe.sock"
     serial = temp / "uart.log"
     cmd = command + [
@@ -289,7 +304,9 @@ def run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry
                         time.sleep(0.01)
                 else:
                     raise ValueError("QEMU debug socket did not become ready")
-                result = observe(connection, symbols, plan, disk, windows, args_pa, entry_pa)
+                result = observer(connection, symbols, plan, disk, windows, args_pa, entry_pa)
+                if paused_check:
+                    result["backend"] = paused_check(temp / "stats.sock")
         finally:
             if process.poll() is None:
                 process.terminate()

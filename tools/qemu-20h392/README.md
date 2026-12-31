@@ -30,7 +30,7 @@ after successful guest reads. The observer stops on panic, a debugger trap
 or entry into load_init_program. Reaching that function alone would still
 require an independent check of the active process and executable.
 
-## Measured boundary
+## Original Wave 2 run
 
 QEMU maps the OS and SystemOS windows of the same SHNGROOT file as two
 read-only raw devices. Each file node is also read-only. The freestanding
@@ -38,7 +38,7 @@ guest requests only reads and checks the RO and VERSION_1 features. The host
 compares four 4 KiB samples per device byte for byte at XNU entry. This
 includes the APFS container markers at OS sector 34 and SystemOS sector 0.
 The probe resets the queues before handoff. The sample evidence belongs
-to the guest probe. XNU IOMedia publication and APFS root mounting are open.
+to the guest probe. See the independent native storage test below for IOMedia.
 
 [The captured run](../../reports/m7-qemu-20h392.json) reached arm_init,
 kernel_bootstrap and mac_policy_initmach. A read of boot-manifest-hash
@@ -53,5 +53,69 @@ volume selection. Its timing cannot satisfy the earlier Image4 request.
 The firmware archive's BuildManifest.plist identifies restore members.
 The boot-stage identity and the original trust cache serve separate
 purposes. Resuming that path requires an authenticated boot-stage handoff
-with provenance for the matching manifest. The Wave 2 link map also lacks
-the XNU NativeVirtioBlock driver, a separate dependency for root discovery.
+with provenance for the matching manifest. The original Wave 2 link map
+lacks the XNU NativeVirtioBlock driver.
+
+## Native storage publication on QEMU
+
+The A2 storage fixture boots a dedicated version of the five-component
+M6c development kernel. The probe ELF contains just the UniXNU entry stub.
+XNU runs the original VirtioMmioBlock source at revision 4e1013eb and the
+source IOStorageFamily. The VM build selects XNU's registered IRQ handler
+for the QEMU GICv3. This avoids routing virtual timer interrupts into the
+Sagit-specific MSM8998 handler.
+
+The QEMU-only observer matches IOMediaBSDClient after BSD node creation. It
+walks the actual service chain back through IOMedia, IOBlockStorageDriver
+and NativeVirtioBlock. For each disk, the driver checks sector zero and the
+client opens the whole medium for reading. It reads the container and one
+volume superblock at the measured offsets in these exact 20H392 images.
+Host checks compare both 4 KiB digests and the APSB UUID. BSD enumeration
+order varies, so comparisons use the window, capacity and UUID.
+
+The storage run requests an absent BSD root name (`rd=vmprobe`) to keep the
+two volumes as data disks. The observer stops the VM after the second medium,
+or fails if control reaches root mounting, init loading or a panic first.
+QMP reads the per-disk counters while the vCPU is paused. In [the storage
+run](../../reports/m7-qemu-native-storage-20h392.json) each backend recorded
+three reads totaling 8,704 bytes and zero writes. This measures raw whole
+media and APFS metadata. APFS filesystem mounts and PID 1 remain unverified.
+
+The separate [Wave 2 run](../../reports/m7-qemu-virtio-wave2-20h392.json)
+uses the same driver archive with the 17 original components, the original
+storage bindings, the AMFI initializer and the startup trust-cache calls.
+It retains the pre-XNU sample reader for comparison with the previous
+Wave 2 run. AppleImage4 still stops execution before StartIOKitMatching.
+The storage observer is linked only in the five-component test kernel.
+
+### Reproduce the two checks
+
+Use the directories above. Set `TREE` to the original M6c macOS build
+tree with its compiler records and `BASE` to the matching artifact directory
+(`../artifacts/sagit-source-hid-5b19aec654ac`). Use a fresh build directory
+and fresh report paths. The build reads the pinned restore kernelcache and
+both prior kernel plans. Its intermediate files stay in the requested
+output directory.
+
+```sh
+B="$D/qemu-native-storage-20H392"
+python3 -B tools/qemu-20h392/build-storage.py \
+  --tree "$TREE" --baseline "$BASE" --closure-dir "$D" \
+  --kernelcache ../artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed \
+  --unixnu ../unixnu-src --donor ../xiahaor-unixnu-sagit \
+  --wave2 ../worktree-stage3-wave2 --output-dir "$B"
+
+DYLD_LIBRARY_PATH="$Q" python3 -B tools/qemu-20h392/verify-storage.py \
+  --qemu "$Q/qemu-system-aarch64" --unixnu ../unixnu-src \
+  --wave2 ../worktree-stage3-wave2 --closure-dir "$D" --baseline "$BASE" \
+  --build "$B" --target storage --report "$B/storage-result.json"
+
+DYLD_LIBRARY_PATH="$Q" python3 -B tools/qemu-20h392/verify-storage.py \
+  --qemu "$Q/qemu-system-aarch64" --unixnu ../unixnu-src \
+  --wave2 ../worktree-stage3-wave2 --closure-dir "$D" --baseline "$BASE" \
+  --build "$B" --target wave2 --report "$B/wave2-result.json"
+```
+
+The storage check returns 0 only for two distinct read-only publications.
+The Wave 2 observer records its native stop and returns 3. Both commands
+return 2 on fixture validation errors.
