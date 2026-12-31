@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tomllib
 
+import file_targets
 from run import BASELINE, HERE, PYTHON, check, sha
 
 
@@ -199,7 +200,11 @@ def build(args):
     archive = build_driver(args, output)
     build_irq(args.tree, obj, output)
     build_config(args.tree, obj, dev, observer=True)
-    compile_object(args.tree, recipe(obj, PLATFORM), HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
+    observer = recipe(obj, PLATFORM)
+    if args.files:
+        file_targets.write_header(args.closure_dir, dev / "FileTargets.hpp")
+        observer["arguments"] += ["-DSAGIT_APFS_FILES=1", "-iquote", str(dev)]
+    compile_object(args.tree, observer, HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
     link(obj, dev, archive)
     fixture = prelink(args, dev, source, wave2=False)
 
@@ -224,8 +229,12 @@ def build(args):
         check(link_map.count("libVirtioMmioBlock.a(NativeVirtioBlock.o)") == 1 and
               "_native_virtio_read_checkpoint" in link_map, "VirtIO driver missing or duplicated")
         check(("_sagit_vm_media_checkpoint" in link_map) == (dest == dev), "observer in wrong kernel")
+        check(("_sagit_vm_file_checkpoint" in link_map) == (dest == dev and args.files),
+              "file probe in wrong kernel")
     result = {"storage": fixture, "wave2": merged, "transport_archive_sha256": sha(archive),
               "source_sha256": VIRTIO_SHA, "runtime_qualified": False}
+    if args.files:
+        result["storage"]["file_manifest_sha256"] = file_targets.FILES_SHA256
     (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
     print("Storage fixture", fixture["kernel_sha256"])
     print("Wave 2 link", merged["kernel_sha256"])
@@ -233,6 +242,7 @@ def build(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
     for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
         parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
     args = parser.parse_args()

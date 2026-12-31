@@ -2,6 +2,7 @@
 """Observe native whole-media publication, or the independent full Wave 2 stop."""
 
 import argparse
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import uuid
 
+import file_targets
 import run as vm
 from run import check, sha
 
@@ -28,6 +30,55 @@ BLOCK = struct.Struct("<QQII32s")
 ROW_SIZE = HEADER.size + 2 * BLOCK.size + 16
 # APSB samples in the pinned images. SystemOS contains multiple superblock copies.
 OFFSETS = {"OS": (34 * 512, 87614464), "SystemOS": (0, 14553088)}
+FILE = "_sagit_vm_file_checkpoint"
+FILE_ROW = struct.Struct("<27Q32s112s")
+# Expected transaction and active volume object in the pinned SHNGROOT.
+ACTIVE = {"OS": (257, 21386), "SystemOS": (24, 649990)}
+
+
+def parse_file(row, windows, expected, observed):
+    media, size, volume, xid, reads, byte_count, status, inode, stream, logical, stored, kind, n_extents, \
+        raw_units, hashed, *tail = FILE_ROW.unpack(row)
+    window, = [item for item in windows if item["size"] == size]
+    name = window["name"]
+    path = tail[-1].split(b"\0", 1)[0].decode("ascii")
+    check(status == 0, f"file probe failed on {name} {path} at stage {status}, {hashed} bytes hashed")
+    check((xid, volume) == ACTIVE[name], f"wrong active volume for {path}")
+    check(path in expected[name], f"unexpected file {path}")
+    digest = tail[-2].hex()
+    check(logical == hashed and (hashed, digest) == expected[name][path], f"file digest/size mismatch: {path}")
+    check(inode and stream and 0 < n_extents <= 4 and kind in (0, 4, 14), f"bad file metadata for {path}")
+    check((kind or logical == stored) and stored and raw_units <= (logical + 65535) // 65536,
+          f"inconsistent fork for {path}")
+    extents, offset = [], 0
+    for i in range(n_extents):
+        start, length, block = tail[i * 3:i * 3 + 3]
+        check(start == offset and length and not length % 4096 and block and
+              OFFSETS[name][0] + block * 4096 + length <= size, f"bad file extent for {path}")
+        extents.append({"block": block, "length": length})
+        offset += length
+    check(offset == (stored + 4095) // 4096 * 4096, f"short fork for {path}")
+    state = observed.setdefault(name, {"xid": xid, "volume_block": volume, "media_id": media,
+                                      "reads": 0, "read_bytes": 0, "files": {}})
+    check(media == state["media_id"] and path not in state["files"], f"duplicate or moved file {path}")
+    check(reads > state["reads"] and byte_count >= state["read_bytes"] + offset, f"missing I/O for {path}")
+    state["reads"], state["read_bytes"] = reads, byte_count
+    state["files"][path] = {"inode": hex(inode), "stream": hex(stream), "bytes": hashed, "sha256": digest,
+                           "compression": kind, "raw_units": raw_units, "stored_bytes": stored, "extents": extents}
+    print(f"{name} {len(state['files'])}/{len(expected[name])} {path} {digest[:12]}", flush=True)
+
+
+def check_file_io(result):
+    operations = 0
+    for name, item in result["media"].items():
+        stats = result["backend"][name]
+        probe = item["apfs"]
+        # Each device also reads sector zero, the NXSB and the selected APSB.
+        check(stats["rd_bytes"] == probe["read_bytes"] + 8704, f"backend byte mismatch on {name}")
+        check(stats["rd_operations"] == probe["reads"] + 3, f"backend request mismatch on {name}")
+        operations += stats["rd_operations"]
+    check(result["native_read_count"] == operations, "native read count differs from QEMU")
+    result["xnu_apfs_file_readback_verified"] = True
 
 
 def read_sample(stream, window, offset, length):
@@ -38,7 +89,7 @@ def read_sample(stream, window, offset, length):
     return data
 
 
-def parse_media(row, windows, stream):
+def parse_media(row, windows, stream, *, files=False):
     device, driver, media, bsd, size, block_size, whole, writable, active, name = HEADER.unpack_from(row)
     window, = [item for item in windows if item["size"] == size]
     bsd_name = name.split(b"\0", 1)[0].decode("ascii")
@@ -50,8 +101,14 @@ def parse_media(row, windows, stream):
     samples = {}
     for index, magic in enumerate((b"NXSB", b"APSB")):
         offset, count, status, observed, digest = BLOCK.unpack_from(row, HEADER.size + index * BLOCK.size)
-        check((offset, count, status) == (OFFSETS[window["name"]][index], 4096, 0), "IOMedia read failed")
+        name = window["name"]
+        expected_offset = OFFSETS[name][index]
+        if files and index:
+            expected_offset = OFFSETS[name][0] + 4096 * ACTIVE[name][1]
+        check((offset, count, status) == (expected_offset, 4096, 0), "IOMedia read failed")
         block = read_sample(stream, window, offset, count)
+        if files:
+            check(struct.unpack_from("<Q", block, 16)[0] == ACTIVE[name][0], "wrong APFS transaction")
         check(block[32:36] == observed.to_bytes(4, "little") == magic, "APFS magic mismatch")
         check(hashlib.sha256(block).digest() == digest, "IOMedia block digest mismatch")
         samples[magic.decode()] = {"offset": offset, "sha256": digest.hex()}
@@ -98,27 +155,43 @@ def block_stats(path):
     return result
 
 
-def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa):
+def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, expected=None):
     request, read, breakpoint_at, resume = vm.debug_session(connection)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
     check(registers[32] == entry_pa and registers[0] == args_pa, "bad XNU handoff")
     breakpoint_at(entry_pa, "z")
     targets = {symbols[key]: key for key in (*GUARDS, *START, READ, MEDIA)}
+    if expected:
+        targets[symbols[FILE]] = FILE
+        connection.settimeout(120)
     for address in targets:
         breakpoint_at(address, "Z")
 
     def number(key, width=4):
         return int.from_bytes(read(symbols[key], width), "little")
 
-    trace, devices, media = [], {}, {}
+    trace, devices, media, observed = [], {}, {}, {}
+    file_count = sum(len(files) for files in expected.values()) if expected else 0
     with disk.open("rb") as source:
-        for _ in range(12):
+        for _ in range(12 + file_count):
             registers = resume()
             pc = registers[32]
             check(pc in targets, f"unexpected stop at {pc:#x}")
             event = targets[pc]
             trace.append(event)
+            if event == "_panic":
+                reason = read(registers[0], 192).split(b"\0", 1)[0].decode("ascii", "replace")
+                if reason.startswith("%s at pc "):
+                    label, fault, lr = struct.unpack("<3Q", read(registers[31], 24))
+                    message = read(label, 96).split(b"\0", 1)[0].decode("ascii", "replace")
+                    reason = f"{message}, PC {fault:#x}, LR {lr:#x}"
+                elif reason.startswith("%s for %llu nanoseconds"):
+                    label, duration, _, _, timeout = struct.unpack("<5Q", read(registers[31], 40))
+                    message = read(label, 64).split(b"\0", 1)[0].decode("ascii", "replace")
+                    reason = f"{message} for {duration} ns, limit {timeout} ns"
+                raise ValueError(f"storage panic at {registers[30] - 4:#x} after "
+                                 f"{number('_native_virtio_read_requests')} reads: {reason}")
             check(event not in GUARDS, f"storage fixture reached {event} before both media")
             breakpoint_at(pc, "z")
             if event == READ:
@@ -133,14 +206,21 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa):
                 check(digest == hashlib.sha256(read_sample(source, window, 0, 512)).digest(),
                       "native first sector mismatch")
                 devices[name] = {"mmio": hex(address), "sectors": sectors, "sector_sha256": digest.hex()}
+            elif event == FILE:
+                parse_file(read(registers[0], FILE_ROW.size), windows, expected, observed)
             elif event == MEDIA:
-                item = parse_media(read(registers[0], ROW_SIZE), windows, source)
+                item = parse_media(read(registers[0], ROW_SIZE), windows, source, files=bool(expected))
                 name = item["name"]
                 check(name in devices and name not in media, "unmatched or duplicate publication")
+                if expected:
+                    probe = observed[name]
+                    check(probe["media_id"] == item["registry_ids"]["IOMedia"], "file probe on wrong media")
+                    check(probe["files"].keys() == expected[name].keys(), f"missing files on {name}")
+                    item["apfs"] = probe
                 media[name] = {**item, **devices[name]}
                 if len(media) == 2:
                     break
-            if event in (READ, MEDIA):
+            if event in (READ, MEDIA, FILE):
                 check(request("s").startswith(("T05", "S05")), "cannot step past storage checkpoint")
                 breakpoint_at(pc, "Z")
 
@@ -152,7 +232,8 @@ def observe_media(connection, symbols, plan, disk, windows, args_pa, entry_pa):
     check(reads >= 6 and failures == 0, "unexpected native read counters")
     check(number("_armcpu_gic_ready") == 1, "GIC did not start")
     check(all(event in trace for event in START), "missing kernel initialization checkpoint")
-    return {"stop": "two read-only whole media", "checkpoints": trace, "gic_ready": True,
+    stop = f"{file_count} APFS files on two read-only whole media" if expected else "two read-only whole media"
+    return {"stop": stop, "checkpoints": trace, "gic_ready": True,
             "native_read_count": reads, "native_read_failures": failures,
             "media": media, "xnu_virtio_publication_verified": True}
 
@@ -179,11 +260,21 @@ def run(args, temp):
           "wrong prelinked kernel")
     command = vm.qemu_options(args.qemu, disk, windows)
     storage = args.target == "storage"
+    files = storage and "file_manifest_sha256" in target
+    if files:
+        # Charge virtual time for guest instructions, independent of host
+        # scheduling and external disk latency during the multi-GiB scan.
+        command += ["-icount", "shift=0,align=off,sleep=on"]
     tree = vm.make_tree(args, temp, command, None if storage else windows[0]["volume_uuid"])
     if storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
-        symbols = vm.load_symbols(link_map, (*GUARDS, *START, READ, MEDIA, *STATE))
-        observer = observe_media
+        extra = (FILE,) if files else ()
+        symbols = vm.load_symbols(link_map, (*GUARDS, *START, READ, MEDIA, *STATE, *extra))
+        if files:
+            check(target["file_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file manifest")
+            observer = partial(observe_media, expected=file_targets.targets(root))
+        else:
+            observer = observe_media
     else:
         data = vm.checked_bytes(root / "owner-data-20H392-32.cdr",
                                 expected["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
@@ -199,6 +290,9 @@ def run(args, temp):
         command += ["-qmp", f"unix:{temp}/stats.sock,server=on,wait=off"]
     result = vm.run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry,
                        observer=observer, paused_check=block_stats if storage else None)
+    if files:
+        check_file_io(result)
+        result["file_manifest_sha256"] = file_targets.FILES_SHA256
     return {"target": args.target, "kernel_sha256": target["kernel_sha256"],
             "prelink_sha256": target["candidate_sha256"], "component_count": len(plan["components"]),
             "virtio_archive_sha256": build["transport_archive_sha256"], "shngroot_sha256": layout["image_sha256"],

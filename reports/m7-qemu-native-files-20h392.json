@@ -1,0 +1,1036 @@
+{
+  "target": "storage",
+  "kernel_sha256": "c1bb552d9661bfb8fe0a957e1edb86d15c04742e4bca76eacc05f6109801109f",
+  "prelink_sha256": "fb4be474a94513e4a39337c3836c10175f73b4c7998169aa142e6e53bd71e2d3",
+  "component_count": 5,
+  "virtio_archive_sha256": "3f281e53ffcc9ca24ba12f4bcd49853d23b9b298ae5f7825393c1702143f59e5",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "emulator": "QEMU emulator version 9.2.4",
+  "stop": "52 APFS files on two read-only whole media",
+  "checkpoints": [
+    "_mac_policy_initmach",
+    "_StartIOKitMatching",
+    "_IOKitBSDInit",
+    "_native_virtio_read_checkpoint",
+    "_native_virtio_read_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_media_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_file_checkpoint",
+    "_sagit_vm_media_checkpoint"
+  ],
+  "gic_ready": true,
+  "native_read_count": 43219,
+  "native_read_failures": 0,
+  "media": {
+    "OS": {
+      "name": "OS",
+      "bsd_name": "disk1",
+      "registry_ids": {
+        "NativeVirtioBlock": 4294967633,
+        "IOBlockStorageDriver": 4294967702,
+        "IOMedia": 4294967703,
+        "IOMediaBSDClient": 4294967705
+      },
+      "size": 5488281088,
+      "preferred_block_size": 512,
+      "whole": true,
+      "active": true,
+      "writable": false,
+      "volume_uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE",
+      "media_reads": {
+        "NXSB": {
+          "offset": 17408,
+          "sha256": "bd526fa74ee01258a350265e5c02a26f6c3e0bc5d3d5cdcdeb49521e190afc0e"
+        },
+        "APSB": {
+          "offset": 87614464,
+          "sha256": "3ba64709a924bd3bcc288973118e47c0baa5a43f9dbc2d56da3e27f71105e59a"
+        }
+      },
+      "apfs": {
+        "xid": 257,
+        "volume_block": 21386,
+        "media_id": 4294967703,
+        "reads": 941,
+        "read_bytes": 6180864,
+        "files": {
+          "/System/Library/CoreServices/SpringBoard.app/SpringBoard": {
+            "inode": "0xfffffff00024b97",
+            "stream": "0xfffffff00024b98",
+            "bytes": 112960,
+            "sha256": "ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475",
+            "compression": 4,
+            "raw_units": 0,
+            "stored_bytes": 15993,
+            "extents": [
+              {
+                "block": 215552,
+                "length": 16384
+              }
+            ]
+          },
+          "/System/Library/xpc/launchd.plist": {
+            "inode": "0xfffffff00051725",
+            "stream": "0xfffffff00051725",
+            "bytes": 1455976,
+            "sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 1455976,
+            "extents": [
+              {
+                "block": 1182746,
+                "length": 1458176
+              }
+            ]
+          },
+          "/System/Library/xpc/launchd.plist.sig": {
+            "inode": "0xfffffff00051726",
+            "stream": "0xfffffff00051726",
+            "bytes": 19006,
+            "sha256": "e0493ef2eb7ddda73621bd07f0a233d6ba2c625952b1a79aafc9e125d08cb9a1",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 19006,
+            "extents": [
+              {
+                "block": 1183102,
+                "length": 20480
+              }
+            ]
+          },
+          "/sbin/launchd": {
+            "inode": "0xfffffff000517c8",
+            "stream": "0xfffffff000517c9",
+            "bytes": 541600,
+            "sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c",
+            "compression": 4,
+            "raw_units": 0,
+            "stored_bytes": 205547,
+            "extents": [
+              {
+                "block": 1183169,
+                "length": 208896
+              }
+            ]
+          },
+          "/usr/lib/dyld": {
+            "inode": "0xfffffff00051836",
+            "stream": "0xfffffff00051837",
+            "bytes": 922912,
+            "sha256": "5806834564fe6462ae981d0915d612b1eb2f6f168822b5d278bee56254933757",
+            "compression": 4,
+            "raw_units": 0,
+            "stored_bytes": 325642,
+            "extents": [
+              {
+                "block": 1183578,
+                "length": 327680
+              }
+            ]
+          },
+          "/usr/libexec/backboardd": {
+            "inode": "0xfffffff00051995",
+            "stream": "0xfffffff00051996",
+            "bytes": 1184848,
+            "sha256": "7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c",
+            "compression": 4,
+            "raw_units": 0,
+            "stored_bytes": 459759,
+            "extents": [
+              {
+                "block": 1187240,
+                "length": 462848
+              }
+            ]
+          },
+          "/usr/libexec/launchd_cache_loader": {
+            "inode": "0xfffffff00051a99",
+            "stream": "0xfffffff00051a9a",
+            "bytes": 72336,
+            "sha256": "e1f0b581b73222465a36778af0c3260d7f52ab0e24c374b9111c599830b1e00f",
+            "compression": 4,
+            "raw_units": 0,
+            "stored_bytes": 7295,
+            "extents": [
+              {
+                "block": 1306001,
+                "length": 8192
+              }
+            ]
+          },
+          "/usr/libexec/runningboardd": {
+            "inode": "0xfffffff00051b52",
+            "stream": "0xfffffff00051b53",
+            "bytes": 72352,
+            "sha256": "f10b5614d269c8a8d2b2fe50604998ee57a6f9a428aab543d0973af23f1f3a9f",
+            "compression": 4,
+            "raw_units": 0,
+            "stored_bytes": 3242,
+            "extents": [
+              {
+                "block": 1060898,
+                "length": 4096
+              }
+            ]
+          }
+        }
+      },
+      "mmio": "0xa000000",
+      "sectors": 10719299,
+      "sector_sha256": "663176f2ffa9f764d94a869ce3b6a6e55cb2c6c342bca832bec241826347df0b"
+    },
+    "SystemOS": {
+      "name": "SystemOS",
+      "bsd_name": "disk0",
+      "registry_ids": {
+        "NativeVirtioBlock": 4294967635,
+        "IOBlockStorageDriver": 4294967683,
+        "IOMedia": 4294967684,
+        "IOMediaBSDClient": 4294967700
+      },
+      "size": 2743074816,
+      "preferred_block_size": 512,
+      "whole": true,
+      "active": true,
+      "writable": false,
+      "volume_uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550",
+      "media_reads": {
+        "NXSB": {
+          "offset": 0,
+          "sha256": "d98540897d98f6cfd696ae3668015255e5003c696082dca7fb85bc57bcd6f020"
+        },
+        "APSB": {
+          "offset": 2662359040,
+          "sha256": "c7353936943b00d52a6f8768213a3071c032e38765f59ac2a4fdc4eee93640aa"
+        }
+      },
+      "apfs": {
+        "xid": 24,
+        "volume_block": 649990,
+        "media_id": 4294967684,
+        "reads": 42272,
+        "read_bytes": 2614759424,
+        "files": {
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64": {
+            "inode": "0x2d",
+            "stream": "0x2d",
+            "bytes": 393216,
+            "sha256": "64d392d818ad12cc34bd9a79ba935c1831b0f29a11cda6a0c1a1c379220bb2c1",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 393216,
+            "extents": [
+              {
+                "block": 4405,
+                "length": 393216
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.01": {
+            "inode": "0x2e",
+            "stream": "0x2e",
+            "bytes": 114622464,
+            "sha256": "098f3eb0d44174fcaeefc6390f4b70c3ce3648b5d6fbfb51f951bf8adfd2c303",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 114622464,
+            "extents": [
+              {
+                "block": 4501,
+                "length": 114622464
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.02": {
+            "inode": "0x2f",
+            "stream": "0x2f",
+            "bytes": 98304,
+            "sha256": "cc75eae2f8c79dc33aa7b42f0fc3ec49086af8478f92ab381c1e310fdd1e2ec4",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 98304,
+            "extents": [
+              {
+                "block": 32485,
+                "length": 98304
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.03": {
+            "inode": "0x30",
+            "stream": "0x30",
+            "bytes": 115769344,
+            "sha256": "a19049e502898a225f65a5ac9451bce9cd892e4e0befc3127ad5c5af6a927ba6",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115769344,
+            "extents": [
+              {
+                "block": 32509,
+                "length": 83890176
+              },
+              {
+                "block": 52998,
+                "length": 16777216
+              },
+              {
+                "block": 57095,
+                "length": 15101952
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.04": {
+            "inode": "0x31",
+            "stream": "0x31",
+            "bytes": 180224,
+            "sha256": "9a490247a3e67aaefe3c2b21f734ae6cc63593c1af79828a574f208c524a3e97",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 180224,
+            "extents": [
+              {
+                "block": 60782,
+                "length": 180224
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.05": {
+            "inode": "0x32",
+            "stream": "0x32",
+            "bytes": 114540544,
+            "sha256": "89051b739f6b7a47299697086e2a8c3a836368071ed44cc2ac049ddbdceb8c73",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 114540544,
+            "extents": [
+              {
+                "block": 60826,
+                "length": 114540544
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.06": {
+            "inode": "0x33",
+            "stream": "0x33",
+            "bytes": 376832,
+            "sha256": "4cadea1ab2fb8f330ac0967b53d949e1b880714d81666dc1eb4f893fda52e973",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 376832,
+            "extents": [
+              {
+                "block": 88790,
+                "length": 376832
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07": {
+            "inode": "0x34",
+            "stream": "0x34",
+            "bytes": 115408896,
+            "sha256": "4086babaf98d16b463113e11c58153aa8f52a809722086be40b9161c004dc19b",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115408896,
+            "extents": [
+              {
+                "block": 88882,
+                "length": 50335744
+              },
+              {
+                "block": 101179,
+                "length": 16777216
+              },
+              {
+                "block": 105276,
+                "length": 48295936
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.08": {
+            "inode": "0x35",
+            "stream": "0x35",
+            "bytes": 278528,
+            "sha256": "225374e99ff783b30bc544a4a96165b454f121e88e678b383985f6c396858aff",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 278528,
+            "extents": [
+              {
+                "block": 117067,
+                "length": 278528
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.09": {
+            "inode": "0x36",
+            "stream": "0x36",
+            "bytes": 115752960,
+            "sha256": "918a58e09bf8ac15af7d7d7505ad61a15d414147494b11ecd4975a85a43855db",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115752960,
+            "extents": [
+              {
+                "block": 117135,
+                "length": 115752960
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.10": {
+            "inode": "0x37",
+            "stream": "0x37",
+            "bytes": 409600,
+            "sha256": "b3ef84ff18cec39f350ba25f0bf25a8563b1e7611d9893587f067f245b9ef8f3",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 409600,
+            "extents": [
+              {
+                "block": 145395,
+                "length": 409600
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.11": {
+            "inode": "0x38",
+            "stream": "0x38",
+            "bytes": 115818496,
+            "sha256": "66feeb673a32eb5ea746911bc5b04a8755f774a0592106d01d4b9120c7d28ce8",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115818496,
+            "extents": [
+              {
+                "block": 145495,
+                "length": 33558528
+              },
+              {
+                "block": 153696,
+                "length": 16777216
+              },
+              {
+                "block": 157793,
+                "length": 65482752
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.12": {
+            "inode": "0x39",
+            "stream": "0x39",
+            "bytes": 393216,
+            "sha256": "433973d097cdab3610a6de8e74328c27076290818e3993d72896f1a20fa6c37a",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 393216,
+            "extents": [
+              {
+                "block": 173780,
+                "length": 393216
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.13": {
+            "inode": "0x3a",
+            "stream": "0x3a",
+            "bytes": 107970560,
+            "sha256": "15aa076b6efd8aefa867edd9318ba90cdb40b5241ee38a727937cc4ef30cb040",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 107970560,
+            "extents": [
+              {
+                "block": 173876,
+                "length": 107970560
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.14": {
+            "inode": "0x3b",
+            "stream": "0x3b",
+            "bytes": 409600,
+            "sha256": "911db17150a8e9282b6020b521d57ae6506de3081224feba0d7479dea7d76d32",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 409600,
+            "extents": [
+              {
+                "block": 200236,
+                "length": 409600
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.15": {
+            "inode": "0x3c",
+            "stream": "0x3c",
+            "bytes": 115097600,
+            "sha256": "2249e3262633805b879242c0e6f2683ec0dac1a02b0e19e67adb1a27679ef70b",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115097600,
+            "extents": [
+              {
+                "block": 200344,
+                "length": 16781312
+              },
+              {
+                "block": 204442,
+                "length": 98316288
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.16": {
+            "inode": "0x3d",
+            "stream": "0x3d",
+            "bytes": 458752,
+            "sha256": "7010161f3d94f28d2957940714ef1567fdb8f54cc1bc5d28800c64f87359a377",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 458752,
+            "extents": [
+              {
+                "block": 228445,
+                "length": 458752
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.17": {
+            "inode": "0x3e",
+            "stream": "0x3e",
+            "bytes": 97419264,
+            "sha256": "dd9b3c77d79f56ba14f341a5442ccf4436b003e0f5e997812b7ebf90a557af06",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 97419264,
+            "extents": [
+              {
+                "block": 228557,
+                "length": 97419264
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.18": {
+            "inode": "0x3f",
+            "stream": "0x3f",
+            "bytes": 376832,
+            "sha256": "5d9adb6e3c0beac6eb9c099a3cd4df9b475748f848f557e048e5bb2cf3ff44d5",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 376832,
+            "extents": [
+              {
+                "block": 252341,
+                "length": 376832
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.19": {
+            "inode": "0x40",
+            "stream": "0x40",
+            "bytes": 107610112,
+            "sha256": "bfaeb14c53e4b0235cc32ccc67a4667187615ddb612619ce01ba2048f934070a",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 107610112,
+            "extents": [
+              {
+                "block": 252443,
+                "length": 16781312
+              },
+              {
+                "block": 256541,
+                "length": 90828800
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.20": {
+            "inode": "0x41",
+            "stream": "0x41",
+            "bytes": 262144,
+            "sha256": "93c2896f1d1d736ff1641b0949fd1057b51a712b03c4a89fd1f2cb20d54a317a",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 262144,
+            "extents": [
+              {
+                "block": 278716,
+                "length": 262144
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.21": {
+            "inode": "0x42",
+            "stream": "0x42",
+            "bytes": 115130368,
+            "sha256": "9ef5c39922f1e1b35cee107aedd55f99b8873fc6950350e9d597b289d1672a8e",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115130368,
+            "extents": [
+              {
+                "block": 278780,
+                "length": 100667392
+              },
+              {
+                "block": 303365,
+                "length": 14462976
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.22": {
+            "inode": "0x43",
+            "stream": "0x43",
+            "bytes": 442368,
+            "sha256": "6ea065a93aea8dd6bf66e1e4c521903291f87516c2f4cc1c4847e03beb216e38",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 442368,
+            "extents": [
+              {
+                "block": 306897,
+                "length": 442368
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.23": {
+            "inode": "0x44",
+            "stream": "0x44",
+            "bytes": 115015680,
+            "sha256": "52d032331f203ed6824d9aefa0441c36c609f591c59f1d5a21d1ccbc851e4ad7",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115015680,
+            "extents": [
+              {
+                "block": 307005,
+                "length": 115015680
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.24": {
+            "inode": "0x45",
+            "stream": "0x45",
+            "bytes": 507904,
+            "sha256": "8650723427a4bfe7280e97ed6797adaacf8b271a109d304c8b1f5cd9fc2df098",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 507904,
+            "extents": [
+              {
+                "block": 335085,
+                "length": 507904
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.25": {
+            "inode": "0x46",
+            "stream": "0x46",
+            "bytes": 83607552,
+            "sha256": "32690a6d441435f3f687935d3cca046482da97d3a2e90c8bf40361c78543ce70",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 83607552,
+            "extents": [
+              {
+                "block": 335209,
+                "length": 67112960
+              },
+              {
+                "block": 351603,
+                "length": 16494592
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.26": {
+            "inode": "0x47",
+            "stream": "0x47",
+            "bytes": 245760,
+            "sha256": "3b9c72a69fca24dcc894e78db4a236b87b83e4ade62a55923f76c1364a225aa0",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 245760,
+            "extents": [
+              {
+                "block": 355631,
+                "length": 245760
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.27.dylddata": {
+            "inode": "0x48",
+            "stream": "0x48",
+            "bytes": 187105280,
+            "sha256": "75f3a6cd6e4e587bc27211cc775f0fcaff4bec63a6f5219751d2f8284cd2a2d7",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 187105280,
+            "extents": [
+              {
+                "block": 355691,
+                "length": 187105280
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.28.dyldlinkedit": {
+            "inode": "0x49",
+            "stream": "0x4a",
+            "bytes": 19906560,
+            "sha256": "138224533df04a03d40e32fdb2de054451a0cb1c00a357f0383a27149a01a557",
+            "compression": 14,
+            "raw_units": 0,
+            "stored_bytes": 5839857,
+            "extents": [
+              {
+                "block": 401371,
+                "length": 5840896
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.29": {
+            "inode": "0x4b",
+            "stream": "0x4b",
+            "bytes": 115539968,
+            "sha256": "a87f32d1f8fcc28a74b72b11efc48cc91509feae8d4218a86aada3b072e13eb1",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115539968,
+            "extents": [
+              {
+                "block": 402806,
+                "length": 16781312
+              },
+              {
+                "block": 406904,
+                "length": 98758656
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.30": {
+            "inode": "0x4c",
+            "stream": "0x4c",
+            "bytes": 507904,
+            "sha256": "f041263b23eb0d1df33257abc7a7d8b932e70a73e5d19ec8daffbdef64309c36",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 507904,
+            "extents": [
+              {
+                "block": 431015,
+                "length": 507904
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.31": {
+            "inode": "0x4d",
+            "stream": "0x4d",
+            "bytes": 103038976,
+            "sha256": "d4f8dd0329c9ecc973ef0d50d4eca347515e8dcc632c3504fb74842e98815e29",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 103038976,
+            "extents": [
+              {
+                "block": 431139,
+                "length": 83890176
+              },
+              {
+                "block": 451630,
+                "length": 16777216
+              },
+              {
+                "block": 455727,
+                "length": 2371584
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.32": {
+            "inode": "0x4e",
+            "stream": "0x4e",
+            "bytes": 573440,
+            "sha256": "f4c8eff884a217c6935a10bc7fe976f03583cd422c843c78fdacee83966354d5",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 573440,
+            "extents": [
+              {
+                "block": 456306,
+                "length": 573440
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.33": {
+            "inode": "0x4f",
+            "stream": "0x4f",
+            "bytes": 115916800,
+            "sha256": "d7bb0e5936f9d697fcf8a0849d682300147278a9fa6c2dcf04873f6664a747ac",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115916800,
+            "extents": [
+              {
+                "block": 456446,
+                "length": 115916800
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.34": {
+            "inode": "0x50",
+            "stream": "0x50",
+            "bytes": 638976,
+            "sha256": "33b988701995a88fedbb531dd100bc26cb42e260c3965b49077afff94ab210d8",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 638976,
+            "extents": [
+              {
+                "block": 484746,
+                "length": 638976
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.35": {
+            "inode": "0x51",
+            "stream": "0x51",
+            "bytes": 115671040,
+            "sha256": "9580ad5e88b013eca08cbfeb10903c735da9f2c1a2ff64f8594040c852791173",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 115671040,
+            "extents": [
+              {
+                "block": 484902,
+                "length": 83890176
+              },
+              {
+                "block": 505393,
+                "length": 16777216
+              },
+              {
+                "block": 509490,
+                "length": 15003648
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.36": {
+            "inode": "0x52",
+            "stream": "0x52",
+            "bytes": 491520,
+            "sha256": "ca73451a9ebb0f4d1150e4f4781e9f105d5132a6e648d16e1ea3e85ad76ba2e7",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 491520,
+            "extents": [
+              {
+                "block": 513153,
+                "length": 491520
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.37": {
+            "inode": "0x53",
+            "stream": "0x53",
+            "bytes": 114475008,
+            "sha256": "9e34ee2e4ce4798208016ad666e951390499b8847e070f46f7ba2f15b632897b",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 114475008,
+            "extents": [
+              {
+                "block": 513273,
+                "length": 114475008
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.38": {
+            "inode": "0x54",
+            "stream": "0x54",
+            "bytes": 573440,
+            "sha256": "7024376b8fcb2943048b63da72ea4191b5fc472c6807735b7ae22dc079291c41",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 573440,
+            "extents": [
+              {
+                "block": 541221,
+                "length": 573440
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.39": {
+            "inode": "0x55",
+            "stream": "0x55",
+            "bytes": 87343104,
+            "sha256": "65872ebfee8a97b8290d0004e98fcc715d2bdfdd5f6159ebdfe460481759b358",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 87343104,
+            "extents": [
+              {
+                "block": 541361,
+                "length": 50335744
+              },
+              {
+                "block": 553659,
+                "length": 16777216
+              },
+              {
+                "block": 557756,
+                "length": 20230144
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.40": {
+            "inode": "0x56",
+            "stream": "0x56",
+            "bytes": 557056,
+            "sha256": "9c45901ac9a66a34c7b7a5b690308ae4c602ef7cf59b9cb28389ddb03f8ce56c",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 557056,
+            "extents": [
+              {
+                "block": 562695,
+                "length": 557056
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.41.dylddata": {
+            "inode": "0x57",
+            "stream": "0x57",
+            "bytes": 102432768,
+            "sha256": "8593eb67c280aeae9c602e59b0df3d8e36a79b4cd436bd8174afd60badc82609",
+            "compression": 0,
+            "raw_units": 0,
+            "stored_bytes": 102432768,
+            "extents": [
+              {
+                "block": 562831,
+                "length": 102432768
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.42.dyldlinkedit": {
+            "inode": "0x58",
+            "stream": "0x59",
+            "bytes": 333905920,
+            "sha256": "076f14dd5639880d585c39ab20e29514b95a657344664037a3aa6fa89fd189b5",
+            "compression": 14,
+            "raw_units": 6,
+            "stored_bytes": 85784148,
+            "extents": [
+              {
+                "block": 587839,
+                "length": 85786624
+              }
+            ]
+          },
+          "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.symbols": {
+            "inode": "0x5a",
+            "stream": "0x5b",
+            "bytes": 592019456,
+            "sha256": "7b8b1835917552ccbd43278fdec8facc1612eb0a584521ef8c44d89768821a40",
+            "compression": 14,
+            "raw_units": 17,
+            "stored_bytes": 129408416,
+            "extents": [
+              {
+                "block": 608783,
+                "length": 53551104
+              },
+              {
+                "block": 621866,
+                "length": 983040
+              },
+              {
+                "block": 622107,
+                "length": 74874880
+              }
+            ]
+          }
+        }
+      },
+      "mmio": "0xa000200",
+      "sectors": 5357568,
+      "sector_sha256": "c0f7726383d9c02128b0b4add02b4c9be8f3d74d5eae5de4cdd1adb06d7f98ab"
+    }
+  },
+  "xnu_virtio_publication_verified": true,
+  "backend": {
+    "OS": {
+      "rd_operations": 944,
+      "rd_bytes": 6189568,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    },
+    "SystemOS": {
+      "rd_operations": 42275,
+      "rd_bytes": 2614768128,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    }
+  },
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering unchanged kernel"
+  ],
+  "xnu_apfs_file_readback_verified": true,
+  "file_manifest_sha256": "e383ca17d3fde5fc114c93aa627b05c1a49b9a303032e271bb3fda9a652380a4",
+  "xnu_root_mount_verified": false,
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}

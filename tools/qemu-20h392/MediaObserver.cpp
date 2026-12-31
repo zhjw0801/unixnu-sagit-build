@@ -34,6 +34,93 @@ struct VMMedia {
 
 static_assert(sizeof(VMBlock) == 56 && sizeof(VMMedia) == 224, "storage.py record layout");
 
+#ifdef SAGIT_APFS_FILES
+#include <IOKit/IOLib.h>
+#include <libkern/zlib.h>
+#include "ApfsReader.hpp"
+#include "FileTargets.hpp"
+
+struct VMFile {
+    uint64_t mediaID, size, volumeBlock, xid, reads, readBytes, status;
+    apfs::File file;
+    char path[112];
+};
+
+static_assert(sizeof(VMFile) == 360, "file checkpoint layout");
+
+extern "C" __attribute__((noinline)) void sagit_vm_file_checkpoint(const VMFile *row)
+{
+    __asm__ volatile("" : : "r"(row) : "memory");
+}
+
+struct ReadContext {
+    IOMedia *media;
+    IOService *client;
+    IOBufferMemoryDescriptor *buffer;
+    VMFile *result;
+};
+
+static bool readBlocks(void *opaque, uint64_t offset, uint8_t *dest, unsigned length)
+{
+    auto &ctx = *static_cast<ReadContext *>(opaque);
+    if (!length || length > apfs::unitBytes || length % 512 || offset % 512 ||
+        offset > ctx.result->size - length)
+        return false;
+    ctx.buffer->setLength(length);
+    uint64_t actual = 0;
+    if (ctx.media->read(ctx.client, offset, ctx.buffer, nullptr, &actual) != kIOReturnSuccess ||
+        actual != length)
+        return false;
+    memcpy(dest, ctx.buffer->getBytesNoCopy(), length);
+    ctx.result->reads++;
+    ctx.result->readBytes += actual;
+    return true;
+}
+
+static bool readFiles(IOMedia *media, IOService *client, VMMedia &row)
+{
+    auto reader = static_cast<apfs::Reader *>(IOMallocZero(sizeof(apfs::Reader)));
+    if (!reader)
+        return false;
+    auto buffer = IOBufferMemoryDescriptor::withCapacity(apfs::unitBytes, kIODirectionIn);
+    if (!buffer) {
+        IOFree(reader, sizeof(apfs::Reader));
+        return false;
+    }
+    VMFile result = {};
+    result.mediaID = row.mediaID;
+    result.size = row.size;
+    ReadContext context = {media, client, buffer, &result};
+    reader->read = readBlocks;
+    reader->context = &context;
+    bool os = row.container.offset != 0;
+    auto paths = os ? pathsOS : pathsSystemOS;
+    auto count = os ? sizeof(pathsOS) / sizeof(pathsOS[0]) : sizeof(pathsSystemOS) / sizeof(pathsSystemOS[0]);
+    bool opened = reader->open(row.container.offset, row.size, os ? uuidOS : uuidSystemOS);
+    if (opened) {
+        row.volume.offset = row.container.offset + reader->volumeBlock * apfs::blockBytes;
+        result.volumeBlock = reader->volumeBlock;
+        result.xid = reader->xid;
+        for (unsigned i = 0; i < count; ++i) {
+            memcpy(result.path, paths[i], sizeof(result.path));
+            if (!reader->resolve(result.path, result.file))
+                result.status = 2;
+            else if (!reader->hash(result.file))
+                result.status = 3;
+            sagit_vm_file_checkpoint(&result);
+            if (result.status)
+                break;
+        }
+    } else {
+        result.status = 1;
+        sagit_vm_file_checkpoint(&result);
+    }
+    buffer->release();
+    IOFree(reader, sizeof(apfs::Reader));
+    return !result.status;
+}
+#endif
+
 extern "C" __attribute__((noinline)) void sagit_vm_media_checkpoint(const VMMedia *row)
 {
     __asm__ volatile("" : : "r"(row) : "memory");
@@ -109,7 +196,12 @@ bool SagitVirtioMediaProbe::start(IOService *provider)
     if (!row.writable && row.active && media->open(this, 0, kIOStorageAccessReader)) {
         auto buffer = IOBufferMemoryDescriptor::withCapacity(4096, kIODirectionIn);
         if (buffer) {
-            if (sample(media, this, buffer, row.container, nullptr))
+            bool ready = sample(media, this, buffer, row.container, nullptr);
+#ifdef SAGIT_APFS_FILES
+            if (ready)
+                ready = readFiles(media, this, row);
+#endif
+            if (ready)
                 sample(media, this, buffer, row.volume, row.volumeUUID);
             buffer->release();
         }

@@ -119,3 +119,38 @@ DYLD_LIBRARY_PATH="$Q" python3 -B tools/qemu-20h392/verify-storage.py \
 The storage check returns 0 only for two distinct read-only publications.
 The Wave 2 observer records its native stop and returns 3. Both commands
 return 2 on fixture validation errors.
+
+## Read files through IOMedia
+
+For the file check, use a fresh build directory such as
+`$D/qemu-native-files-20H392` and add `--files` to the build command above.
+Run the same `--target storage` command against that build. The option
+includes a read-only APFS client in the five-component test kernel.
+The verifier detects the pinned file manifest from `build.json`. It needs
+`$D/userspace-closure-report.json` from the mounted-volume audit. The
+guest receives paths and UUIDs. File offsets, lengths and reference digests
+stay on the host.
+
+The reader targets the two original, unencrypted 20H392 windows. It starts
+at their primary NXSBs and uses the container object map at each NXSB
+transaction to find the corresponding volume. OS uses container block
+21386 at transaction 257. SystemOS uses block 649990 at transaction 24.
+The older storage sample at block 3553 belongs to transaction 21. The
+reader checks metadata checksums and uses the SystemOS integrity object
+and parent hashes for its headerless file-tree nodes. It follows directory
+entries from inode 2, reads ordinary extents or the sealed extent tree,
+and decodes type 4 zlib and type 14 LZBITMAP resource forks. It accepts
+only the observed file layout, with up to four contiguous logical extents
+and 64 KiB transfers. The kernel zlib needs an explicit allocator.
+
+The host checks the full logical SHA-256 and size for six executables,
+the launchd job cache and its detached signature, and all 44 dyld files.
+It also compares the read counters against QMP at the second media stop.
+The file probe uses QEMU instruction counting with idle sleep enabled so
+host scheduling delays during the scan do not inflate guest CPU time.
+The [captured readback](../../reports/m7-qemu-native-files-20h392.json)
+covered 3,333,676,326 logical bytes in 52 files. The driver and QMP both
+counted 43,219 reads, with zero failures and zero writes.
+The fixture measures reads from the development kernel. Authenticated
+root selection, a VFS mount, code-signing policy and PID 1 execution
+require separate evidence from the full boot path.
