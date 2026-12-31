@@ -1,0 +1,56 @@
+{
+  "scope": "S3330 to source-built IOHIDDevice and IOHIDInterface interrupt client on Mi 6",
+  "build": "20H392",
+  "image_sha256": "5b19aec654ac6458c43e5ad32e9d971022bae88f22162f18aff651ff10f428fd",
+  "kernel_sha256": "e511b1d59d0e1e70b967542ffb3c7b9c233e56f362b92556936b1b31990e3196",
+  "console_sha256": "9fbbbd9c43538cb362a095892c58cc6759747fef29f234856080fc1f70494ef4",
+  "booted_at": "2026-12-31T12:54:41+08:00",
+  "returned_to_android": "2026-12-31T12:57:21+08:00",
+  "source_revision": "2365347f5147a1e2a46de21acd08d27fe0906e85",
+  "interface_registry_id": "100000161",
+  "device_registry_id": "100000160",
+  "interface_provider_id": "100000160",
+  "client_registry_id": "100000162",
+  "iohid_attach": true,
+  "firmware_boot_count": 1,
+  "parsed": 241,
+  "report_bytes": 94,
+  "receipt_checked": 241,
+  "delivery_errors": 0,
+  "max_contacts": 4,
+  "event_counts": {
+    "neutral": 122,
+    "down": 17,
+    "up": 17,
+    "move": 85
+  },
+  "printed_callbacks": {
+    "neutral": 4,
+    "down": 17,
+    "up": 17,
+    "move": 85
+  },
+  "slot0_moving_frame_pairs": 80,
+  "slot0_raw_xy_validated": 98,
+  "pre_and_post_sde40_sha256": "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0",
+  "pre_and_post_gpt_header_first_array_block_sha256": "77eaaf90d8698b2472510ed52911b37e08dcfe895f760630089527f36f2e164d",
+  "battery_temperature_c": [
+    34.0,
+    38.0
+  ],
+  "stock_private_abi": "UNQUALIFIED",
+  "iohid_event_driver_verified": false,
+  "native_launchd_pid1": false,
+  "springboard_verified": false,
+  "source_commit": "8aa95cf",
+  "notes": [
+    "The client validates every 94-byte interrupt callback. The console samples neutral callbacks.",
+    "A move label denotes continued contact. Coordinate changes were checked separately.",
+    "RAM HFS test init, source IOHIDFamily, no claim of iOS UI input."
+  ],
+  "offline_review": {
+    "profile": "agy-gpt",
+    "exit": 0,
+    "verdict": "PASS"
+  }
+}
