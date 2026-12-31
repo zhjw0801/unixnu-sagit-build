@@ -25,6 +25,7 @@ IRQ = "osfmk/DEVELOPMENT/sleh.o"
 STARTUP = "osfmk/DEVELOPMENT/startup.o"
 PLATFORM = "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
 VFS_INIT = "bsd/DEVELOPMENT/vfs_init.o"
+MBUF = "bsd/DEVELOPMENT/uipc_mbuf.o"
 
 VIRTIO = """
     "   {"
@@ -162,7 +163,21 @@ def build_view(args, obj, dest):
     compile_object(args.tree, record, source, dest / "view-init.o")
 
 
-def link(obj, dest, archive, block_bindings=None, *, events=None, view=False):
+def build_mbuf(tree, obj, dest):
+    # The one-CPU kernel represents an empty secondary range with
+    # start=VM_MAX_KERNEL_ADDRESS and end=0. Compare the integer offsets
+    # before forming any pointer, including on the VM pressure path.
+    record = recipe(obj, MBUF)
+    original = Path(record["file"]).read_text()
+    anchor = "percpu_foreach_secondary(mtype, mbuf_mtypes) {"
+    check(original.count(anchor) == 1, "unexpected mbuf accounting loop")
+    source = dest / "uipc_mbuf.c"
+    source.write_text(original.replace(anchor, """percpu_foreach_secondary_base(cpu_base) {
+        mbuf_mtypes_t *mtype = PERCPU_GET_WITH_BASE(cpu_base, mbuf_mtypes);"""))
+    compile_object(tree, record, source, dest / "view-mbuf.o")
+
+
+def link(obj, dest, archive, block_bindings=None, *, events=None, view=False, mapped=False):
     flags = shlex.split((obj / ".LDFLAGS").read_bytes().rstrip(b"\0\r\n").decode())
     metadata = obj / "mach.development.bcm2837.link/mach.development.bcm2837.linkarchives"
     libs = shlex.split(metadata.read_text())
@@ -180,6 +195,8 @@ def link(obj, dest, archive, block_bindings=None, *, events=None, view=False):
         if view:
             files.append(str(dest / "SagitApfsView.cpo"))
             replace[VFS_INIT] = dest / "view-init.o"
+        if mapped:
+            replace[MBUF] = dest / "view-mbuf.o"
         if events:
             libs[names.index("libSagitIOHID.a")] = f"-Wl,-force_load,{events}"
     else:
@@ -283,18 +300,23 @@ def build(args):
     compile_object(args.tree, observer, HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
     if args.view:
         build_view(args, obj, dev)
-    link(obj, dev, archive, events=events, view=args.view)
+    if args.mapped:
+        build_mbuf(args.tree, obj, dev)
+    link(obj, dev, archive, events=events, view=args.view, mapped=args.mapped)
     fixture = prelink(args, dev, source, wave2=False)
     if args.dev_init:
         root = dev / "rootfs.hfs"
-        options = ["--qemu-view", dev] if args.view else []
+        view_flag = "--qemu-mapped" if args.mapped else "--qemu-view"
+        options = [view_flag, dev] if args.view else []
         subprocess.run(["bash", HERE.parent / "build-rootfs-hfs.sh", root, *options], check=True,
                        env=dict(os.environ, DONOR=str(args.donor), SOURCE_DATE_EPOCH="1798543163"))
-        root_sha = ram_init.VIEW_ROOT_SHA256 if args.view else ram_init.ROOT_SHA256
+        root_sha = ram_init.root_digest(args.view, args.mapped)
         check(sha(root) == root_sha, "unexpected development HFS root")
         fixture.update(root_sha256=root_sha, pan_native_sha256=pan_native)
         if args.view:
             fixture["view_manifest_sha256"] = file_targets.FILES_SHA256
+        if args.mapped:
+            fixture["mapped_files"] = True
         result = {"dev-init": fixture, "transport_archive_sha256": sha(archive), "source_sha256": VIRTIO_SHA,
                   "runtime_qualified": False}
         (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -344,6 +366,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dev-init", action="store_true", help="build the native PAN development HFS test")
     parser.add_argument("--view", action="store_true", help="mount APFS as restricted data volumes under dev-init")
+    parser.add_argument("--mapped", action="store_true", help="compare read and read-only mmap for all view files")
     parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
     parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
                         help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
@@ -353,6 +376,8 @@ def main():
     args = parser.parse_args()
     if args.view and not args.dev_init:
         parser.error("--view requires --dev-init")
+    if args.mapped and not args.view:
+        parser.error("--mapped requires --view")
     if args.dev_init and (args.files or args.event_source):
         parser.error("--dev-init uses a separate PAN build tree and root")
     if args.touch_trace and not args.event_source:

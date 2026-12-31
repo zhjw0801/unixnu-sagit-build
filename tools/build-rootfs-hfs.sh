@@ -3,8 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ $# != 1 && ( $# != 3 || "$2" != --qemu-view ) ]]; then
-  echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view HEADER_DIR]" >&2
+if [[ $# != 1 && ( $# != 3 || ( "${2:-}" != --qemu-view && "${2:-}" != --qemu-mapped ) ) ]]; then
+  echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view|--qemu-mapped HEADER_DIR]" >&2
   exit 2
 fi
 VIEW_HEADERS="${3:-}"
@@ -141,8 +141,11 @@ done
 
 if [[ -n "$VIEW_HEADERS" ]]; then
   [[ "$OS" == Darwin && -f "$VIEW_HEADERS/FileTargets.hpp" ]] || exit 2
+  view_flags=()
+  [[ "$2" != --qemu-mapped ]] || view_flags+=(-DSAGIT_MAPPED_FILES=1)
   "$CLANG" -target arm64-apple-ios16.0 -march=armv8.2-a+crypto -ffreestanding \
     -fno-builtin -fno-stack-protector -O2 -I"$VIEW_HEADERS" \
+    ${view_flags[@]+"${view_flags[@]}"} \
     -c "$ROOT/tools/qemu-20h392/ViewClient.c" -o "$WORK/sagitview.o"
   "$LD" -arch arm64 -static -platform_version ios 16.0 16.0 -e _start \
     -o "$WORK/sbin/sagitview" "$WORK/launchd_entry.o" "$WORK/sagitview.o"

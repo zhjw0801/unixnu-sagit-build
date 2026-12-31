@@ -272,3 +272,27 @@ the kernel's PID and UID results. A write-only open on each mount
 returned EROFS. PID 1 unmounted both volumes. QMP reported zero writes.
 The boot root in this run is the development HFS+ RAM image. The original
 Apple boot path still requires an authenticated previous stage.
+
+## Check read-only memory mappings
+
+Add `--mapped` to the `--dev-init --view` build. Use a fresh output
+directory and run the same `--target dev-init` verification. This build
+includes the read-only vnode pager and uses a separate RAM root digest.
+The guest walks the original files with PROT_READ and MAP_PRIVATE in
+windows of up to 16 MiB, checks the zero-filled tail of each final page,
+then calls munmap. Every logical digest must match the sequential read
+and the original volume audit. The observer pairs mmap and munmap using
+the process, returned address, length and file offset.
+
+The mapped build also recompiles the development kernel's mbuf accounting
+loop. The single-CPU configuration has an empty secondary CPU range.
+Using XNU's integer base iterator checks that range before constructing
+a per-CPU pointer. This avoids the invalid secondary slot access seen
+during VM pressure with the pointer iterator. The master slot and
+the ordinary mbuf drain still run.
+
+The [captured result](../../reports/m7-qemu-mapped-files-20h392.json)
+covers 52 files and 234 mapping windows. The two full scans produced
+the same 3,333,676,326 logical bytes, with 17,114 bytes of zero-filled
+page tails and no page-in errors. The number of page-in calls depends
+on the ranges requested by the VM.

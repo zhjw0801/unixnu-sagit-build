@@ -6,11 +6,71 @@ import struct
 from run import check
 
 EXTRA = ("_unmount", "_getuid", "_geteuid", "_write")
+PAGER_COUNTERS = ("pageins", "paged_bytes", "zero_tail_bytes", "pagein_errors")
+MAPPING_SYMBOLS = ("_mmap", "_munmap", "_percpu_base", "_real_ncpus",
+                   *("_sagit_view_" + name for name in PAGER_COUNTERS))
 LENGTH = 117
 
 
+class Mappings:
+    """Track read-only windows of the current file and successful unmaps."""
+
+    def __init__(self):
+        self.current = None
+        self.length = 0
+        self.offset = 0
+        self.windows = 0
+        self.total = 0
+        self.digests = {}
+
+    def begin(self, args):
+        hint, length, prot, flags, fd, offset = struct.unpack("<6Q", args)
+        check(not self.current and hint == 0 and prot == 1 and flags == 2 and fd < 256,
+              "expected a read-only private file mapping")
+        check(offset == self.offset and 0 < length <= (16 << 20) and not length % 4096,
+              "wrong file window")
+        self.length = length
+
+    def mapped(self, address):
+        check(address and not address % 4096, "unaligned mapped address")
+        self.current = address
+
+    def release(self, args):
+        check((self.current, self.length) == struct.unpack("<QQ", args), "unmatched munmap")
+        self.offset += self.length
+        self.windows += 1
+        self.current = None
+        self.length = 0
+
+    def finish(self, path, size, digest):
+        check(not self.current and self.offset == (size + 4095) // 4096 * 4096,
+              f"incomplete mapping for {path}")
+        check(path not in self.digests, "duplicate mapped file")
+        self.digests[path] = digest
+        self.offset = 0
+        self.total += size
+
+    def report(self, read, symbols, file_sizes):
+        values = {key: int.from_bytes(read(symbols["_sagit_view_" + key], 8), "little")
+                  for key in PAGER_COUNTERS}
+        start, end, stride = struct.unpack("<3Q", read(symbols["_percpu_base"], 24))
+        cpus = int.from_bytes(read(symbols["_real_ncpus"], 4), "little")
+        check(cpus == 1 and start > end and stride, "unexpected QEMU per-CPU layout")
+        check(not self.current and not self.offset and len(self.digests) == len(file_sizes) and
+              self.total == sum(file_sizes), "incomplete mmap lifecycle")
+        check(self.windows == sum((size + (16 << 20) - 1) // (16 << 20) for size in file_sizes),
+              "unexpected mmap window count")
+        check(values["pageins"] > 0 and values["paged_bytes"] >= self.total and not values["pagein_errors"],
+              f"invalid pager counters: {values}")
+        check(values["zero_tail_bytes"] >= sum(-size % 4096 for size in file_sizes), "missing EOF padding")
+        return {"files": len(self.digests), "logical_bytes": self.total, "paired_windows": self.windows,
+                "protection": "PROT_READ", "flags": "MAP_PRIVATE", "cpus": cpus,
+                "secondary_cpu_range_empty": start > end, **values}
+
+
 class ViewCheck:
-    def __init__(self, targets):
+    def __init__(self, targets, mapped=False):
+        self.mapped = Mappings() if mapped else None
         self.targets = targets
         self.volumes = ("OS", "SystemOS")
         self.disks = {}
@@ -61,11 +121,21 @@ class ViewCheck:
               "missing read-only check or bad file order")
         path = sorted(self.targets[name])[index]
         size, expected = self.targets[name][path]
+        if kind == 9 and self.mapped:
+            check(self.mapped.offset == value < size, "bad mapped window progress")
+            return
+        if kind == 8 and self.mapped:
+            check((value, digest) == (size, expected), f"EL0 mapped digest mismatch for {path}")
+            self.mapped.finish(path, value, digest)
+            return
         if kind == 5:
             check(0 < value <= size, f"bad partial length for {path}")
             return
         check(kind == 3 and (value, digest) == (size, expected), f"EL0 content mismatch for {path}")
         self.files[name][path] = {"bytes": value, "sha256": digest}
+        if self.mapped:
+            check(self.mapped.digests.get(path) == digest, f"read and mmap disagree for {path}")
+            self.files[name][path]["mmap_sha256"] = digest
         print(f"UID {self.uid} {name} {index + 1}/{len(self.targets[name])} {path} {digest[:12]}", flush=True)
 
     def observe(self, symbols, read, resume, step, breakpoint_at, guards):
@@ -77,17 +147,39 @@ class ViewCheck:
         effective_uid = symbols["_geteuid"]
         write = symbols["_write"]
         getpid = symbols["_getpid"]
+        if self.mapped:
+            mmap = symbols["_mmap"]
+            munmap = symbols["_munmap"]
+            breakpoint_at(mmap, "Z")
+            breakpoint_at(munmap, "Z")
         for pc in (write, unmount, real_uid, effective_uid, getpid):
             breakpoint_at(pc, "Z")
         pending = None
         write_return = None
         ids = {}
         pids = {}
-        for _ in range(6000):
+        for _ in range(8000):
             registers = resume()
             pc, lr = registers[32], registers[30]
             if pc == symbols["_panic"]:
                 reason = read(registers[0], 120).split(b"\0", 1)[0].decode("ascii", "replace")
+                if reason.startswith("%s at pc "):
+                    label, fault, caller, state = struct.unpack("<4Q", read(registers[31], 32))
+                    reason = read(label, 96).split(b"\0", 1)[0].decode("ascii", "replace")
+                    saved = read(state, 296)
+                    far, esr = struct.unpack_from("<QI", saved, 280)
+                    trace = [hex(fault), hex(caller)]
+                    frame = struct.unpack_from("<Q", saved, 240)[0]
+                    for _ in range(10):
+                        if frame < 0xffffff0000000000 or frame % 16:
+                            break
+                        frame, link = struct.unpack("<QQ", read(frame, 16))
+                        trace.append(hex(link))
+                    reason += f" FAR={far:#x} ESR={esr:#x} stack={trace}"
+                if self.mapped:
+                    counters = [int.from_bytes(read(symbols["_sagit_view_" + key], 8), "little")
+                                for key in PAGER_COUNTERS]
+                    reason += f" pager={counters} windows={self.mapped.windows}"
                 raise ValueError(f"view panic at {lr - 4:#x}: {reason}")
             check(pc not in guards, f"unexpected view stop {pc:#x}")
             if pc == write_return:
@@ -112,6 +204,10 @@ class ViewCheck:
                         break
                 elif call == getpid:
                     pids[process] = struct.unpack("<I", read(address, 4))[0]
+                elif self.mapped and call == mmap:
+                    self.mapped.mapped(int.from_bytes(read(address, 8), "little"))
+                elif self.mapped and call == munmap:
+                    self.mapped.release(address)
                 else:
                     ids[call] = struct.unpack("<I", read(address, 4))[0]
                 continue
@@ -133,6 +229,14 @@ class ViewCheck:
                     chunk = registers[2]
                     check(0 < chunk <= LENGTH - len(record), "receipt overflow")
                     pending = (lr, pc, registers[1])
+            elif self.mapped and pc in (mmap, munmap):
+                if self.uid and registers[0] == self.reader_proc:
+                    check(not pending, "overlapping mapping calls")
+                    if pc == mmap:
+                        self.mapped.begin(read(registers[1], 48))
+                        pending = (lr, pc, registers[2])
+                    else:
+                        pending = (lr, pc, read(registers[1], 16))
             elif pc == getpid:
                 check(not pending, "nested PID check")
                 process = registers[0]
@@ -157,7 +261,8 @@ class ViewCheck:
         check(pids.get(self.reader_proc) == self.reader_pid, "reader process ID mismatch")
         check(ids == {real_uid: 501, effective_uid: 501}, "kernel did not return UID and EUID 501")
         file_sizes = [item["bytes"] for files in self.files.values() for item in files.values()]
-        return {"reader_pid": self.reader_pid, "uid": self.uid, "euid": ids[effective_uid],
+        extra = {"mappings": self.mapped.report(read, symbols, file_sizes)} if self.mapped else {}
+        return {"reader_pid": self.reader_pid, "uid": self.uid, "euid": ids[effective_uid], **extra,
                 "filesystem": "sagitapfs", "logical_bytes": sum(file_sizes), "file_count": len(file_sizes),
                 "boundary_preads": sum(size >= 65544 for size in file_sizes),
                 "disks": self.disks, "write_open_errno": self.denied, "unmounts": self.unmounts, "files": self.files}

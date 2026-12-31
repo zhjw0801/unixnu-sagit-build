@@ -285,15 +285,19 @@ def run(args, temp):
     tree = vm.make_tree(args, temp, command, None if direct else windows[0]["volume_uuid"])
     if dev_init:
         view = "view_manifest_sha256" in target
-        root_sha = ram_init.VIEW_ROOT_SHA256 if view else ram_init.ROOT_SHA256
+        mapped = target.get("mapped_files", False)
+        root_sha = ram_init.root_digest(view, mapped)
         check(len(plan["components"]) == 5 and target["root_sha256"] == root_sha,
               "wrong development kernel or root")
         data = vm.checked_bytes(dest / "rootfs.hfs", root_sha)
-        symbols = vm.load_symbols(link_map, ram_init.SYMBOLS + (view_check.EXTRA if view else ()))
+        extra = view_check.EXTRA if view else ()
+        if mapped:
+            extra += view_check.MAPPING_SYMBOLS
+        symbols = vm.load_symbols(link_map, ram_init.SYMBOLS + extra)
         observer = ram_init.observe
         if view:
             check(target["view_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file view targets")
-            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root)))
+            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root), mapped))
     elif storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
         extra = [FILE] if files else []

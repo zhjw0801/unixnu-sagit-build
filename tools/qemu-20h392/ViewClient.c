@@ -5,11 +5,13 @@
 
 enum {
     SysExit = 1, SysRead = 3, SysWrite = 4, SysOpen = 5, SysClose = 6, SysGetpid = 20,
-    SysSetuid = 23, SysGetuid = 24, SysGeteuid = 25, SysPread = 153, SysMount = 167
+    SysSetuid = 23, SysGetuid = 24, SysGeteuid = 25, SysMunmap = 73, SysPread = 153,
+    SysMount = 167, SysMmap = 197
 };
 
 enum {
-    Mount = 1, Access = 2, File = 3, Complete = 4, Progress = 5, Failure = 6, Drop = 7
+    Mount = 1, Access = 2, File = 3, Complete = 4, Progress = 5, Failure = 6, Drop = 7,
+    Mapped = 8, MapProgress = 9
 };
 
 static long call(long number, long a, long b, long c, long d)
@@ -84,6 +86,50 @@ static void mountView(unsigned volume, const char *path, const uint8_t *uuid)
     fail(volume, 0, result);
 }
 
+#ifdef SAGIT_MAPPED_FILES
+static long mapReadOnly(long fd, long length, long offset)
+{
+    register long x0 __asm__("x0") = 0;
+    register long x1 __asm__("x1") = length;
+    register long x2 __asm__("x2") = 1; // PROT_READ
+    register long x3 __asm__("x3") = 2; // MAP_PRIVATE
+    register long x4 __asm__("x4") = fd;
+    register long x5 __asm__("x5") = offset;
+    register long x16 __asm__("x16") = SysMmap;
+    __asm__ volatile("svc #0x80\n b.cc 1f\n neg x0, x0\n1:"
+                     : "+r"(x0), "+r"(x1)
+                     : "r"(x2), "r"(x3), "r"(x4), "r"(x5), "r"(x16) : "cc", "memory");
+    return x0;
+}
+
+static void mapFile(unsigned volume, unsigned index, long fd, long size)
+{
+    FileDigest digest;
+    unsigned char output[32];
+    const long window = 16 * 1024 * 1024;
+    file_digest_init(&digest);
+    for (long offset = 0; offset < size; offset += window) {
+        long count = size - offset < window ? size - offset : window;
+        long length = (count + 4095) & ~4095L;
+        long address = mapReadOnly(fd, length, offset);
+        if (address < 0)
+            fail(volume, index, address);
+        const unsigned char *bytes = (const unsigned char *)address;
+        file_digest_update(&digest, bytes, (size_t)count);
+        for (long i = count; i < length; ++i) {
+            if (bytes[i])
+                fail(volume, index, -1006);
+        }
+        if (call(SysMunmap, address, length, 0, 0))
+            fail(volume, index, -1007);
+        if (offset + count < size)
+            send(MapProgress, volume, index, offset + count, 0);
+    }
+    file_digest_final(&digest, output);
+    send(Mapped, volume, index, size, output);
+}
+#endif
+
 static void readFile(unsigned volume, unsigned index, const char *path)
 {
     long fd = call(SysOpen, (long)path, 0, 0, 0);
@@ -120,6 +166,9 @@ static void readFile(unsigned volume, unsigned index, const char *path)
                 fail(volume, index, -1002);
         }
     }
+#ifdef SAGIT_MAPPED_FILES
+    mapFile(volume, index, fd, total);
+#endif
     if (call(SysPread, fd, (long)buffer, 1, total) != 0 || call(SysClose, fd, 0, 0, 0))
         fail(volume, index, -1003);
     file_digest_final(&digest, output);

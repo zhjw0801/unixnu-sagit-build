@@ -8,12 +8,20 @@ from run import check
 
 ROOT_SHA256 = "813a7e31de66e41f51800a7df28544c562dc683626d743802ea954b23cb07dd2"
 VIEW_ROOT_SHA256 = "a2cf291fa90f715c48a2cd15f3a83dcdb80f4429bce3572ce90f838ff7c9ffcc"
+MAPPED_ROOT_SHA256 = "b5d5ac8ab2d323ed76cdb51514b33c7f2ff3154aa5d7543d379623b46b5889d4"
 START = ("_vfs_mountroot", "_hfs_mountfs", "_load_init_program", "_load_init_program_at_path",
          "_exec_mach_imgact", "_load_machfile", "_unix_syscall", "_getpid")
 FAIL = ("_panic", "_panic_with_options", "_DebuggerTrapWithState")
 COPIES = ("__bcopyinstr", "__bcopyin", "__bcopyout")
 SYMBOLS = (*START, *FAIL, *COPIES, "_rootvnode", "_initproc", "_native_virtio_read_requests",
            "_native_virtio_read_failures", "_armcpu_gic_ready")
+
+
+def root_digest(view, mapped):
+    if mapped:
+        check(view, "mapping test requires the development view")
+        return MAPPED_ROOT_SHA256
+    return VIEW_ROOT_SHA256 if view else ROOT_SHA256
 
 
 def check_offsets(obj):
@@ -193,7 +201,8 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, view
     check(reads >= 6 and not failures, "unexpected data-disk read counters")
     stop = "two data volumes read and unmounted" if view else "development init spawned /sbin/hello"
     return {"stop": stop, "checkpoints": trace, **extra,
-            "root": "md0 HFS+ development RAM disk", "root_sha256": VIEW_ROOT_SHA256 if view else ROOT_SHA256,
+            "root": "md0 HFS+ development RAM disk",
+            "root_sha256": root_digest(view is not None, bool(view and view.mapped)),
             "xnu_root_mount_verified": True, "apfs_root_mount_verified": False,
             "development_init": init.report(), "gic_ready": True,
             "native_read_count": reads, "native_read_failures": failures}

@@ -7,15 +7,24 @@
 #include <sys/disk.h>
 #include <sys/errno.h>
 #include <sys/fcntl.h>
+#include <sys/mman.h>
 #include <sys/mount.h>
 #include <sys/namei.h>
 #include <sys/systm.h>
+#include <sys/ubc.h>
 #include <sys/uio.h>
 #include <sys/vnode.h>
 #include <sys/vnode_if.h>
 #include <vfs/vfs_support.h>
 #include "ApfsReader.hpp"
 #include "FileTargets.hpp"
+
+extern "C" {
+uint64_t sagit_view_pageins;
+uint64_t sagit_view_paged_bytes;
+uint64_t sagit_view_zero_tail_bytes;
+uint64_t sagit_view_pagein_errors;
+}
 
 namespace {
 using namespace apfs;
@@ -278,15 +287,13 @@ static int entryReclaim(vnop_reclaim_args *args)
     return 0;
 }
 
-static int entryRead(vnop_read_args *args)
+static int readData(vnode_t vp, uio_t uio)
 {
-    auto vp = args->a_vp;
     if (!vnode_isreg(vp))
         return EISDIR;
     auto *volume = static_cast<Volume *>(vfs_fsprivate(vnode_mount(vp)));
     auto *entry = static_cast<Entry *>(vnode_fsnode(vp));
     auto &file = entry->file;
-    auto uio = args->a_uio;
     if (uio_offset(uio) < 0)
         return EINVAL;
     if (static_cast<uint64_t>(uio_offset(uio)) >= file.logicalSize || !uio_resid(uio))
@@ -336,6 +343,83 @@ static int entryRead(vnop_read_args *args)
     return error;
 }
 
+static int entryRead(vnop_read_args *args)
+{
+    return readData(args->a_vp, args->a_uio);
+}
+
+static int checkMapping(vnop_mmap_check_args *args)
+{
+    if (!vnode_isreg(args->a_vp) || (args->a_flags & (PROT_EXEC | PROT_WRITE)))
+        return EACCES;
+    return 0;
+}
+
+static int endMapping(vnop_mnomap_args *) { return 0; }
+
+static int fillPages(vnop_pagein_args *args, upl_size_t count)
+{
+    vm_offset_t address = 0;
+    auto uio = uio_create(1, args->a_f_offset, UIO_SYSSPACE, UIO_READ);
+    if (!uio)
+        return ENOMEM;
+    if (ubc_upl_map(args->a_pl, &address) != KERN_SUCCESS) {
+        uio_free(uio);
+        return EIO;
+    }
+    address += args->a_pl_offset;
+    int error = uio_addiov(uio, address, count);
+    if (!error)
+        error = readData(args->a_vp, uio);
+    if (!error && uio_resid(uio))
+        error = EIO;
+    uio_free(uio);
+    if (!error) {
+        size_t padding = ((count + PAGE_MASK) & ~PAGE_MASK) - count;
+        if (padding) {
+            bzero(reinterpret_cast<void *>(address + count), padding);
+            __atomic_fetch_add(&sagit_view_zero_tail_bytes, padding, __ATOMIC_RELAXED);
+        }
+    }
+    if (ubc_upl_unmap(args->a_pl) != KERN_SUCCESS)
+        return EIO;
+    return error;
+}
+
+// XNU supplies the UPL for the v1 pager. Only commit the populated pages.
+// A caller with UPL_NOCOMMIT owns the entire completion path itself.
+static int pageIn(vnop_pagein_args *args)
+{
+    auto upl = args->a_pl;
+    auto offset = args->a_pl_offset;
+    if (!upl || !args->a_size || args->a_size > UINT32_MAX - offset)
+        return EINVAL;
+    auto size = static_cast<upl_size_t>(args->a_size);
+    auto *entry = static_cast<Entry *>(vnode_fsnode(args->a_vp));
+    auto start = static_cast<uint64_t>(args->a_f_offset);
+    int error = EINVAL;
+    upl_size_t copied = 0;
+    if (!((start | offset | size) & PAGE_MASK) && start < entry->file.logicalSize) {
+        auto left = entry->file.logicalSize - start;
+        copied = left < size ? static_cast<upl_size_t>(left) : size;
+        error = fillPages(args, copied);
+    }
+    if (!(args->a_flags & UPL_NOCOMMIT)) {
+        upl_size_t commit = error ? 0 : (copied + PAGE_MASK) & ~PAGE_MASK;
+        if (commit && ubc_upl_commit_range(upl, offset, commit, UPL_COMMIT_FREE_ON_EMPTY) != KERN_SUCCESS)
+            error = EIO;
+        if (size > commit)
+            ubc_upl_abort_range(upl, offset + commit, size - commit, UPL_ABORT_ERROR | UPL_ABORT_FREE_ON_EMPTY);
+    }
+    if (error) {
+        __atomic_fetch_add(&sagit_view_pagein_errors, 1, __ATOMIC_RELAXED);
+    } else {
+        __atomic_fetch_add(&sagit_view_pageins, 1, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&sagit_view_paged_bytes, copied, __ATOMIC_RELAXED);
+    }
+    return error;
+}
+
 static int startView(mount_t, int, vfs_context_t) { return 0; }
 static int syncView(mount_t, int, vfs_context_t) { return 0; }
 static int viewInit(struct vfsconf *) { return 0; }
@@ -350,6 +434,10 @@ static vnodeopv_entry_desc entries[] = {
     {&vnop_lookup_desc, reinterpret_cast<Operation>(lookupEntry)},
     {&vnop_getattr_desc, reinterpret_cast<Operation>(entryAttributes)},
     {&vnop_read_desc, reinterpret_cast<Operation>(entryRead)},
+    {&vnop_mmap_check_desc, reinterpret_cast<Operation>(checkMapping)},
+    {&vnop_mmap_desc, reinterpret_cast<Operation>(nop_mmap)},
+    {&vnop_mnomap_desc, reinterpret_cast<Operation>(endMapping)},
+    {&vnop_pagein_desc, reinterpret_cast<Operation>(pageIn)},
     {&vnop_reclaim_desc, reinterpret_cast<Operation>(entryReclaim)},
     {&vnop_inactive_desc, reinterpret_cast<Operation>(nop_inactive)},
     {&vnop_fsync_desc, reinterpret_cast<Operation>(nop_fsync)},
