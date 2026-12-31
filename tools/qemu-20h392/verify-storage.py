@@ -18,6 +18,7 @@ import event_check
 import file_targets
 import ram_init
 import touch_trace
+import view_check
 import run as vm
 from run import check, sha
 
@@ -283,11 +284,16 @@ def run(args, temp):
     direct = storage or dev_init
     tree = vm.make_tree(args, temp, command, None if direct else windows[0]["volume_uuid"])
     if dev_init:
-        check(len(plan["components"]) == 5 and target["root_sha256"] == ram_init.ROOT_SHA256,
+        view = "view_manifest_sha256" in target
+        root_sha = ram_init.VIEW_ROOT_SHA256 if view else ram_init.ROOT_SHA256
+        check(len(plan["components"]) == 5 and target["root_sha256"] == root_sha,
               "wrong development kernel or root")
-        data = vm.checked_bytes(dest / "rootfs.hfs", ram_init.ROOT_SHA256)
-        symbols = vm.load_symbols(link_map, ram_init.SYMBOLS)
+        data = vm.checked_bytes(dest / "rootfs.hfs", root_sha)
+        symbols = vm.load_symbols(link_map, ram_init.SYMBOLS + (view_check.EXTRA if view else ()))
         observer = ram_init.observe
+        if view:
+            check(target["view_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file view targets")
+            observer = partial(observer, view=view_check.ViewCheck(file_targets.targets(root)))
     elif storage:
         data = vm.checked_bytes(args.baseline / "rootfs.hfs", expected["wave2_transport"]["readback_sha256"]["root.img"])
         extra = [FILE] if files else []
@@ -318,6 +324,8 @@ def run(args, temp):
                        observer=observer, paused_check=block_stats if direct else None)
     if dev_init:
         result["pan_native_sha256"] = target["pan_native_sha256"]
+        if view:
+            result["view_manifest_sha256"] = target["view_manifest_sha256"]
         check(result["native_read_count"] == sum(s["rd_operations"] for s in result["backend"].values()),
               "development root VirtIO counters disagree")
     if files:

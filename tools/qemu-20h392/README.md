@@ -245,3 +245,30 @@ The observer checks the copied buffers and syscall returns at kernel
 entry and exit. The OS and SystemOS backends stay read-only.
 This test uses the donor init from the RAM-root build. The original
 Apple launchd and authenticated APFS root still require Wave 2 evidence.
+
+## Read both data volumes from EL0
+
+Use the PAN-enabled development tree from the preceding section, a new
+output directory and `build-storage.py --dev-init --view`. Run
+`verify-storage.py --target dev-init` against that directory. The
+ordinary development root and the data-view root have separate digest
+pins. The latter adds a freestanding file reader after /sbin/hello.
+
+The QEMU-only sagitapfs filesystem registers with vfs_fsadd. XNU opens
+the two read-only block vnodes through its normal local-volume mount
+path. The mount requires the expected capacity, original UUID and
+read-only, no-execute, no-device and no-suid flags. It supports path
+lookup, attributes and ordinary reads for the audited paths only.
+The underlying directory entries, inodes and fork data come from the
+two APFS images. Disk numbering may change between boots.
+
+The [captured data run](../../reports/m7-qemu-apfs-data-views-20h392.json)
+mounted OS and SystemOS at /OS and /SystemOS. After permanently dropping
+to UID 501 the client opened and read 52 files, hashed them in user mode
+and checked EOF. It also checked an unaligned 16-byte pread across the
+first 64 KiB boundary of every file large enough for the check. The host
+compared receipts with the original mounted-volume audit and observed
+the kernel's PID and UID results. A write-only open on each mount
+returned EROFS. PID 1 unmounted both volumes. QMP reported zero writes.
+The boot root in this run is the development HFS+ RAM image. The original
+Apple boot path still requires an authenticated previous stage.

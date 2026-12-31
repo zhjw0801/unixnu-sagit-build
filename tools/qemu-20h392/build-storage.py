@@ -24,6 +24,7 @@ CONFIG = "iokit/DEVELOPMENT/KernelConfigTables.cpo"
 IRQ = "osfmk/DEVELOPMENT/sleh.o"
 STARTUP = "osfmk/DEVELOPMENT/startup.o"
 PLATFORM = "iokit/DEVELOPMENT/IOPlatformExpert.cpo"
+VFS_INIT = "bsd/DEVELOPMENT/vfs_init.o"
 
 VIRTIO = """
     "   {"
@@ -143,7 +144,25 @@ def build_config(tree, obj, output, *, observer):
     compile_object(tree, record, source, output / "VMConfig.cpo")
 
 
-def link(obj, dest, archive, block_bindings=None, *, events=None):
+def build_view(args, obj, dest):
+    file_targets.write_header(args.closure_dir, dest / "FileTargets.hpp")
+    record = recipe(obj, PLATFORM)
+    record["arguments"] += ["-iquote", str(dest)]
+    compile_object(args.tree, record, HERE / "SagitApfsView.cpp", dest / "SagitApfsView.cpo")
+    record = recipe(obj, VFS_INIT)
+    text = Path(record["file"]).read_text()
+    anchor = "int hfs_ret = sagit_hfs_register();"
+    check(text.count(anchor) == 1, "missing HFS registration site")
+    source = dest / "vfs_init.c"
+    source.write_text(text.replace(anchor, anchor + """
+        extern int sagit_apfs_view_register(void);
+        int view_ret = sagit_apfs_view_register();
+        if (view_ret) panic("sagitapfs registration failed: %d", view_ret);
+"""))
+    compile_object(args.tree, record, source, dest / "view-init.o")
+
+
+def link(obj, dest, archive, block_bindings=None, *, events=None, view=False):
     flags = shlex.split((obj / ".LDFLAGS").read_bytes().rstrip(b"\0\r\n").decode())
     metadata = obj / "mach.development.bcm2837.link/mach.development.bcm2837.linkarchives"
     libs = shlex.split(metadata.read_text())
@@ -158,6 +177,9 @@ def link(obj, dest, archive, block_bindings=None, *, events=None):
     replace = {CONFIG: dest / "VMConfig.cpo", IRQ: dest.parent / "sleh.o"}
     if block_bindings is None:
         files.append(str(dest / "MediaObserver.cpo"))
+        if view:
+            files.append(str(dest / "SagitApfsView.cpo"))
+            replace[VFS_INIT] = dest / "view-init.o"
         if events:
             libs[names.index("libSagitIOHID.a")] = f"-Wl,-force_load,{events}"
     else:
@@ -259,14 +281,20 @@ def build(args):
         file_targets.write_header(args.closure_dir, dev / "FileTargets.hpp")
         observer["arguments"] += ["-DSAGIT_APFS_FILES=1", "-iquote", str(dev)]
     compile_object(args.tree, observer, HERE / "MediaObserver.cpp", dev / "MediaObserver.cpo")
-    link(obj, dev, archive, events=events)
+    if args.view:
+        build_view(args, obj, dev)
+    link(obj, dev, archive, events=events, view=args.view)
     fixture = prelink(args, dev, source, wave2=False)
     if args.dev_init:
         root = dev / "rootfs.hfs"
-        subprocess.run(["bash", HERE.parent / "build-rootfs-hfs.sh", root], check=True,
+        options = ["--qemu-view", dev] if args.view else []
+        subprocess.run(["bash", HERE.parent / "build-rootfs-hfs.sh", root, *options], check=True,
                        env=dict(os.environ, DONOR=str(args.donor), SOURCE_DATE_EPOCH="1798543163"))
-        check(sha(root) == ram_init.ROOT_SHA256, "unexpected development HFS root")
-        fixture.update(root_sha256=ram_init.ROOT_SHA256, pan_native_sha256=pan_native)
+        root_sha = ram_init.VIEW_ROOT_SHA256 if args.view else ram_init.ROOT_SHA256
+        check(sha(root) == root_sha, "unexpected development HFS root")
+        fixture.update(root_sha256=root_sha, pan_native_sha256=pan_native)
+        if args.view:
+            fixture["view_manifest_sha256"] = file_targets.FILES_SHA256
         result = {"dev-init": fixture, "transport_archive_sha256": sha(archive), "source_sha256": VIRTIO_SHA,
                   "runtime_qualified": False}
         (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -315,6 +343,7 @@ def build(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dev-init", action="store_true", help="build the native PAN development HFS test")
+    parser.add_argument("--view", action="store_true", help="mount APFS as restricted data volumes under dev-init")
     parser.add_argument("--files", action="store_true", help="read APFS files in the storage fixture")
     parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
                         help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
@@ -322,6 +351,8 @@ def main():
     for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
         parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
     args = parser.parse_args()
+    if args.view and not args.dev_init:
+        parser.error("--view requires --dev-init")
     if args.dev_init and (args.files or args.event_source):
         parser.error("--dev-init uses a separate PAN build tree and root")
     if args.touch_trace and not args.event_source:

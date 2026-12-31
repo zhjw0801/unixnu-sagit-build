@@ -3,10 +3,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ $# != 1 ]]; then
-  echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs" >&2
+if [[ $# != 1 && ( $# != 3 || "$2" != --qemu-view ) ]]; then
+  echo "Usage: DONOR=/path/to/donor $0 /path/to/rootfs.hfs [--qemu-view HEADER_DIR]" >&2
   exit 2
 fi
+VIEW_HEADERS="${3:-}"
 : "${DONOR:?Set DONOR to the Sagit donor checkout}"
 OS="$(uname -s)"
 case "$OS" in
@@ -94,12 +95,23 @@ mkdir "$MOUNT" "$WORK/sbin"
 # Keep the donor checkout immutable.  The tracked launchd source is extended
 # in the temporary workspace so the bounded UFS/GPT read-only diagnostic runs
 # after the regular RAM-root smoke services.
-python3 - "$SOURCE" "$WORK" <<'PY'
+python3 - "$SOURCE" "$WORK" "$VIEW_HEADERS" <<'PY'
 from pathlib import Path
 import sys
 
-donor, work = map(Path, sys.argv[1:])
+donor, work = map(Path, sys.argv[1:3])
 source = (donor / "launchd_main.c").read_text()
+if sys.argv[3]:
+    first = '"/sbin/hello", "/sbin/svc2"'
+    run = 'run_service(services[i], services[i]);'
+    if source.count(first) != 1 or source.count(run) != 1:
+        raise SystemExit("launchd_main.c: unexpected development service sequence")
+    source = source.replace(first, '"/sbin/hello", "/sbin/sagitview", "/sbin/svc2"')
+    source = source.replace(run, run + """
+        if (i == 1) {
+            svc3(159, (long)"/SystemOS", 0, 0);
+            svc3(159, (long)"/OS", 0, 0);
+        }""")
 needle = '"/sbin/fbinfo" };'
 replacement = '"/sbin/fbinfo", "/sbin/ufsbsd" };'
 if source.count(needle) != 1:
@@ -127,6 +139,15 @@ for program in launchd hello svc2 heartbeat wtest dtest ltest looper stest crash
     -o "$WORK/sbin/$program" "$WORK/launchd_entry.o" "$WORK/$program.o" "${extra_objects[@]}"
 done
 
+if [[ -n "$VIEW_HEADERS" ]]; then
+  [[ "$OS" == Darwin && -f "$VIEW_HEADERS/FileTargets.hpp" ]] || exit 2
+  "$CLANG" -target arm64-apple-ios16.0 -march=armv8.2-a+crypto -ffreestanding \
+    -fno-builtin -fno-stack-protector -O2 -I"$VIEW_HEADERS" \
+    -c "$ROOT/tools/qemu-20h392/ViewClient.c" -o "$WORK/sagitview.o"
+  "$LD" -arch arm64 -static -platform_version ios 16.0 16.0 -e _start \
+    -o "$WORK/sbin/sagitview" "$WORK/launchd_entry.o" "$WORK/sagitview.o"
+fi
+
 if [[ "$OS" == Linux ]]; then
   IMAGE="$WORK/rootfs.hfs"
   truncate -s 8M "$IMAGE"
@@ -143,6 +164,9 @@ else
   STAGE="$WORK/stage"
   IMAGE="$WORK/rootfs.dmg"
   mkdir -p "$STAGE/sbin" "$STAGE/dev"
+  if [[ -n "$VIEW_HEADERS" ]]; then
+    mkdir "$STAGE/OS" "$STAGE/SystemOS"
+  fi
   install -m 0755 "$WORK/sbin/"* "$STAGE/sbin/"
   hdiutil create -size 8m -layout NONE -fs HFS+ -volname sagitroot \
     -srcfolder "$STAGE" -format UDRW "$IMAGE"

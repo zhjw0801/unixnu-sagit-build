@@ -178,6 +178,12 @@ struct File {
 
 enum Kind : unsigned { Inode = 3, Attribute = 4, DataExtent = 8, Directory = 9, SealedExtent = 31 };
 
+struct InodeInfo {
+    uint64_t id, parent;
+    uint32_t uid, gid, links;
+    uint16_t mode;
+};
+
 struct Query {
     uint64_t oid;
     Kind kind;
@@ -185,6 +191,7 @@ struct Query {
     const char *component;
     unsigned length;
     uint64_t found;
+    InodeInfo *info = nullptr;
 
     int compare(const Record &r) const
     {
@@ -209,6 +216,17 @@ struct Query {
             }
             return true;
         case Inode:
+            if (info) {
+                if (info->id || r.valueSize < 92)
+                    return false;
+                info->id = oid;
+                info->parent = le64(r.value);
+                info->uid = le32(r.value + 72);
+                info->gid = le32(r.value + 76);
+                info->mode = le16(r.value + 80);
+                info->links = (info->mode & 0xf000) == 0x4000 ? 1 : le32(r.value + 56);
+                return true;
+            }
             return file->readInode(r);
         case Attribute:
             return file->readAttribute(r);
@@ -419,22 +437,41 @@ struct Reader {
         return walk(q, root, 0, fext ? rootDigest : nullptr);
     }
 
+    bool inodeInfo(uint64_t id, InodeInfo &info)
+    {
+        info = {};
+        Query q = {id, Inode, nullptr, nullptr, 0, 0, &info};
+        return walk(q, root, 0, fext ? rootDigest : nullptr) && info.id == id;
+    }
+
+    bool findEntry(uint64_t parent, const char *name, unsigned length, uint64_t &id)
+    {
+        Query q = {parent, Directory, nullptr, name, length, 0};
+        if (!length || !walk(q, root, 0, fext ? rootDigest : nullptr) || !q.found)
+            return false;
+        id = q.found;
+        return true;
+    }
+
     bool resolve(const char *path, File &file)
     {
-        file = {};
         uint64_t id = 2;
         while (*path == '/') {
             auto name = ++path;
             while (*path && *path != '/')
                 ++path;
             unsigned length = static_cast<unsigned>(path - name);
-            Query q = {id, Directory, nullptr, name, length, 0};
-            if (!length || !walk(q, root, 0, fext ? rootDigest : nullptr) || !q.found)
+            if (!findEntry(id, name, length, id))
                 return false;
-            id = q.found;
         }
+        return !*path && openFile(id, file);
+    }
+
+    bool openFile(uint64_t id, File &file)
+    {
+        file = {};
         file.inode = id;
-        if (*path || !queryFile(file, Inode, id) || !file.stream)
+        if (!queryFile(file, Inode, id) || !file.stream)
             return false;
         if (!file.storedSize && (!queryFile(file, Attribute, id) || !file.compression))
             return false;
@@ -457,7 +494,7 @@ struct Reader {
     // and a physical extent boundary. Never include allocation slack in a hash.
     bool copy(const File &file, Cursor &cursor, uint8_t *dest, unsigned bytes)
     {
-        if (bytes > file.storedSize - cursor.position)
+        if (cursor.position > file.storedSize || bytes > file.storedSize - cursor.position)
             return false;
         while (bytes) {
             if (!cursor.available) {
@@ -487,9 +524,9 @@ struct Reader {
         return true;
     }
 
-    bool hash(File &file)
+    bool prepare(const File &file, Cursor &cursor)
     {
-        Cursor cursor = {};
+        cursor = {};
         unsigned units = static_cast<unsigned>((file.logicalSize + unitBytes - 1) / unitBytes);
         if (file.compression == 4) {
             unsigned length = 264 + 8 * units;
@@ -504,41 +541,80 @@ struct Reader {
                 return false;
         }
 
+        if (file.compression == 4) {
+            uint64_t next = cursor.position;
+            for (unsigned i = 0; i < units; ++i) {
+                auto entry = table + 264 + 8 * i;
+                if (uint64_t(260) + le32(entry) != next)
+                    return false;
+                next += le32(entry + 4);
+            }
+            return next + 50 == file.storedSize;
+        }
+        return true;
+    }
+
+    // Reposition on a block boundary for pread. Sequential reads retain the
+    // unread part of the transfer, including across compressed unit boundaries.
+    bool seek(const File &file, Cursor &cursor, uint64_t position)
+    {
+        if (position == cursor.position)
+            return true;
+        if (position >= file.storedSize)
+            return false;
+        cursor = {};
+        cursor.position = position & ~uint64_t(blockBytes - 1);
+        while (cursor.extent + 1 < file.extentCount && file.extents[cursor.extent + 1].logical <= cursor.position)
+            ++cursor.extent;
+        return copy(file, cursor, packed, static_cast<unsigned>(position - cursor.position));
+    }
+
+    bool readUnit(File &file, Cursor &cursor, unsigned index, unsigned count)
+    {
+        uint64_t position = uint64_t(index) * unitBytes;
+        if (!count || count > unitBytes || position + count > file.logicalSize)
+            return false;
+        if (!file.compression)
+            return seek(file, cursor, position) && copy(file, cursor, plain, count);
+        unsigned length;
+        if (file.compression == 4) {
+            auto entry = table + 264 + 8 * index;
+            position = uint64_t(260) + le32(entry);
+            length = le32(entry + 4);
+        } else {
+            auto entry = table + 4 * index;
+            position = le32(entry);
+            if (le32(entry + 4) <= position)
+                return false;
+            length = le32(entry + 4) - le32(entry);
+        }
+        if (!length || length > sizeof(packed) || !seek(file, cursor, position) ||
+            !copy(file, cursor, packed, length))
+            return false;
+        if (packed[0] == 0xff) {
+            if (length != count + 1)
+                return false;
+            memcpy(plain, packed + 1, count);
+            ++file.rawUnits;
+            return true;
+        }
+        if (file.compression == 4)
+            return arena.decode(packed, length, plain, count);
+        return zbitmap::decode(packed, length, plain, count);
+    }
+
+    bool hash(File &file)
+    {
+        Cursor cursor;
+        if (!prepare(file, cursor))
+            return false;
         SHA256_CTX ctx;
         SHA256_Init(&ctx);
-        for (unsigned i = 0; i < units; ++i) {
+        for (unsigned i = 0; file.bytesHashed < file.logicalSize; ++i) {
             uint64_t left = file.logicalSize - file.bytesHashed;
             unsigned count = left < unitBytes ? static_cast<unsigned>(left) : unitBytes;
-            if (!file.compression) {
-                if (!copy(file, cursor, plain, count))
-                    return false;
-            } else {
-                unsigned length;
-                if (file.compression == 4) {
-                    auto entry = table + 264 + 8 * i;
-                    if (uint64_t(260) + le32(entry) != cursor.position)
-                        return false;
-                    length = le32(entry + 4);
-                } else {
-                    auto entry = table + 4 * i;
-                    if (le32(entry) != cursor.position || le32(entry + 4) <= cursor.position)
-                        return false;
-                    length = le32(entry + 4) - le32(entry);
-                }
-                if (!length || length > sizeof(packed) || !copy(file, cursor, packed, length))
-                    return false;
-                if (packed[0] == 0xff) {
-                    if (length != count + 1)
-                        return false;
-                    memcpy(plain, packed + 1, count);
-                    ++file.rawUnits;
-                } else if (file.compression == 4) {
-                    if (!arena.decode(packed, length, plain, count))
-                        return false;
-                } else if (!zbitmap::decode(packed, length, plain, count)) {
-                    return false;
-                }
-            }
+            if (!readUnit(file, cursor, i, count))
+                return false;
             SHA256_Update(&ctx, plain, count);
             file.bytesHashed += count;
         }

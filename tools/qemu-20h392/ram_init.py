@@ -7,6 +7,7 @@ from run import check
 
 
 ROOT_SHA256 = "813a7e31de66e41f51800a7df28544c562dc683626d743802ea954b23cb07dd2"
+VIEW_ROOT_SHA256 = "a2cf291fa90f715c48a2cd15f3a83dcdb80f4429bce3572ce90f838ff7c9ffcc"
 START = ("_vfs_mountroot", "_hfs_mountfs", "_load_init_program", "_load_init_program_at_path",
          "_exec_mach_imgact", "_load_machfile", "_unix_syscall", "_getpid")
 FAIL = ("_panic", "_panic_with_options", "_DebuggerTrapWithState")
@@ -86,7 +87,7 @@ class InitProcess:
                 "syscalls": self.calls, "console_writes": output.splitlines(),
                 "self_read_hex": self.header.hex(), "first_spawn": "/sbin/hello"}
 
-def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
+def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, view=None):
     request, read, breakpoint_at, resume = vm.debug_session(connection)
     connection.settimeout(30)
     breakpoint_at(entry_pa, "Z")
@@ -178,13 +179,21 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
             breakpoint_at(pc, "z")
 
     check(trace == list(START), "incomplete development init trace")
+    extra = {}
+    if view:
+        connection.settimeout(90)
+        for name in ("_load_init_program_at_path", "_unix_syscall", *COPIES):
+            breakpoint_at(symbols[name], "z")
+        guards = {symbols[name] for name in FAIL}
+        extra["data_views"] = view.observe(symbols, read, resume, step, breakpoint_at, guards)
     check(number(symbols["_rootvnode"]) != 0 and number(symbols["_armcpu_gic_ready"], 4) == 1,
           "root vnode or interrupt controller missing")
     reads = number(symbols["_native_virtio_read_requests"], 4)
     failures = number(symbols["_native_virtio_read_failures"], 4)
     check(reads >= 6 and not failures, "unexpected data-disk read counters")
-    return {"stop": "development init spawned /sbin/hello", "checkpoints": trace,
-            "root": "md0 HFS+ development RAM disk", "root_sha256": ROOT_SHA256,
+    stop = "two data volumes read and unmounted" if view else "development init spawned /sbin/hello"
+    return {"stop": stop, "checkpoints": trace, **extra,
+            "root": "md0 HFS+ development RAM disk", "root_sha256": VIEW_ROOT_SHA256 if view else ROOT_SHA256,
             "xnu_root_mount_verified": True, "apfs_root_mount_verified": False,
             "development_init": init.report(), "gic_ready": True,
             "native_read_count": reads, "native_read_failures": failures}
