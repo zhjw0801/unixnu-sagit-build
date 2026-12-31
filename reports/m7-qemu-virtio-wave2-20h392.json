@@ -61,6 +61,11 @@
       "lr": "0xfffffff007a32104"
     },
     {
+      "name": "_SecureDTInit",
+      "pc": "0xfffffff00794f41c",
+      "lr": "0xfffffff007952a5c"
+    },
+    {
       "name": "_kernel_bootstrap",
       "pc": "0xfffffff0072c751c",
       "lr": "0xfffffff007a32b80"
@@ -76,10 +81,37 @@
       "lr": "0xfffffff0046e16a0"
     }
   ],
+  "device_tree_handoff": {
+    "source": "generated QEMU tree",
+    "address": "0xfffffff008421000",
+    "physical_address": "0x48821000",
+    "length": 17628,
+    "sha256": "927c4e6a991a694307e6f6eef21e7a20deb2e907da39082f0b7f01f8c0db3152",
+    "entry_matches_generated": true,
+    "secure_dt_init": {
+      "reached": true,
+      "matches_entry": true,
+      "address": "0xfffffff008421000",
+      "length": 17628,
+      "sha256": "927c4e6a991a694307e6f6eef21e7a20deb2e907da39082f0b7f01f8c0db3152"
+    },
+    "boot_manifest_hash": {
+      "present": false
+    },
+    "trust_cache": {
+      "address": "0x4a826000",
+      "length": 68368,
+      "sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+      "matches_staged": true
+    }
+  },
   "manifest_lookup": {
     "key": "boot-manifest-hash",
     "return_address": "0xfffffff0046e4810",
-    "object_found": false
+    "object_found": false,
+    "prelink_modules": [
+      "com.apple.security.AppleImage4"
+    ]
   },
   "stop": "_panic",
   "panic": {
@@ -95,6 +127,7 @@
     "_IOGetBootManifestHash",
     "_trust_cache_runtime_init",
     "_load_static_trust_cache",
+    "_img4_interface_register",
     "_IOKitBSDInit",
     "_vfs_mountroot",
     "_load_init_program",

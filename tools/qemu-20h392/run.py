@@ -6,6 +6,7 @@ fixture failed. A stop at load_init_program alone cannot prove PID 1 ran.
 """
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -32,7 +33,8 @@ GET_PROPERTY = "__ZNK15IORegistryEntry11getPropertyEPKc"
 CHECKPOINTS = (
     "_arm_init", "_kernel_bootstrap", "_mac_policy_initmach",
     "_IOGetBootManifestHash", "_trust_cache_runtime_init", "_load_static_trust_cache",
-    "_IOKitBSDInit", "_vfs_mountroot", "_load_init_program",
+    "_SecureDTInit", "_img4_interface_register", "_IOKitBSDInit",
+    "_vfs_mountroot", "_load_init_program",
     "_panic", "_panic_with_options", "_DebuggerTrapWithState",
 )
 
@@ -226,11 +228,72 @@ def debug_session(connection):
     return request, read, breakpoint_at, resume
 
 
-def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
+def wave2_observer(tree, trust):
+    return functools.partial(observe, tree=tree, trust=trust)
+
+
+def read_handoff(read, args_pa, tree, trust):
+    """Read the arm64 boot_args at entry, before the guest enables its MMU."""
+    boot_args = read(args_pa, 0x6c)
+    revision, version, virt_base, phys_base, mem_size, top = struct.unpack_from(
+        "<HH4xQQQQ", boot_args)
+    check((revision, version) == (2, 2), "unexpected boot_args revision/version")
+    check(mem_size == WINDOW, "unexpected boot_args memory size")
+    check(virt_base % BLOCK == 0 and phys_base % BLOCK == 0, "unaligned boot_args bases")
+    check((virt_base - phys_base) % (2 << 20) == 0,
+          "boot_args virtual and physical bases are not 2 MiB congruent")
+    check(args_pa % 0x4000 == 0 and phys_base <= args_pa and
+          args_pa + len(boot_args) <= top,
+          "boot_args outside physical allocation")
+    check(top <= phys_base + mem_size and top % 0x4000 == 0,
+          "unexpected boot_args top")
+
+    tree_va, tree_length = struct.unpack_from("<QI", boot_args, 0x60)
+    tree_pa = phys_base + (tree_va - virt_base)
+    check(tree_pa == args_pa + BLOCK and tree_pa + tree_length <= top,
+          "boot_args device tree outside staged layout")
+    generated_tree = tree.to_bytes()
+    check(tree_length == len(generated_tree), "boot_args device-tree length mismatch")
+    entry_tree = read(tree_pa, tree_length)
+    check(entry_tree == generated_tree, "entry device tree differs from generated QEMU tree")
+
+    chosen, = tree.find_children("chosen")
+    prop = chosen.get_prop("boot-manifest-hash")
+    manifest_status = {"present": prop is not None}
+    if prop is not None:
+        manifest_status.update(length=len(prop.data), all_zero=not any(prop.data))
+
+    memory, = chosen.find_children("memory-map")
+    trust_property, = memory.find_props("TrustCache")
+    check(len(trust_property.data) == 16, "invalid TrustCache address/size property")
+    trust_address, trust_size = struct.unpack("<QQ", trust_property.data)
+    check(trust_size > 0 and trust_size == len(trust),
+          "TrustCache length differs from staged trust")
+    check(tree_pa + tree_length <= trust_address and trust_address + trust_size <= top,
+          "TrustCache outside physical allocation")
+    check(top == ((trust_address + trust_size + 0x3fff) & ~0x3fff),
+          "boot_args top does not match staged TrustCache end")
+    guest_trust = read(trust_address, trust_size)
+    check(guest_trust == trust, "guest TrustCache differs from staged trust")
+    return {
+        "source": "generated QEMU tree",
+        "address": hex(tree_va), "physical_address": hex(tree_pa), "length": tree_length,
+        "sha256": hashlib.sha256(entry_tree).hexdigest(), "entry_matches_generated": True,
+        "secure_dt_init": {"reached": False},
+        "boot_manifest_hash": manifest_status,
+        "trust_cache": {
+            "address": hex(trust_address), "length": trust_size,
+            "sha256": hashlib.sha256(guest_trust).hexdigest(), "matches_staged": True,
+        },
+    }, entry_tree
+
+
+def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, tree, trust):
     request, read, breakpoint_at, resume = debug_session(connection)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
     check(registers[32] == entry_pa and registers[0] == args_pa, "unexpected XNU entry")
+    handoff, entry_tree = read_handoff(read, registers[0], tree, trust)
     samples = verify_samples(read, disk, windows)
     breakpoint_at(entry_pa, "z")
     print("Verified eight guest DMA samples at XNU entry", flush=True)
@@ -240,7 +303,15 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
         breakpoint_at(pc, "Z")
     trace = []
     result = {"physical_entry": hex(entry_pa), "boot_args_pa": hex(args_pa),
-              "samples": samples, "checkpoints": trace}
+              "samples": samples, "checkpoints": trace,
+              "device_tree_handoff": handoff}
+
+    def prelink_owners(return_address):
+        caller = return_address - 4
+        return [extent["module"] for extent in plan["extents"]
+                if extent["segment"] == "__TEXT_EXEC" and
+                extent["va"] <= caller < extent["va"] + extent["size"]]
+
     # Observe reads after security initialization starts. At the first lookup
     # of the manifest hash, record only the presence of a returned object.
     for _ in range(512):
@@ -256,6 +327,7 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
                 result["manifest_lookup"] = {
                     "key": "boot-manifest-hash", "return_address": hex(lr),
                     "object_found": bool(returned[0]),
+                    "prelink_modules": prelink_owners(lr),
                 }
             else:
                 check(request("s").startswith(("T05", "S05")), "observer single step failed")
@@ -265,17 +337,28 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
         name = stops.pop(pc)
         trace.append({"name": name, "pc": hex(pc), "lr": hex(lr)})
         breakpoint_at(pc, "z")
+        if name == "_SecureDTInit":
+            secure_tree_va, secure_tree_length = registers[0], registers[1]
+            check(secure_tree_length == len(entry_tree),
+                  "_SecureDTInit device-tree length mismatch")
+            # Read through the active guest translation, even if XNU relocated the tree.
+            secure_tree = read(secure_tree_va, secure_tree_length)
+            check(secure_tree == entry_tree,
+                  "_SecureDTInit device tree differs from entry ADT")
+            handoff["secure_dt_init"] = {
+                "reached": True, "matches_entry": True,
+                "address": hex(secure_tree_va), "length": secure_tree_length,
+                "sha256": hashlib.sha256(secure_tree).hexdigest(),
+            }
         if name == "_mac_policy_initmach":
             breakpoint_at(getter, "Z")
         if name in ("_panic", "_panic_with_options", "_DebuggerTrapWithState", "_load_init_program"):
             result["stop"] = name
             if name == "_panic":
                 fmt = read(registers[0], 128).split(b"\0", 1)[0].decode("ascii", "replace")
-                owners = [extent["module"] for extent in plan["extents"]
-                          if extent["segment"] == "__TEXT_EXEC" and
-                          extent["va"] <= lr - 4 < extent["va"] + extent["size"]]
                 result["panic"] = {"format": fmt, "caller": hex(lr - 4),
-                                   "return_address": hex(lr), "prelink_modules": owners}
+                                   "return_address": hex(lr),
+                                   "prelink_modules": prelink_owners(lr)}
                 # Darwin arm64 variadic arguments start on the stack.
                 if fmt == "failed to get previous stage manifest hash: %d":
                     result["panic"]["errno"], = struct.unpack("<i", read(registers[31], 4))
@@ -285,7 +368,7 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa):
 
 
 def run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa, *,
-           observer=observe, paused_check=None):
+           observer, paused_check=None):
     path = temp / "observe.sock"
     serial = temp / "uart.log"
     cmd = command + [
@@ -347,8 +430,10 @@ def run(args, temp):
     command = qemu_options(args.qemu, disk, windows)
     tree = make_tree(args, temp, command, windows[0]["volume_uuid"])
     physical, args_pa, entry_pa = stage_memory(temp, kernel, tree, data, trust)
+    observer = wave2_observer(tree, trust)
     compile_probe(args.unixnu, temp, args_pa, entry_pa)
-    result = run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa)
+    result = run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa,
+                    observer=observer)
     return {
         "scope": "20H392, pre-XNU VirtIO sample reads and direct TCG Mach-O entry",
         "emulator": subprocess.check_output([args.qemu, "--version"], text=True).splitlines()[0],

@@ -323,7 +323,7 @@ def run(args, temp):
         data = vm.checked_bytes(root / "owner-data-20H392-32.cdr",
                                 expected["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
         symbols = vm.load_symbols(link_map, (*vm.CHECKPOINTS, vm.GET_PROPERTY, "_StartIOKitMatching", READ))
-        observer = vm.observe
+        observer = vm.wave2_observer(tree, trust)
         subprocess.run([*vm.PYTHON, args.wave2 / "scripts/check-stage3-closure.py",
                         "--kernel", dest / "kernel.macho", "--adt", temp / "secured.adt",
                         "--target-wave", "2", "--strict"], check=True)

@@ -88,6 +88,25 @@ It retains the pre-XNU sample reader for comparison with the previous
 Wave 2 run. AppleImage4 still stops execution before StartIOKitMatching.
 The storage observer is linked only in the five-component test kernel.
 
+### A9 boot handoff
+
+Both Wave 2 runs read the arm64 boot arguments through x0 at physical
+kernel entry. Each 17,628-byte device tree matched the final staged bytes
+and the first tree passed to `SecureDTInit` through the guest virtual
+mapping. Compare the hashes within each report because each staging run
+generates a fresh nonce and places the tree relative to the kernel.
+The 68,368-byte TrustCache in guest memory matched the supplied bundle.
+AppleImage4 queried `boot-manifest-hash` and received a null object before
+`img4_interface_register` or trust-cache initialization ran.
+
+The pinned 20H392 restore contains two DeviceTree IM4P templates. After
+checking each member against its BuildIdentity SHA-384 and decoding the
+LZFSE payload, both d20ap and d201ap had 48 zero bytes in that property.
+The QEMU entry stub branches directly to XNU with a generated tree that
+lacks the property. An authenticated prior stage must establish the
+manifest identity for the payload it actually starts. The owner volume
+policy executes later, after authenticated volume selection.
+
 ### Reproduce the two checks
 
 Use the directories above. Set `TREE` to the original M6c macOS build
