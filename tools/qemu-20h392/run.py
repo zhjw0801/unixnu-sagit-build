@@ -20,6 +20,8 @@ import sys
 import tempfile
 import time
 
+import boot_manifest
+
 
 HERE = Path(__file__).resolve().parent
 BASELINE = HERE.parents[1] / "reports/m7-20h392-offline-closure.json"
@@ -29,6 +31,7 @@ CPU = "cortex-a710,cntfrq=62500000"
 WINDOW = 1 << 30
 BLOCK = 4096
 SAMPLES_PA = 0x42000000
+MANIFEST_PA = 0x43000000
 GET_PROPERTY = "__ZNK15IORegistryEntry11getPropertyEPKc"
 CHECKPOINTS = (
     "_arm_init", "_kernel_bootstrap", "_mac_policy_initmach",
@@ -166,6 +169,86 @@ def compile_probe(unixnu, temp, args_pa, entry_pa, *, storage_test=False):
                     "-o", temp / "probe.elf"], check=True)
 
 
+def compile_prestage(unixnu, temp, args_pa, entry_pa, manifest_pa):
+    entry = unixnu / "scripts/qemu-entry"
+    cc = ["clang", "-target", "aarch64-none-elf", "-c"]
+    cflags = [
+        "-std=c11", "-ffreestanding", "-fno-builtin", "-mgeneral-regs-only",
+        "-fno-stack-protector", "-O2", "-Wall", "-Wextra", "-Werror",
+        "-I", str(HERE),
+    ]
+    subprocess.run([
+        *cc, HERE / "prestage-entry.S", "-o", temp / "prestage-entry.o",
+        f"-DBOOT_ARGS_PA={args_pa:#x}",
+        f"-DKERNEL_ENTRY_PA={entry_pa:#x}",
+        f"-DMANIFEST_PA={manifest_pa:#x}",
+    ], check=True)
+    for source, output in (
+        ("prestage.c", "prestage.o"),
+        ("prestage_verify.c", "prestage_verify.o"),
+        ("volume-probe.c", "block.o"),
+    ):
+        subprocess.run([*cc, *cflags, HERE / source, "-o", temp / output], check=True)
+    subprocess.run([*cc, temp / "prestage_key.S", "-o", temp / "prestage_key.o"], check=True)
+    subprocess.run([
+        "ld.lld", "-T", entry / "link.ld", "-e", "_start",
+        temp / "prestage-entry.o", temp / "prestage.o",
+        temp / "prestage_verify.o", temp / "block.o", temp / "prestage_key.o",
+        "-o", temp / "probe.elf",
+    ], check=True)
+
+
+def prepare_prestage(unixnu, temp, kernel, tree, data, trust):
+    """Stage, sign and compile the owner pre-stage for the final QEMU layout."""
+    boot_manifest.add_manifest_placeholder(tree)
+    private_key, modulus = boot_manifest.generate_key()
+    boot_manifest.write_modulus_assembly(temp / "prestage_key.S", modulus)
+    physical, args_pa, entry_pa = stage_memory(temp, kernel, tree, data, trust)
+    kernel_size = args_pa - physical
+    memory = (temp / "memory.bin").read_bytes()
+    kernel_bytes = memory[:kernel_size]
+    boot_args_bytes = memory[args_pa - physical:args_pa - physical + boot_manifest.BOOT_ARGS_BYTES]
+    tree_bytes = tree.to_bytes()
+    check(len(boot_args_bytes) == boot_manifest.BOOT_ARGS_BYTES, "short staged boot_args")
+    manifest = boot_manifest.build_manifest(
+        kernel_sha384=hashlib.sha384(kernel_bytes).digest(),
+        tree_sha384=hashlib.sha384(tree_bytes).digest(),
+        trust_sha384=hashlib.sha384(trust).digest(),
+        boot_args_sha384=hashlib.sha384(boot_args_bytes).digest(),
+        kernel_size=kernel_size,
+        tree_length=len(tree_bytes),
+        trust_size=len(trust),
+        kernel_entry=entry_pa,
+        private_key=private_key,
+    )
+    manifest_hash = hashlib.sha384(manifest).digest()
+    post_tree = boot_manifest.tree_with_manifest_hash(tree, manifest_hash).to_bytes()
+    check(len(post_tree) == len(tree_bytes), "pre-stage changed device-tree length")
+    (temp / "prestage-manifest.bin").write_bytes(manifest)
+    compile_prestage(unixnu, temp, args_pa, entry_pa, MANIFEST_PA)
+    report = boot_manifest.manifest_summary(manifest, modulus)
+    report.update({
+        "prestage_elf_sha256": sha(temp / "probe.elf"),
+        "pre_handoff_tree_sha256": hashlib.sha256(tree_bytes).hexdigest(),
+        "post_handoff_tree_sha256": hashlib.sha256(post_tree).hexdigest(),
+        "boot_manifest_property": {
+            "length": 48,
+            "replaced_after_verification": True,
+        },
+    })
+    return {
+        "physical": physical,
+        "args_pa": args_pa,
+        "entry_pa": entry_pa,
+        "manifest_pa": MANIFEST_PA,
+        "manifest": manifest,
+        "manifest_hash": manifest_hash,
+        "post_tree": post_tree,
+        "report": report,
+        "timeout": 180,
+    }
+
+
 def verify_samples(read, disk, windows):
     observations = []
     with disk.open("rb") as stream:
@@ -197,9 +280,10 @@ def load_symbols(path, required=(*CHECKPOINTS, GET_PROPERTY)):
     return {key: symbols[key] for key in required}
 
 
-def debug_session(connection):
+def debug_session(connection, timeout=12):
     from gdb_packets import Packets
 
+    connection.settimeout(timeout)
     request = Packets(connection).request
     request("?")
 
@@ -228,11 +312,12 @@ def debug_session(connection):
     return request, read, breakpoint_at, resume
 
 
-def wave2_observer(tree, trust):
-    return functools.partial(observe, tree=tree, trust=trust)
+def wave2_observer(tree, trust, prestage=None, timeout=12):
+    return functools.partial(observe, tree=tree, trust=trust,
+                             prestage=prestage, timeout=timeout)
 
 
-def read_handoff(read, args_pa, tree, trust):
+def read_handoff(read, args_pa, tree, trust, prestage=None):
     """Read the arm64 boot_args at entry, before the guest enables its MMU."""
     boot_args = read(args_pa, 0x6c)
     revision, version, virt_base, phys_base, mem_size, top = struct.unpack_from(
@@ -253,15 +338,21 @@ def read_handoff(read, args_pa, tree, trust):
     check(tree_pa == args_pa + BLOCK and tree_pa + tree_length <= top,
           "boot_args device tree outside staged layout")
     generated_tree = tree.to_bytes()
-    check(tree_length == len(generated_tree), "boot_args device-tree length mismatch")
+    expected_tree = prestage["post_tree"] if prestage is not None else generated_tree
+    check(tree_length == len(expected_tree), "boot_args device-tree length mismatch")
     entry_tree = read(tree_pa, tree_length)
-    check(entry_tree == generated_tree, "entry device tree differs from generated QEMU tree")
+    check(entry_tree == expected_tree, "entry device tree differs from expected handoff")
 
     chosen, = tree.find_children("chosen")
     prop = chosen.get_prop("boot-manifest-hash")
     manifest_status = {"present": prop is not None}
     if prop is not None:
         manifest_status.update(length=len(prop.data), all_zero=not any(prop.data))
+    if prestage is not None:
+        manifest_status = {
+            "present": True, "length": 48, "all_zero": False,
+            "matches_manifest": True,
+        }
 
     memory, = chosen.find_children("memory-map")
     trust_property, = memory.find_props("TrustCache")
@@ -275,25 +366,44 @@ def read_handoff(read, args_pa, tree, trust):
           "boot_args top does not match staged TrustCache end")
     guest_trust = read(trust_address, trust_size)
     check(guest_trust == trust, "guest TrustCache differs from staged trust")
-    return {
+    handoff = {
         "source": "generated QEMU tree",
         "address": hex(tree_va), "physical_address": hex(tree_pa), "length": tree_length,
-        "sha256": hashlib.sha256(entry_tree).hexdigest(), "entry_matches_generated": True,
+        "sha256": hashlib.sha256(entry_tree).hexdigest(),
+        "entry_matches_generated": entry_tree == generated_tree,
+        "entry_matches_expected": True,
         "secure_dt_init": {"reached": False},
         "boot_manifest_hash": manifest_status,
         "trust_cache": {
             "address": hex(trust_address), "length": trust_size,
             "sha256": hashlib.sha256(guest_trust).hexdigest(), "matches_staged": True,
         },
-    }, entry_tree
+    }
+    if prestage is not None:
+        guest_manifest = read(prestage["manifest_pa"], boot_manifest.MANIFEST_BYTES)
+        check(guest_manifest == prestage["manifest"], "guest manifest differs from staged manifest")
+        check(hashlib.sha384(guest_manifest).digest() == prestage["manifest_hash"],
+              "guest manifest hash differs")
+        handoff["source"] = "owner-signed QEMU pre-stage"
+        handoff["pre_handoff_sha256"] = hashlib.sha256(generated_tree).hexdigest()
+        handoff["post_handoff_sha256"] = hashlib.sha256(entry_tree).hexdigest()
+        handoff["prestage_manifest"] = {
+            "address": hex(prestage["manifest_pa"]),
+            "length": boot_manifest.MANIFEST_BYTES,
+            "guest_matches_staged": True,
+            "manifest_sha384": prestage["manifest_hash"].hex(),
+            "boot_property_matches_manifest": True,
+        }
+    return handoff, entry_tree
 
 
-def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *, tree, trust):
-    request, read, breakpoint_at, resume = debug_session(connection)
+def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *,
+            tree, trust, prestage=None, timeout=12):
+    request, read, breakpoint_at, resume = debug_session(connection, timeout)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
     check(registers[32] == entry_pa and registers[0] == args_pa, "unexpected XNU entry")
-    handoff, entry_tree = read_handoff(read, registers[0], tree, trust)
+    handoff, entry_tree = read_handoff(read, registers[0], tree, trust, prestage)
     samples = verify_samples(read, disk, windows)
     breakpoint_at(entry_pa, "z")
     print("Verified eight guest DMA samples at XNU entry", flush=True)
@@ -416,24 +526,51 @@ def run(args, temp):
     check(disk.is_file() and disk.stat().st_size == layout["image_bytes"], "wrong SHNGROOT file")
     check(sha(disk) == layout["image_sha256"], "unexpected SHNGROOT digest")
     windows = layout["windows"]
-    static = closure / "wave2-static"
-    plan = json.loads((static / "kernel.json").read_text())
-    check(plan["candidate_sha256"] == expected["prelink_sha256"] == sha(static / "kernel.macho"),
-          "wrong Wave 2 prelink")
-    symbols = load_symbols(static / "kernel-link.map")
-    kernel = checked_bytes(closure / "wave2-20H392/kernel.stripped.macho",
-                           expected["readback_sha256"]["kernel.macho"])
+    if getattr(args, "build", None):
+        build = json.loads((args.build / "build.json").read_text())
+        target = build["wave2"]
+        dest = args.build / "wave2"
+        kernel = checked_bytes(dest / "kernel.stripped.macho", target["kernel_sha256"])
+        plan = json.loads(checked_bytes(dest / "kernel.json", target["plan_sha256"]))
+        link_map = dest / "kernel-link.map"
+        check(sha(link_map) == target["map_sha256"], "wrong link map")
+        check(plan["candidate_sha256"] == target["candidate_sha256"] ==
+              sha(dest / "kernel.macho"), "wrong Wave 2 prelink")
+        symbols = load_symbols(link_map)
+    else:
+        static = closure / "wave2-static"
+        plan = json.loads((static / "kernel.json").read_text())
+        check(plan["candidate_sha256"] == expected["prelink_sha256"] ==
+              sha(static / "kernel.macho"), "wrong Wave 2 prelink")
+        symbols = load_symbols(static / "kernel-link.map")
+        kernel = checked_bytes(closure / "wave2-20H392/kernel.stripped.macho",
+                               expected["readback_sha256"]["kernel.macho"])
     data = checked_bytes(closure / "owner-data-20H392-32.cdr",
                          baseline["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
     trust = checked_bytes(closure / "ValidTrustCaches-supplied.bin",
                           expected["readback_sha256"]["kernel.macho.trustcache"])
     command = qemu_options(args.qemu, disk, windows)
     tree = make_tree(args, temp, command, windows[0]["volume_uuid"])
-    physical, args_pa, entry_pa = stage_memory(temp, kernel, tree, data, trust)
-    observer = wave2_observer(tree, trust)
-    compile_probe(args.unixnu, temp, args_pa, entry_pa)
+    if args.prestage:
+        prestage = prepare_prestage(args.unixnu, temp, kernel, tree, data, trust)
+        physical = prestage["physical"]
+        args_pa = prestage["args_pa"]
+        entry_pa = prestage["entry_pa"]
+        observer = wave2_observer(tree, trust, prestage, timeout=prestage["timeout"])
+        command += [
+            "-device",
+            f"loader,file={temp}/prestage-manifest.bin,addr={prestage['manifest_pa']:#x},force-raw=on",
+        ]
+    else:
+        physical, args_pa, entry_pa = stage_memory(temp, kernel, tree, data, trust)
+        observer = wave2_observer(tree, trust)
+        compile_probe(args.unixnu, temp, args_pa, entry_pa)
     result = run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa,
                     observer=observer)
+    if args.prestage:
+        check(any("PRESTAGE: accepted manifest" in line for line in result["serial"]),
+              "pre-stage did not accept the signed manifest")
+        result["prestage"] = prestage["report"]
     return {
         "scope": "20H392, pre-XNU VirtIO sample reads and direct TCG Mach-O entry",
         "emulator": subprocess.check_output([args.qemu, "--version"], text=True).splitlines()[0],
@@ -453,8 +590,14 @@ def main():
     parser.add_argument("--wave2", type=Path, required=True)
     parser.add_argument("--closure-dir", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--build", type=Path,
+                        help="use this build directory's wave2 kernel, plan and link map")
+    parser.add_argument("--prestage", action="store_true",
+                        help="verify and publish an owner-signed boot manifest before XNU")
     args = parser.parse_args()
     try:
+        if args.prestage and args.build is None:
+            parser.error("--prestage requires --build for the matching Wave 2 kernel and link map")
         check(not os.path.lexists(args.report), "report already exists")
         with tempfile.TemporaryDirectory(prefix="sagit-vm-", dir="/tmp") as directory:
             result = run(args, Path(directory))

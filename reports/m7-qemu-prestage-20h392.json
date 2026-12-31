@@ -1,0 +1,212 @@
+{
+  "target": "wave2",
+  "kernel_sha256": "205b6d505715ffbde60b2a4f99894cce8b7ef5c0aa0f39afe9fc4dba888fd14a",
+  "prelink_sha256": "8356277caea39ebae2729801df3785061f6f9b90f1c2ecc86b5668b7a7bf53bf",
+  "component_count": 17,
+  "virtio_archive_sha256": "9d68fdb102434aecd30a6788cffe27b7af655e2b3baaf3fb17385ee27803ad07",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "emulator": "QEMU emulator version 9.2.4",
+  "physical_entry": "0x47807488",
+  "boot_args_pa": "0x48820000",
+  "samples": [
+    {
+      "name": "OS",
+      "sectors": 10719299,
+      "samples": [
+        {
+          "lba": 0,
+          "sha256": "cb4fda3832290c2fb69529e17b8efc93496a7cf2f59ad38cfd35448e0b433949"
+        },
+        {
+          "lba": 34,
+          "sha256": "bd526fa74ee01258a350265e5c02a26f6c3e0bc5d3d5cdcdeb49521e190afc0e"
+        },
+        {
+          "lba": 5359648,
+          "sha256": "1dc2edb2d6d4fb552206c1abe8b9dd30bd9feb519847cbcc73cdb1d04458575d"
+        },
+        {
+          "lba": 10719291,
+          "sha256": "6bf80fb0b7fb346bc1a20a2b999de11c77d17b0fd6fba6eb807c638f74817fe5"
+        }
+      ]
+    },
+    {
+      "name": "SystemOS",
+      "sectors": 5357568,
+      "samples": [
+        {
+          "lba": 0,
+          "sha256": "d98540897d98f6cfd696ae3668015255e5003c696082dca7fb85bc57bcd6f020"
+        },
+        {
+          "lba": 8,
+          "sha256": "2aa80de35fbdb1a726157e6aa32189a278880c774b8dfa3413a6cbbc0127339e"
+        },
+        {
+          "lba": 2678784,
+          "sha256": "cf3aa49cb16ac8bf46e62ebe3419abfdb71d419fa63711e68df57dd4a86db0d5"
+        },
+        {
+          "lba": 5357560,
+          "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7"
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "name": "_arm_init",
+      "pc": "0xfffffff007a32104",
+      "lr": "0xfffffff007a32104"
+    },
+    {
+      "name": "_SecureDTInit",
+      "pc": "0xfffffff00794f41c",
+      "lr": "0xfffffff007952a5c"
+    },
+    {
+      "name": "_kernel_bootstrap",
+      "pc": "0xfffffff0072c751c",
+      "lr": "0xfffffff007a32b80"
+    },
+    {
+      "name": "_mac_policy_initmach",
+      "pc": "0xfffffff007953e7c",
+      "lr": "0xfffffff007a09a60"
+    },
+    {
+      "name": "_img4_interface_register",
+      "pc": "0xfffffff007883bd8",
+      "lr": "0xfffffff0046e5840"
+    },
+    {
+      "name": "_trust_cache_runtime_init",
+      "pc": "0xfffffff0077218e8",
+      "lr": "0xfffffff007a09ae8"
+    },
+    {
+      "name": "_load_static_trust_cache",
+      "pc": "0xfffffff007722064",
+      "lr": "0xfffffff007a09aec"
+    },
+    {
+      "name": "_StartIOKitMatching",
+      "pc": "0xfffffff00789a578",
+      "lr": "0xfffffff007a09bac"
+    },
+    {
+      "name": "_IOKitBSDInit",
+      "pc": "0xfffffff00792c178",
+      "lr": "0xfffffff0076b8268"
+    },
+    {
+      "name": "_native_virtio_read_checkpoint",
+      "pc": "0xfffffff0079f3800",
+      "lr": "0xfffffff0079f43ec"
+    },
+    {
+      "name": "_vfs_mountroot",
+      "pc": "0xfffffff007486968",
+      "lr": "0xfffffff0076b8340"
+    },
+    {
+      "name": "_panic",
+      "pc": "0xfffffff0079fde60",
+      "lr": "0xfffffff007a4f1ec"
+    }
+  ],
+  "device_tree_handoff": {
+    "source": "owner-signed QEMU pre-stage",
+    "address": "0xfffffff008421000",
+    "physical_address": "0x48821000",
+    "length": 17712,
+    "sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538",
+    "entry_matches_generated": false,
+    "entry_matches_expected": true,
+    "secure_dt_init": {
+      "reached": true,
+      "matches_entry": true,
+      "address": "0xfffffff008421000",
+      "length": 17712,
+      "sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538"
+    },
+    "boot_manifest_hash": {
+      "present": true,
+      "length": 48,
+      "all_zero": false,
+      "matches_manifest": true
+    },
+    "trust_cache": {
+      "address": "0x4a826000",
+      "length": 68368,
+      "sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+      "matches_staged": true
+    },
+    "pre_handoff_sha256": "1b602f4d1200907659f40caa18fe1761155adc12b5fb98f283053d9677361a12",
+    "post_handoff_sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538",
+    "prestage_manifest": {
+      "address": "0x43000000",
+      "length": 672,
+      "guest_matches_staged": true,
+      "manifest_sha384": "d029ea6b61298ebd5744d405eb0f6a24e28bbbf29a78db4f3cbf092d3e0c671895ba08070f8c026d3c01734e4e3be4d3",
+      "boot_property_matches_manifest": true
+    }
+  },
+  "manifest_lookup": {
+    "key": "boot-manifest-hash",
+    "return_address": "0xfffffff0046e4810",
+    "object_found": true,
+    "prelink_modules": [
+      "com.apple.security.AppleImage4"
+    ]
+  },
+  "stop": "_panic",
+  "panic": {
+    "format": "rootvp not authenticated after mounting @%s:%d",
+    "caller": "0xfffffff007a4f1e8",
+    "return_address": "0xfffffff007a4f1ec",
+    "prelink_modules": []
+  },
+  "unreached_checkpoints": [
+    "_IOGetBootManifestHash",
+    "_load_init_program",
+    "_panic_with_options",
+    "_DebuggerTrapWithState"
+  ],
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering pre-stage",
+    "PRESTAGE: accepted manifest d029ea6b61298ebd"
+  ],
+  "prestage": {
+    "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
+    "apple_personalization_claimed": false,
+    "signature_algorithm": "RSA-3072 PKCS#1 v1.5 SHA-384",
+    "public_key_modulus_sha256": "fe97ece2e87085aaaae8a972c564e0744cbf70211638b68af00a237ad02f0545",
+    "manifest_sha256": "3fe6f274767bb1279de27cc0d0ceb955494c5ca7d39e3ead8c502c5ba2e8ce3b",
+    "manifest_sha384": "d029ea6b61298ebd5744d405eb0f6a24e28bbbf29a78db4f3cbf092d3e0c671895ba08070f8c026d3c01734e4e3be4d3",
+    "manifest_size": 672,
+    "kernel_size": 73842688,
+    "tree_length": 17712,
+    "trust_size": 68368,
+    "boot_args_size": 1152,
+    "kernel_entry": "0x47807488",
+    "kernel_sha384": "7fdd98621f8bfae3a39bcbd3a7f17a64822bb163f413bcd898642de554bf8d39cab4c8dfbb60f89ebc7cd3a4f294f621",
+    "tree_sha384": "b5d7aa8e59cce768f7676ebd2ecef1b25239db76e4369de034b9e5daa0d363f0ac64fe3a39083a4a212be3ca7bbf7b7d",
+    "trust_sha384": "fb7b9afe5fc8cd21c7d1db33d2ce8832b465ccf45fd07998769c7ee689f450b485c474e5a1390750200c4b29851728dd",
+    "boot_args_sha384": "d18c33d3a6f36a105c4a031e6781c0cd5a91ed4b33f723014211fa39e866a9b10ad0df226bdbad7af1751a39e4d8c762",
+    "prestage_elf_sha256": "3fe907d5403de41d840319792ab67d2bcb3f8e1b156f55a8ed1e272127686a6b",
+    "pre_handoff_tree_sha256": "1b602f4d1200907659f40caa18fe1761155adc12b5fb98f283053d9677361a12",
+    "post_handoff_tree_sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538",
+    "boot_manifest_property": {
+      "length": 48,
+      "replaced_after_verification": true
+    }
+  },
+  "xnu_root_mount_verified": false,
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}

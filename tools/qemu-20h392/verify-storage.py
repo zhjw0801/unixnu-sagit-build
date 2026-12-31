@@ -284,6 +284,7 @@ def run(args, temp):
         # scheduling and external disk latency during the multi-GiB scan.
         command += ["-icount", "shift=0,align=off,sleep=on"]
     direct = storage or dev_init
+    prestage = None
     tree = vm.make_tree(args, temp, command, None if direct else windows[0]["volume_uuid"])
     if dev_init:
         view = "view_manifest_sha256" in target
@@ -327,13 +328,30 @@ def run(args, temp):
         subprocess.run([*vm.PYTHON, args.wave2 / "scripts/check-stage3-closure.py",
                         "--kernel", dest / "kernel.macho", "--adt", temp / "secured.adt",
                         "--target-wave", "2", "--strict"], check=True)
+        if args.prestage:
+            prestage = vm.prepare_prestage(args.unixnu, temp, kernel, tree, data, trust)
+            observer = vm.wave2_observer(tree, trust, prestage, timeout=prestage["timeout"])
 
-    physical, args_pa, entry = vm.stage_memory(temp, kernel, tree, data, trust, storage_test=storage, dev_init=dev_init)
-    vm.compile_probe(args.unixnu, temp, args_pa, entry, storage_test=direct)
+    if prestage is not None:
+        physical = prestage["physical"]
+        args_pa = prestage["args_pa"]
+        entry = prestage["entry_pa"]
+        command += [
+            "-device",
+            f"loader,file={temp}/prestage-manifest.bin,addr={prestage['manifest_pa']:#x},force-raw=on",
+        ]
+    else:
+        physical, args_pa, entry = vm.stage_memory(
+            temp, kernel, tree, data, trust, storage_test=storage, dev_init=dev_init)
+        vm.compile_probe(args.unixnu, temp, args_pa, entry, storage_test=direct)
     if direct:
         command += ["-qmp", f"unix:{temp}/stats.sock,server=on,wait=off"]
     result = vm.run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry,
                        observer=observer, paused_check=block_stats if direct else None)
+    if prestage is not None:
+        check(any("PRESTAGE: accepted manifest" in line for line in result["serial"]),
+              "pre-stage did not accept the signed manifest")
+        result["prestage"] = prestage["report"]
     if dev_init:
         result["pan_native_sha256"] = target["pan_native_sha256"]
         if view:
@@ -360,11 +378,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu", default="qemu-system-aarch64")
     parser.add_argument("--target", required=True, choices=("storage", "wave2", "dev-init"))
+    parser.add_argument("--prestage", action="store_true",
+                        help="verify and publish an owner-signed boot manifest before Wave 2 XNU")
     parser.add_argument("--touch-trace", type=Path, help="original F12 log for the replay build")
     for flag in ("unixnu", "wave2", "closure-dir", "baseline", "build", "report"):
         parser.add_argument("--" + flag, required=True, type=Path)
     args = parser.parse_args()
     try:
+        check(not args.prestage or args.target == "wave2",
+              "--prestage requires --target wave2")
         check(not args.report.exists() and not args.report.is_symlink(), "report already exists")
         with tempfile.TemporaryDirectory(prefix="sagit-storage-", dir="/tmp") as directory:
             report = run(args, Path(directory))
