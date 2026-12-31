@@ -1,0 +1,117 @@
+{
+  "scope": "20H392, pre-XNU VirtIO sample reads and direct TCG Mach-O entry",
+  "emulator": "QEMU emulator version 9.2.4",
+  "machine": "virt,gic-version=3,secure=off,virtualization=off,highmem=off",
+  "cpu": "cortex-a710,cntfrq=62500000",
+  "ram_bytes": 2147483648,
+  "owned_bytes": 1073741824,
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "kernel_sha256": "90301a56bfd42acbdfe3c34a6e51fa78061bbe4bc74b508c0676042e90e8a623",
+  "trust_sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+  "data_seed_sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
+  "physical_entry": "0x47807488",
+  "boot_args_pa": "0x4881c000",
+  "samples": [
+    {
+      "name": "OS",
+      "sectors": 10719299,
+      "samples": [
+        {
+          "lba": 0,
+          "sha256": "cb4fda3832290c2fb69529e17b8efc93496a7cf2f59ad38cfd35448e0b433949"
+        },
+        {
+          "lba": 34,
+          "sha256": "bd526fa74ee01258a350265e5c02a26f6c3e0bc5d3d5cdcdeb49521e190afc0e"
+        },
+        {
+          "lba": 5359648,
+          "sha256": "1dc2edb2d6d4fb552206c1abe8b9dd30bd9feb519847cbcc73cdb1d04458575d"
+        },
+        {
+          "lba": 10719291,
+          "sha256": "6bf80fb0b7fb346bc1a20a2b999de11c77d17b0fd6fba6eb807c638f74817fe5"
+        }
+      ]
+    },
+    {
+      "name": "SystemOS",
+      "sectors": 5357568,
+      "samples": [
+        {
+          "lba": 0,
+          "sha256": "d98540897d98f6cfd696ae3668015255e5003c696082dca7fb85bc57bcd6f020"
+        },
+        {
+          "lba": 8,
+          "sha256": "2aa80de35fbdb1a726157e6aa32189a278880c774b8dfa3413a6cbbc0127339e"
+        },
+        {
+          "lba": 2678784,
+          "sha256": "cf3aa49cb16ac8bf46e62ebe3419abfdb71d419fa63711e68df57dd4a86db0d5"
+        },
+        {
+          "lba": 5357560,
+          "sha256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7"
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "name": "_arm_init",
+      "pc": "0xfffffff007a3105c",
+      "lr": "0xfffffff007a3105c"
+    },
+    {
+      "name": "_kernel_bootstrap",
+      "pc": "0xfffffff0072c751c",
+      "lr": "0xfffffff007a31ad8"
+    },
+    {
+      "name": "_mac_policy_initmach",
+      "pc": "0xfffffff007953e7c",
+      "lr": "0xfffffff007a089b8"
+    },
+    {
+      "name": "_panic",
+      "pc": "0xfffffff0079fcdb8",
+      "lr": "0xfffffff0046e16a0"
+    }
+  ],
+  "manifest_lookup": {
+    "key": "boot-manifest-hash",
+    "return_address": "0xfffffff0046e4810",
+    "object_found": false
+  },
+  "stop": "_panic",
+  "panic": {
+    "format": "failed to get previous stage manifest hash: %d",
+    "caller": "0xfffffff0046e169c",
+    "return_address": "0xfffffff0046e16a0",
+    "prelink_modules": [
+      "com.apple.security.AppleImage4"
+    ],
+    "errno": 2
+  },
+  "unreached_checkpoints": [
+    "_IOGetBootManifestHash",
+    "_trust_cache_runtime_init",
+    "_load_static_trust_cache",
+    "_IOKitBSDInit",
+    "_vfs_mountroot",
+    "_load_init_program",
+    "_panic_with_options",
+    "_DebuggerTrapWithState"
+  ],
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering unchanged kernel"
+  ],
+  "xnu_virtio_publication_verified": false,
+  "xnu_root_mount_verified": false,
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}
