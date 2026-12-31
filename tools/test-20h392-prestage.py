@@ -28,6 +28,8 @@ def run(command):
 
 
 def main() -> int:
+    if not __debug__:
+        raise SystemExit("This test requires Python assertions enabled")
     bm = load_module()
     with tempfile.TemporaryDirectory(prefix="sagit-prestage-test-") as directory:
         temp = Path(directory)
@@ -46,12 +48,18 @@ def main() -> int:
             return 1
 
         for label, data in (("empty", b""), ("abc", b"abc"),
-                            ("multi-block", bytes(range(256)) * 17 + b"tail")):
+                            ("multi-block", bytes(range(256)) * 17 + b"tail"),
+                            ("at-limit", bytes(2 * 1024 * 1024))):
             source = temp / f"{label}.bin"
             source.write_bytes(data)
             result = run([str(harness), "sha384", str(source)])
             assert result.returncode == 0, result.stderr
             assert result.stdout.strip() == hashlib.sha384(data).hexdigest(), label
+
+        oversized = temp / "oversized.bin"
+        oversized.write_bytes(bytes(2 * 1024 * 1024 + 1))
+        result = run([str(harness), "sha384", str(oversized)])
+        assert result.returncode == 2 and not result.stdout, "hash input was truncated"
 
         private_key, modulus = bm.generate_key()
         body_args = {
@@ -80,6 +88,13 @@ def main() -> int:
         result = run([str(harness), str(manifest_path), str(modulus_path)])
         assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
         assert result.stdout.strip() == "OK " + summary["manifest_sha384"]
+
+        for path in (manifest_path, modulus_path):
+            original = path.read_bytes()
+            path.write_bytes(original + b"\x00")
+            result = run([str(harness), str(manifest_path), str(modulus_path)])
+            path.write_bytes(original)
+            assert result.returncode == 2 and not result.stdout, f"trailing byte in {path.name}"
 
         cases = {
             "magic": bytearray(manifest),

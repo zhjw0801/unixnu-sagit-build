@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end QEMU negative test: a tampered owner manifest must not hand off."""
+"""Check the serial rejection and halt messages for a tampered test manifest."""
 
 from __future__ import annotations
 
@@ -10,6 +10,14 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+
+
+def check_rejection(text: str, timed_out: bool) -> bool:
+    lines = text.splitlines()
+    return (timed_out and lines[-2:] == [
+        "PRESTAGE: manifest rejected code 05",
+        "PRESTAGE: refusing to enter XNU",
+    ] and "PRESTAGE: accepted manifest" not in text)
 
 
 def main() -> int:
@@ -60,13 +68,10 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             timed_out = True
         text = serial.read_text(errors="replace") if serial.exists() else ""
-        if not timed_out or "PRESTAGE: manifest rejected code 05" not in text:
+        if not check_rejection(text, timed_out):
             print(text[-800:], file=sys.stderr)
             return 1
-        if "PRESTAGE: accepted manifest" in text:
-            print("tampered manifest was accepted", file=sys.stderr)
-            return 1
-    print("PASS: QEMU pre-stage rejected a tampered RSA manifest before XNU")
+    print("PASS: QEMU logged signature rejection and refusal to enter XNU")
     return 0
 
 

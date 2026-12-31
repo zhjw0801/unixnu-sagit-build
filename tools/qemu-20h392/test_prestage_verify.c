@@ -12,7 +12,8 @@ static int read_file(const char *path, unsigned char *data, size_t limit,
         return 0;
     }
     *length = fread(data, 1, limit, file);
-    int ok = !ferror(file);
+    /* A full buffer may hold only a prefix. Never report it as a whole file. */
+    int ok = fgetc(file) == EOF && !ferror(file);
     fclose(file);
     return ok;
 }
