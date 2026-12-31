@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import plistlib
 import struct
+import tempfile
 import zipfile
 
 
@@ -29,21 +30,51 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def sha384_member(archive: zipfile.ZipFile, name: str) -> str:
-    digest = hashlib.sha384()
-    with archive.open(name) as stream:
+def file_hashes(path: Path) -> tuple[str, str]:
+    sha256 = hashlib.sha256()
+    sha384 = hashlib.sha384()
+    with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+            sha256.update(chunk)
+            sha384.update(chunk)
+    return sha256.hexdigest(), sha384.hexdigest()
 
 
-def copy_member(archive: zipfile.ZipFile, name: str, destination: Path) -> None:
+def atomic_write_bytes(destination: Path, data: bytes) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".part")
-    with archive.open(name) as source, temporary.open("wb") as target:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            target.write(chunk)
-    temporary.replace(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
+        temporary = Path(staging) / destination.name
+        temporary.write_bytes(data)
+        temporary.replace(destination)
+
+
+def save_verified_member(
+    archive: zipfile.ZipFile,
+    name: str,
+    expected_sha384: str,
+    destination: Path,
+) -> tuple[str, str]:
+    if destination.is_file():
+        sha256, sha384 = file_hashes(destination)
+        if sha384 == expected_sha384:
+            return sha256, sha384
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
+        temporary = Path(staging) / destination.name
+        sha256_digest = hashlib.sha256()
+        sha384_digest = hashlib.sha384()
+        with archive.open(name) as source, temporary.open("wb") as target:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                target.write(chunk)
+                sha256_digest.update(chunk)
+                sha384_digest.update(chunk)
+        sha256 = sha256_digest.hexdigest()
+        sha384 = sha384_digest.hexdigest()
+        if sha384 != expected_sha384:
+            raise ExtractionError(f"{name}: SHA-384 mismatch against BuildManifest.plist")
+        temporary.replace(destination)
+        return sha256, sha384
 
 
 def selected_identity(manifest: dict, variant: str) -> dict:
@@ -65,12 +96,12 @@ def manifest_entry(identity: dict, key: str) -> tuple[str, str]:
     info = entry.get("Info", {})
     path = info.get("Path")
     digest = entry.get("Digest")
-    if not isinstance(path, str) or not isinstance(digest, bytes):
+    if not isinstance(path, str) or not isinstance(digest, bytes) or len(digest) != 48:
         raise ExtractionError(f"manifest entry {key} is missing Path or Digest")
     return path, digest.hex()
 
 
-def trust_module(data: bytes, label: str) -> tuple[int, bytes]:
+def trust_module(data: bytes, label: str, expected_im4p_type: str | None = None) -> tuple[int, bytes]:
     if data[:1] == b"\x30":
         def der(blob: bytes, at: int) -> tuple[int, bytes, int]:
             if at + 2 > len(blob):
@@ -83,24 +114,42 @@ def trust_module(data: bytes, label: str) -> tuple[int, bytes]:
                 if length_bytes == 0 or at + length_bytes > len(blob):
                     raise ExtractionError(f"{label}: invalid DER length")
                 size = int.from_bytes(blob[at:at + length_bytes], "big")
+                if blob[at] == 0 or size < 0x80:
+                    raise ExtractionError(f"{label}: non-canonical DER length")
                 at += length_bytes
             end = at + size
             if end > len(blob):
                 raise ExtractionError(f"{label}: DER field exceeds input")
             return tag, blob[at:end], end
 
-        _, sequence, _ = der(data, 0)
+        if expected_im4p_type is None:
+            raise ExtractionError(f"{label}: IM4P type is not pinned")
+        tag, sequence, end = der(data, 0)
+        if tag != 0x30:
+            raise ExtractionError(f"{label}: expected DER sequence")
+        if end != len(data):
+            raise ExtractionError(f"{label}: trailing DER data")
         fields = []
         cursor = 0
         while cursor < len(sequence):
             tag, value, cursor = der(sequence, cursor)
             fields.append((tag, value))
-        if len(fields) < 4 or fields[0][1] != b"IM4P" or fields[3][0] != 4:
+        if (
+            len(fields) != 4
+            or fields[0] != (0x16, b"IM4P")
+            or fields[1] != (0x16, expected_im4p_type.encode("ascii"))
+        ):
             raise ExtractionError(f"{label}: not an IM4P trust module")
+        if fields[2][0] != 0x16 or fields[3][0] != 0x04:
+            raise ExtractionError(f"{label}: malformed IM4P trust module")
         data = fields[3][1]
+    elif expected_im4p_type is not None:
+        raise ExtractionError(f"{label}: expected IM4P type {expected_im4p_type}")
     if len(data) < 24:
         raise ExtractionError(f"{label}: trust module is truncated")
     version, _uuid, entries = TRUST_MODULE_HEADER.unpack_from(data)
+    if entries == 0:
+        raise ExtractionError(f"{label}: trust module is empty")
     if version != 2 or len(data) != 24 + entries * TRUST_ENTRY_SIZE:
         raise ExtractionError(f"{label}: expected exact version-2 trust module")
     previous = b""
@@ -113,11 +162,15 @@ def trust_module(data: bytes, label: str) -> tuple[int, bytes]:
 
 
 def bundle_trust_caches(static_path: Path, system_path: Path, output: Path) -> dict:
-    static_entries, static = trust_module(static_path.read_bytes(), "StaticTrustCache")
-    system_entries, system = trust_module(system_path.read_bytes(), "Cryptex1,SystemTrustCache")
+    static_entries, static = trust_module(
+        static_path.read_bytes(), "StaticTrustCache", "trst"
+    )
+    system_entries, system = trust_module(
+        system_path.read_bytes(), "Cryptex1,SystemTrustCache", "trcs"
+    )
     header_size = 12
     bundle = struct.pack("<III", 2, header_size, header_size + len(static)) + static + system
-    output.write_bytes(bundle)
+    atomic_write_bytes(output, bundle)
     return {
         "path": str(output),
         "sha256": hashlib.sha256(bundle).hexdigest(),
@@ -131,13 +184,21 @@ def bundle_trust_caches(static_path: Path, system_path: Path, output: Path) -> d
     }
 
 
-def validate_bundle(path: Path) -> dict:
-    data = path.read_bytes()
+def validate_bundle(
+    path: Path,
+    expected_bundle: bytes | None = None,
+    expected_count: int | None = None,
+    data: bytes | None = None,
+) -> dict:
+    if data is None:
+        data = path.read_bytes()
     if len(data) < 4:
         raise ExtractionError(f"{path}: trust bundle is truncated")
     count, = struct.unpack_from("<I", data)
     if not 1 <= count <= 128 or len(data) < 4 + count * 4:
         raise ExtractionError(f"{path}: invalid trust bundle header")
+    if expected_count is not None and count != expected_count:
+        raise ExtractionError(f"{path}: expected {expected_count} trust modules, found {count}")
     offsets = struct.unpack_from(f"<{count}I", data, 4)
     header_size = 4 + count * 4
     if offsets[0] != header_size or any(offset % 4 for offset in offsets):
@@ -156,6 +217,8 @@ def validate_bundle(path: Path) -> dict:
             "uuid": uuid.hex(),
             "entry_count": entries,
         })
+    if expected_bundle is not None and data != expected_bundle:
+        raise ExtractionError(f"{path}: trust bundle does not byte-for-byte match the original modules")
     return {
         "path": str(path),
         "sha256": hashlib.sha256(data).hexdigest(),
@@ -173,12 +236,18 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
     with zipfile.ZipFile(ipsw) as archive:
         manifest = plistlib.loads(archive.read("BuildManifest.plist"))
         identity = selected_identity(manifest, variant)
+        chip_id = int(identity["ApChipID"], 0)
+        board_id = int(identity["ApBoardID"], 0)
+        if (chip_id, board_id) != (0x8015, 2):
+            raise ExtractionError("unexpected d20ap chip or board ID")
         keys = {
             "OS": "OS.dmg",
             "Cryptex1,SystemOS": "Cryptex1,SystemOS.dmg",
             "StaticTrustCache": "StaticTrustCache.bin",
             "Cryptex1,SystemTrustCache": "Cryptex1,SystemTrustCache.bin",
-            "SystemVolume": "Cryptex1,SystemOS.root_hash",
+            "Cryptex1,AppTrustCache": "Cryptex1,AppTrustCache.bin",
+            "SystemVolume": "OS.root_hash",
+            "Cryptex1,SystemVolume": "Cryptex1,SystemOS.root_hash",
         }
         entries = []
         paths = {}
@@ -186,18 +255,17 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
             member, expected_sha384 = manifest_entry(identity, key)
             if member not in archive.namelist():
                 raise ExtractionError(f"IPSW is missing {member}")
-            actual_sha384 = sha384_member(archive, member)
-            if actual_sha384 != expected_sha384:
-                raise ExtractionError(f"{key}: SHA-384 mismatch against BuildManifest.plist")
             output = destination / filename
-            copy_member(archive, member, output)
+            sha256, actual_sha384 = save_verified_member(
+                archive, member, expected_sha384, output
+            )
             paths[key] = str(output)
             entries.append({
                 "name": key,
                 "member": member,
                 "path": str(output),
                 "bytes": output.stat().st_size,
-                "sha256": sha256_file(output),
+                "sha256": sha256,
                 "sha384": actual_sha384,
                 "manifest_sha384": expected_sha384,
                 "sha384_match": True,
@@ -208,13 +276,47 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
         Path(paths["Cryptex1,SystemTrustCache"]),
         destination / "ValidTrustCaches.bin",
     )
+    selected_bundle = destination / "ValidTrustCaches.bin"
     supplied = None
     if supplied_trustcache is not None:
-        supplied = validate_bundle(supplied_trustcache)
+        _, static = trust_module(
+            Path(paths["StaticTrustCache"]).read_bytes(), "StaticTrustCache", "trst"
+        )
+        _, system = trust_module(
+            Path(paths["Cryptex1,SystemTrustCache"]).read_bytes(),
+            "Cryptex1,SystemTrustCache",
+            "trcs",
+        )
+        _, app = trust_module(
+            Path(paths["Cryptex1,AppTrustCache"]).read_bytes(),
+            "Cryptex1,AppTrustCache",
+            "trca",
+        )
+        header_size = 16
+        expected_bundle = (
+            struct.pack(
+                "<IIII",
+                3,
+                header_size,
+                header_size + len(static),
+                header_size + len(static) + len(system),
+            )
+            + static
+            + system
+            + app
+        )
+        supplied_data = supplied_trustcache.read_bytes()
+        supplied = validate_bundle(
+            supplied_trustcache,
+            expected_bundle,
+            expected_count=3,
+            data=supplied_data,
+        )
         supplied_output = destination / "ValidTrustCaches-supplied.bin"
-        supplied_output.write_bytes(supplied_trustcache.read_bytes())
+        atomic_write_bytes(supplied_output, supplied_data)
         supplied["path"] = str(supplied_output)
         supplied["selected_for_merge"] = True
+        selected_bundle = supplied_output
     report = {
         "report": "20H392 offline IPSW closure",
         "ipsw": {
@@ -224,6 +326,8 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
             "product_version": manifest["ProductVersion"],
             "product_build_version": manifest["ProductBuildVersion"],
             "device_class": identity["Info"]["DeviceClass"],
+            "chip_id": chip_id,
+            "board_id": board_id,
             "variant": identity["Info"]["Variant"],
         },
         "entries": entries,
@@ -233,13 +337,13 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
             "os_volume": str(destination / "OS.dmg"),
             "system_cryptex_volume": str(destination / "Cryptex1,SystemOS.dmg"),
             "dyld_shared_cache_location": "Cryptex1,SystemOS.dmg/System/Library/Caches/com.apple.dyld",
-            "trust_cache_bundle": str(destination / "ValidTrustCaches.bin"),
+            "trust_cache_bundle": str(selected_bundle),
             "native_launchd_pid1": "not executed; offline extraction only",
             "real_device_written": False,
         },
     }
     report_path = destination / "closure-report.json"
-    report_path.write_text(json.dumps(report, indent=2) + "\n")
+    atomic_write_bytes(report_path, (json.dumps(report, indent=2) + "\n").encode())
     return report
 
 

@@ -73,6 +73,8 @@ def prepare(source_os: Path, output: Path) -> dict:
         for name in ("keybags", "mobile/tmp", "tmp", "run"):
             (target / name).mkdir(parents=True, exist_ok=True)
         os.chmod(target / "tmp", 0o1777)
+        migration = target / "mobile/Library/Preferences/com.apple.migration.plist"
+        preferences = plistlib.loads(migration.read_bytes()) if migration.is_file() else {}
     finally:
         subprocess.run(["hdiutil", "detach", device], check=True)
         temporary_mount.cleanup()
@@ -89,7 +91,7 @@ def prepare(source_os: Path, output: Path) -> dict:
         "source_regular_files": files,
         "source_regular_bytes": bytes_copied,
         "guest_mutable": True,
-        "last_system_version": "20H392",
+        "last_system_version": preferences.get("LastSystemVersion"),
         "native_launchd_pid1_verified": False,
         "real_device_written": False,
     }
