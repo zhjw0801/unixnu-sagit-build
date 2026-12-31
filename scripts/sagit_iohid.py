@@ -116,9 +116,11 @@ def adapt_touch_service(source, work):
     return output
 
 
-def compile_stack(feed, driver, work, *, with_family, pair_only=False, event_probe=None):
-    if event_probe and (not with_family or pair_only):
-        raise ValueError("the event probe requires the full source stack")
+def compile_stack(feed, driver, work, *, with_family, pair_only=False, event_probe=None,
+                  with_events=False):
+    events = with_events or bool(event_probe)
+    if events and (not with_family or pair_only):
+        raise ValueError("the event layer requires the full source stack")
     sdk = Path(subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip())
     sdk_headers = sdk / "System/Library/Frameworks/Kernel.framework/Versions/A/Headers"
     types = ["IOHIDDevice"]
@@ -135,7 +137,7 @@ def compile_stack(feed, driver, work, *, with_family, pair_only=False, event_pro
     objects = []
     if with_family:
         flags += ("-include", str(driver.with_name("SagitHIDKeys.h")), "-DSAGIT_SOURCE_IOHID=1")
-    if event_probe:
+    if events:
         flags += ("-DSAGIT_SOURCE_EVENTS=1",)
         includes += (driver.parent,)
     if with_family and not pair_only:
@@ -151,13 +153,15 @@ def compile_stack(feed, driver, work, *, with_family, pair_only=False, event_pro
         obj = work / "IOHIDInterface.iig.o"
         compile_object(record, work / "IOHIDInterface.iig.cpp", obj, includes=includes, flags=flags)
         objects.append(obj)
-        if event_probe:
+        if events:
             sources = [
                 family / "IOHIDEvent.cpp", family / "IOHIDEventServiceQueue.cpp",
                 family / "IOHIDEventServiceUserClient.cpp", work / "IOHIDEventService.iig.cpp",
                 adapt_touch_service(family / "IOHIDEventService.cpp", work),
-                driver.with_name("SagitTouchEventService.cpp"), event_probe,
+                driver.with_name("SagitTouchEventService.cpp"), driver.with_name("SagitTouchObserver.cpp"),
             ]
+            if event_probe:
+                sources.append(event_probe)
             for src in sources:
                 obj = work / src.with_suffix(".o").name
                 compile_object(record, src, obj, includes=includes, flags=flags)

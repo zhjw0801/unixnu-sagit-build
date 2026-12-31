@@ -2,8 +2,10 @@
 """Bind a RAM-root candidate to XNU's final link outputs before publishing it."""
 
 import argparse
+from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -23,22 +25,38 @@ def record_link(build, manifest, series):
     link_args = shlex.split(archives.read_text())
     files = (objects / "link.filelist").read_text().splitlines()
     symbols = subprocess.check_output(["xcrun", "nm", "-gU", "-j", native], text=True).splitlines()
+    symbol_counts = Counter(symbols)
+    for symbol in ("_sagit_vm_event_checkpoint", "_sagit_vm_start_events"):
+        if symbol_counts[symbol]:
+            raise ValueError(f"{native}: forbidden EventProbe symbol {symbol}")
+    if any(Path(item).name == "EventProbe.o" for item in files):
+        raise ValueError(f"{native}: forbidden EventProbe.o in link.filelist")
     required = ["_mockfs_vfsops", "_mockfs_vnodeop_opv_desc", "_sagit_hfs_register"]
     probes = manifest["include_probes"]
     if probes:
         required += ["__ZTV16SagitUFSReadOnly", "_sagit_hid_publish_frame"]
     hid_parser = "0062-sagit-hid-parser.patch" in manifest["patch_provenance"]
     source_hid = "0063-sagit-source-iohid.patch" in manifest["patch_provenance"]
+    source_events_value = os.environ.get("SAGIT_SOURCE_EVENTS", "0")
+    if source_events_value not in ("0", "1"):
+        raise ValueError("SAGIT_SOURCE_EVENTS must be 0 or 1")
+    source_events = source_events_value == "1"
+    if source_events and (not source_hid or not hid_parser):
+        raise ValueError("source events require source HID and its parser")
     if source_hid:
         required += ["_sagit_digitizer_begin", "_sagit_digitizer_submit", "_sagit_digitizer_end",
                      "_sagit_digitizer_ready", "__ZTV14SagitDigitizer", "__ZTV11IOHIDDevice",
                      "__ZTV14IOHIDInterface", "__ZN11IOHIDDevice10gMetaClassE",
                      "__ZN11IOHIDDevice12handleReportEP18IOMemoryDescriptor15IOHIDReportTypej"]
+    if source_events:
+        required += ["__ZTV10IOHIDEvent", "__ZTV17IOHIDEventService",
+                     "__ZTV22SagitTouchEventService", "_sagit_touch_observer_open",
+                     "_sagit_touch_observer_close"]
     if hid_parser:
         required += ["_HIDOpenReportDescriptor", "_HIDGetUsageValue", "_HIDGetButtonsOnPage",
                      "_sagit_hid_parser_open", "_sagit_hid_parser_read", "_sagit_hid_parser_close"]
     for symbol in required:
-        if symbols.count(symbol) != 1:
+        if symbol_counts[symbol] != 1:
             raise ValueError(f"{native}: expected one definition of {symbol}")
     media_count = sum(Path(item).name == "SagitUFSReadOnly.cpo" for item in files)
     if media_count != int(probes):
@@ -69,14 +87,34 @@ def record_link(build, manifest, series):
     if source_hid != provenance.get("libSagitIOHID.a", {}).get("force_load", False):
         raise ValueError(f"{archives}: source HID archive and selected patches disagree")
     if source_hid:
+        base = tree / "build/sagit-hid"
+        archive = tree / provenance["libSagitIOHID.a"]["path"]
+        archive_members = {
+            Path(item).name for item in subprocess.check_output(
+                ["xcrun", "ar", "t", archive], text=True
+            ).splitlines()
+        }
+        if "EventProbe.o" in archive_members:
+            raise ValueError(f"{archive}: forbidden EventProbe.o")
         evidence = json.loads((tree / "build/sagit-hid/source-link.json").read_text())
         plan = json.loads((build / "kernel/kernel.json").read_text())
         if "com.apple.iokit.IOHIDFamily" in plan["components"]:
             raise ValueError("duplicate source and binary IOHIDFamily providers")
+        if source_events:
+            event_objects = (
+                "IOHIDEvent.o", "IOHIDEventService.o", "IOHIDEventService.iig.o",
+                "IOHIDEventServiceUserClient.o", "IOHIDEventServiceQueue.o",
+                "SagitTouchEventService.o", "SagitTouchObserver.o",
+            )
+            missing_evidence = sorted(set(event_objects) - set(evidence["objects"]))
+            missing_members = sorted(set(event_objects) - set(archive_members))
+            if missing_evidence or missing_members:
+                raise ValueError("source HID event objects are incomplete")
+        if "EventProbe.o" in evidence["objects"]:
+            raise ValueError("source HID evidence includes EventProbe.o")
         imports = evidence["iohid_device_imports"]
         if len(set(imports)) != 54 or evidence["missing"] or set(imports) - set(symbols):
             raise ValueError("unresolved IOHIDDevice imports in linked kernel")
-        base = tree / "build/sagit-hid"
         abi_path = base / "source-abi.json"
         abi = json.loads(abi_path.read_text())
         checked = abi["source_crosscheck"]
@@ -91,7 +129,8 @@ def record_link(build, manifest, series):
         manifest["hid_parser"] = {
             "source": "apple-oss-distributions/IOHIDFamily",
             "revision": (tree / "build/sagit-hid/source-revision").read_text().strip(),
-            "sink": "IOHIDInterface" if source_hid else "diagnostic",
+            "sink": ("IOHIDEventService" if source_events else
+                     "IOHIDInterface" if source_hid else "diagnostic"),
         }
     for archive in ("libSourceStorage.a", "libRamBlock.a", "libHfsSource.a", "libmockfs_fixture.a"):
         if not provenance.get(archive, {}).get("force_load"):

@@ -38,6 +38,12 @@ def main():
                 feed / "IOHIDFamily", XNU / "osfmk")
     sources = [parser / f"{name}.c" for name in SOURCES]
     native = os.environ.get("SAGIT_SOURCE_IOHID") == "1"
+    source_events = os.environ.get("SAGIT_SOURCE_EVENTS", "0")
+    if source_events not in ("0", "1"):
+        raise ValueError("SAGIT_SOURCE_EVENTS must be 0 or 1")
+    with_events = source_events == "1"
+    if with_events and not native:
+        raise ValueError("SAGIT_SOURCE_EVENTS=1 requires SAGIT_SOURCE_IOHID=1")
     if native:
         sources.extend(parser / name for name in (
             "HIDGetButtonCaps.c", "HIDGetValueCaps.c", "HIDUsageInRange.c",
@@ -56,7 +62,8 @@ def main():
         driver = Path(os.environ["SAGIT_IOHID_DRIVER"]).resolve(strict=True)
         with tempfile.TemporaryDirectory(dir=out) as scratch:
             work = Path(scratch)
-            units, _ = compile_stack(feed, driver, work, with_family=True)
+            units, _ = compile_stack(feed, driver, work, with_family=True,
+                                     with_events=with_events)
             report = check_source_pair(units, work)
             create_archive(out / "libSagitIOHID.a", units)
             for name in ("source-link.json", "SagitHID.partial.o", "IOHIDDevice.o", "SagitDigitizer.o"):

@@ -9,7 +9,7 @@
 #include <IOKit/IOLib.h>
 #include <libkern/libkern.h>
 #ifdef SAGIT_SOURCE_EVENTS
-#include "SagitTouchEventService.h"
+#include "SagitTouchObserver.h"
 #endif
 static_assert(sizeof(IOHIDDevice) == 0xd0, "20H392 IOHIDDevice layout");
 static_assert(sizeof(IOHIDInterface) == 0x108, "20H392 IOHIDInterface layout");
@@ -243,7 +243,7 @@ receiveReport(OSObject *target, AbsoluteTime timestamp, IOMemoryDescriptor *repo
         return;
     }
 #ifdef SAGIT_SOURCE_EVENTS
-    if (!s->client->submit(timestamp, s->report)) {
+    if (!s->client->submit(timestamp, s->report) || !sagit_touch_observe(timestamp, s->report)) {
         return;
     }
 #endif
@@ -279,6 +279,7 @@ sagit_digitizer_end(void)
     if (session.client) {
         session.interface->close(session.client);
 #ifdef SAGIT_SOURCE_EVENTS
+        sagit_touch_observer_close();
         session.client->terminate(kIOServiceSynchronous);
 #else
         session.client->stop(session.interface);
@@ -307,6 +308,11 @@ openClient(IOHIDInterface *nub)
     bool started = client->start(nub);
     if (started && nub->open(client, 0, receiveReport, &session)) {
         session.client = client;
+#ifdef SAGIT_SOURCE_EVENTS
+        if (!sagit_touch_observer_open(client)) {
+            return false;
+        }
+#endif
         return true;
     }
 #ifdef SAGIT_SOURCE_EVENTS

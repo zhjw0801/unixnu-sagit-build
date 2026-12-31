@@ -24,6 +24,7 @@ SAGIT_FB_SAMPLE="${SAGIT_FB_SAMPLE:-0}"
 SAGIT_TOUCH_CONFIGURE="${SAGIT_TOUCH_CONFIGURE:-0}"
 SAGIT_IOHID_SOURCE="${SAGIT_IOHID_SOURCE:-}"
 export SAGIT_SOURCE_IOHID="${SAGIT_SOURCE_IOHID:-0}"
+export SAGIT_SOURCE_EVENTS="${SAGIT_SOURCE_EVENTS:-0}"
 PINNED_STOCK_KERNELCACHE_SHA256=ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71
 PINNED_20H392_IPSW_URL=https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw
 PINNED_20H392_IPSW_SHA256=601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b
@@ -124,6 +125,16 @@ case "$SAGIT_SOURCE_IOHID" in
     export SAGIT_IOHID_DRIVER="$ROOT/drivers/SagitDigitizer.cpp"
     ;;
   *) echo "SAGIT_SOURCE_IOHID must be 0 or 1" >&2; exit 2 ;;
+esac
+case "$SAGIT_SOURCE_EVENTS" in
+  0) ;;
+  1)
+    if [ "$SAGIT_SOURCE_IOHID" != 1 ] || [ "$STAGE1B_RAMROOT" != 1 ]; then
+      echo "SAGIT_SOURCE_EVENTS=1 requires SAGIT_SOURCE_IOHID=1 and STAGE1B_RAMROOT=1" >&2
+      exit 2
+    fi
+    ;;
+  *) echo "SAGIT_SOURCE_EVENTS must be 0 or 1" >&2; exit 2 ;;
 esac
 if [ -n "$SAGIT_IOHID_SOURCE" ]; then
   if [ "$STAGE1B_RAMROOT" != 1 ] || [ "$SAGIT_HID_PUBLISH" != 1 ]; then
