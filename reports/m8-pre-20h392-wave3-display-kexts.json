@@ -1,0 +1,588 @@
+{
+  "build": "20H392",
+  "bundles": {
+    "com.apple.driver.AppleAudioClockLibs": {
+      "CFBundleExecutable": "AppleAudioClockLibs",
+      "CFBundleIdentifier": "com.apple.driver.AppleAudioClockLibs",
+      "CFBundleVersion": "240.1",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.kpi.bsd": "8.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0",
+        "com.apple.kpi.unsupported": "8.0"
+      },
+      "payload_delta_bytes": 4060,
+      "stock": {
+        "header_file_offset": 10787328,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "d2900baf4a3f3f34a7142bfe10fc7bd3",
+        "payload_file_bytes": 4060,
+        "prelink_executable_size_bytes": 2012,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 240,
+            "file_offset": 46000768,
+            "vm_bytes": 240
+          },
+          "__DATA_CONST": {
+            "file_bytes": 56,
+            "file_offset": 43068672,
+            "vm_bytes": 56
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 2012,
+            "file_offset": 10787328,
+            "vm_bytes": 2012
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 1752,
+            "file_offset": 22007808,
+            "sha256": "08691c01770dc122f1923ece70d313e4134e286368650f0c5e921a638aa1f39f",
+            "vm_bytes": 1752
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.driver.AppleIISController": {
+      "CFBundleExecutable": "AppleIISController",
+      "CFBundleIdentifier": "com.apple.driver.AppleIISController",
+      "CFBundleVersion": "240.1",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.driver.AppleARMPlatform": "1.0.0",
+        "com.apple.kpi.bsd": "8.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0",
+        "com.apple.kpi.private": "8.0",
+        "com.apple.kpi.unsupported": "8.0"
+      },
+      "payload_delta_bytes": 32682,
+      "stock": {
+        "header_file_offset": 10814400,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "c23bc78916ab343bac467a27c8309eec",
+        "payload_file_bytes": 32682,
+        "prelink_executable_size_bytes": 3910,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 664,
+            "file_offset": 46001664,
+            "vm_bytes": 664
+          },
+          "__DATA_CONST": {
+            "file_bytes": 7464,
+            "file_offset": 43073472,
+            "vm_bytes": 7464
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 3910,
+            "file_offset": 10814400,
+            "vm_bytes": 3910
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 20644,
+            "file_offset": 22052864,
+            "sha256": "a54082498f49572979bee23886dc3bb3884d1a3f7f83f95a5e6e6152cb1b1681",
+            "vm_bytes": 20644
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.driver.AppleM2ScalerCSCDriver": {
+      "CFBundleExecutable": "AppleM2ScalerCSC",
+      "CFBundleIdentifier": "com.apple.driver.AppleM2ScalerCSCDriver",
+      "CFBundleVersion": "265.0.0",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.driver.AppleARMPlatform": "1.0.0",
+        "com.apple.driver.IODARTFamily": "1.0",
+        "com.apple.iokit.IOSurface": "52.7.0",
+        "com.apple.kpi.bsd": "8.4.1",
+        "com.apple.kpi.iokit": "8.4.1",
+        "com.apple.kpi.libkern": "8.4.1",
+        "com.apple.kpi.mach": "8.4.1",
+        "com.apple.kpi.private": "8.0.0b1",
+        "com.apple.kpi.unsupported": "8.0"
+      },
+      "payload_delta_bytes": 837819,
+      "stock": {
+        "header_file_offset": 11235136,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "0e53fedcf1343b5ca8c331c36ce31e63",
+        "payload_file_bytes": 837819,
+        "prelink_executable_size_bytes": 215010,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 113697,
+            "file_offset": 46027520,
+            "vm_bytes": 113697
+          },
+          "__DATA_CONST": {
+            "file_bytes": 110224,
+            "file_offset": 43490944,
+            "vm_bytes": 110224
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 215010,
+            "file_offset": 11235136,
+            "vm_bytes": 215010
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 398888,
+            "file_offset": 24006656,
+            "sha256": "fef0f22906d4c56134caa0d505e914f3335a173c5e6e00571735c455308503dc",
+            "vm_bytes": 398888
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.driver.IODARTFamily": {
+      "CFBundleExecutable": "IODARTFamily",
+      "CFBundleIdentifier": "com.apple.driver.IODARTFamily",
+      "CFBundleVersion": "1",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.driver.AppleARMPlatform": "1.0.0",
+        "com.apple.kpi.bsd": "8.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0",
+        "com.apple.kpi.private": "8.0"
+      },
+      "payload_delta_bytes": 89739,
+      "stock": {
+        "header_file_offset": 11225408,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "29939e3132553f7d9ff6b14af4b48f49",
+        "payload_file_bytes": 89739,
+        "prelink_executable_size_bytes": 9715,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 576,
+            "file_offset": 46026944,
+            "vm_bytes": 576
+          },
+          "__DATA_CONST": {
+            "file_bytes": 12752,
+            "file_offset": 43478144,
+            "vm_bytes": 12752
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 9715,
+            "file_offset": 11225408,
+            "vm_bytes": 9715
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 66696,
+            "file_offset": 23937024,
+            "sha256": "79b47099ea34e527e8901c7444e606996f23b31b89db7d6b974a2f92de56838b",
+            "vm_bytes": 66696
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.iokit.IOAVFamily": {
+      "CFBundleExecutable": "IOAVFamily",
+      "CFBundleIdentifier": "com.apple.iokit.IOAVFamily",
+      "CFBundleVersion": "1.0.0",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.driver.AppleARMPlatform": "1.0.0",
+        "com.apple.driver.AppleAudioClockLibs": "1.0",
+        "com.apple.driver.AppleIISController": "1.0.0",
+        "com.apple.iokit.IOAudio2Family": "1.0",
+        "com.apple.iokit.IOCECFamily": "1.0",
+        "com.apple.iokit.IOHDCPFamily": "1.0.0",
+        "com.apple.kec.Libm": "1.0",
+        "com.apple.kpi.bsd": "8.0.0b2",
+        "com.apple.kpi.iokit": "8.0.0b2",
+        "com.apple.kpi.libkern": "8.0.0b2",
+        "com.apple.kpi.mach": "8.0.0b2",
+        "com.apple.kpi.private": "8.0.0",
+        "com.apple.kpi.unsupported": "8.0.0b2"
+      },
+      "payload_delta_bytes": 620833,
+      "stock": {
+        "header_file_offset": 11514880,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "e6298f6a7e063aad88b5c8c2713e4f19",
+        "payload_file_bytes": 620833,
+        "prelink_executable_size_bytes": 144461,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 2792,
+            "file_offset": 46143936,
+            "vm_bytes": 2792
+          },
+          "__DATA_CONST": {
+            "file_bytes": 92000,
+            "file_offset": 43628288,
+            "vm_bytes": 92000
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 144461,
+            "file_offset": 11514880,
+            "vm_bytes": 144461
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 381580,
+            "file_offset": 24539136,
+            "sha256": "c96355deebe289e084b624a59e361325f14947ec6a4962084597e8c1df8b4b41",
+            "vm_bytes": 381580
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.iokit.IOAudio2Family": {
+      "CFBundleExecutable": "IOAudio2Family",
+      "CFBundleIdentifier": "com.apple.iokit.IOAudio2Family",
+      "CFBundleVersion": "1.0",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.kpi.bsd": "8.0",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0"
+      },
+      "payload_delta_bytes": 24068,
+      "stock": {
+        "header_file_offset": 10818368,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "96e244bfd51a3eba98249ce178919d49",
+        "payload_file_bytes": 24068,
+        "prelink_executable_size_bytes": 3048,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 296,
+            "file_offset": 46002368,
+            "vm_bytes": 296
+          },
+          "__DATA_CONST": {
+            "file_bytes": 3936,
+            "file_offset": 43080960,
+            "vm_bytes": 3936
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 3048,
+            "file_offset": 10818368,
+            "vm_bytes": 3048
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 16788,
+            "file_offset": 22077440,
+            "sha256": "ba2c1b1770f35c7efd045ecab0dddf061d90eb8628070515772d1129f715a60a",
+            "vm_bytes": 16788
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.iokit.IOCECFamily": {
+      "CFBundleExecutable": "IOCECFamily",
+      "CFBundleIdentifier": "com.apple.iokit.IOCECFamily",
+      "CFBundleVersion": "1",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.kpi.iokit": "14.0",
+        "com.apple.kpi.libkern": "14.0"
+      },
+      "payload_delta_bytes": 14527,
+      "stock": {
+        "header_file_offset": 11512448,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "8e3f69651cae314d9c202fe3d56b7b37",
+        "payload_file_bytes": 14527,
+        "prelink_executable_size_bytes": 2411,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 336,
+            "file_offset": 46143552,
+            "vm_bytes": 336
+          },
+          "__DATA_CONST": {
+            "file_bytes": 5416,
+            "file_offset": 43622848,
+            "vm_bytes": 5416
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 2411,
+            "file_offset": 11512448,
+            "vm_bytes": 2411
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 6364,
+            "file_offset": 24530944,
+            "sha256": "16ca47bb6adc0bb90e95a8a938284a9dde50e6501462fb99ba38b902ed4107a9",
+            "vm_bytes": 6364
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.iokit.IOHDCPFamily": {
+      "CFBundleExecutable": "IOHDCPFamily",
+      "CFBundleIdentifier": "com.apple.iokit.IOHDCPFamily",
+      "CFBundleVersion": "1.0.0",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.kpi.iokit": "8.0.0b2",
+        "com.apple.kpi.libkern": "8.0.0b2",
+        "com.apple.kpi.mach": "8.0.0b2"
+      },
+      "payload_delta_bytes": 82218,
+      "stock": {
+        "header_file_offset": 11462080,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "eb8e793961453df28d6b8f22c6cdeec2",
+        "payload_file_bytes": 82218,
+        "prelink_executable_size_bytes": 24526,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 580,
+            "file_offset": 46142656,
+            "vm_bytes": 580
+          },
+          "__DATA_CONST": {
+            "file_bytes": 8664,
+            "file_offset": 43614144,
+            "vm_bytes": 8664
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 24526,
+            "file_offset": 11462080,
+            "vm_bytes": 24526
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 48448,
+            "file_offset": 24465408,
+            "sha256": "bfd1c43928b27ea4d825378c12b9230310ec14b63c1a7dbe6263bcb2a1581774",
+            "vm_bytes": 48448
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.iokit.IOMobileGraphicsFamily": {
+      "CFBundleExecutable": "IOMobileGraphicsFamily",
+      "CFBundleIdentifier": "com.apple.iokit.IOMobileGraphicsFamily",
+      "CFBundleVersion": "343.0.0",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.driver.AppleARMPlatform": "1.0.0",
+        "com.apple.driver.AppleM2ScalerCSCDriver": "1.0.0",
+        "com.apple.driver.AppleMobileFileIntegrity": "1.0.1",
+        "com.apple.iokit.IOAVFamily": "1.0.0",
+        "com.apple.iokit.IOSurface": "52.7.0",
+        "com.apple.kpi.bsd": "8.4.1",
+        "com.apple.kpi.iokit": "8.0",
+        "com.apple.kpi.libkern": "8.0",
+        "com.apple.kpi.mach": "8.0",
+        "com.apple.kpi.private": "10.0.0d3",
+        "com.apple.kpi.unsupported": "8.0"
+      },
+      "payload_delta_bytes": 400468,
+      "stock": {
+        "header_file_offset": 11661760,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "a05e0f93dad8350c9fd873f5a2695992",
+        "payload_file_bytes": 400468,
+        "prelink_executable_size_bytes": 33656,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 127688,
+            "file_offset": 46147136,
+            "vm_bytes": 127688
+          },
+          "__DATA_CONST": {
+            "file_bytes": 24784,
+            "file_offset": 43725312,
+            "vm_bytes": 24784
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 33656,
+            "file_offset": 11661760,
+            "vm_bytes": 33656
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 214340,
+            "file_offset": 24940544,
+            "sha256": "577c06fe579d02a649587409301acc768040e6e3dd4a780beacb36b512251fed",
+            "vm_bytes": 214340
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    },
+    "com.apple.iokit.IOSurface": {
+      "CFBundleExecutable": "IOSurface",
+      "CFBundleIdentifier": "com.apple.iokit.IOSurface",
+      "CFBundleVersion": "336.60.1",
+      "OSBundleIsKernelComponent": null,
+      "OSBundleLibraries": {
+        "com.apple.kpi.bsd": "9.0.0b1",
+        "com.apple.kpi.iokit": "9.0.0b1",
+        "com.apple.kpi.libkern": "9.0.0b1",
+        "com.apple.kpi.mach": "9.0.0b1",
+        "com.apple.kpi.private": "9.0.0b1",
+        "com.apple.kpi.unsupported": "9.0.0b1"
+      },
+      "payload_delta_bytes": 191857,
+      "stock": {
+        "header_file_offset": 11070080,
+        "lc_symtab_symbol_count": 0,
+        "lc_uuid": "be685fca174534bfa9305c1a52b27e32",
+        "payload_file_bytes": 191857,
+        "prelink_executable_size_bytes": 23045,
+        "segments": {
+          "__DATA": {
+            "file_bytes": 1376,
+            "file_offset": 46016128,
+            "vm_bytes": 1376
+          },
+          "__DATA_CONST": {
+            "file_bytes": 21832,
+            "file_offset": 43307904,
+            "vm_bytes": 21832
+          },
+          "__LINKEDIT": {
+            "file_bytes": 0,
+            "file_offset": null,
+            "vm_bytes": 0
+          },
+          "__TEXT": {
+            "file_bytes": 23045,
+            "file_offset": 11070080,
+            "vm_bytes": 23045
+          },
+          "__TEXT_EXEC": {
+            "file_bytes": 145604,
+            "file_offset": 23175168,
+            "sha256": "d5ad97634041d999377b0258defe8a726391d290e5c04a1421539d8fc8e24950",
+            "vm_bytes": 145604
+          }
+        },
+        "text_exec_status": "present"
+      },
+      "wave2": null
+    }
+  },
+  "dependencies_outside_wave2_and_the_ten_bundles": [],
+  "inputs": {
+    "stock_kernelcache": {
+      "path": "../artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed",
+      "sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71"
+    },
+    "wave2_kernel": {
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-owner-root-20H392/wave2/kernel.macho",
+      "sha256": "f507976e00a3b9bbe1f0c0927502c995bc7aeae37da59afb260eb2f5e98afe81"
+    }
+  },
+  "schema_version": 1,
+  "size_basis": "Sum of embedded LC_SEGMENT_64 file-backed byte counts for the ten bundles, less the same bundles' file-backed bytes in Wave 2. Excludes image layout padding and prelink XML. _PrelinkExecutableSize is reported separately and measures __TEXT.",
+  "totals": {
+    "prelink_executable_size_delta_bytes": 461794,
+    "stock_payload_file_bytes": 2298271,
+    "wave2_payload_file_bytes": 0,
+    "wave3_payload_delta_bytes": 2298271
+  },
+  "wave2_dependency_providers": {
+    "com.apple.driver.AppleARMPlatform": {
+      "CFBundleVersion": "1.0.2",
+      "prelink_executable_size_bytes": 60813
+    },
+    "com.apple.driver.AppleMobileFileIntegrity": {
+      "CFBundleVersion": "1.0.5",
+      "prelink_executable_size_bytes": 43481
+    },
+    "com.apple.kec.Libm": {
+      "CFBundleVersion": "1",
+      "prelink_executable_size_bytes": 25736
+    },
+    "com.apple.kpi.bsd": {
+      "CFBundleVersion": "22.6.0",
+      "prelink_executable_size_bytes": 31864
+    },
+    "com.apple.kpi.iokit": {
+      "CFBundleVersion": "22.6.0",
+      "prelink_executable_size_bytes": 132620
+    },
+    "com.apple.kpi.libkern": {
+      "CFBundleVersion": "22.6.0",
+      "prelink_executable_size_bytes": 42732
+    },
+    "com.apple.kpi.mach": {
+      "CFBundleVersion": "22.6.0",
+      "prelink_executable_size_bytes": 7056
+    },
+    "com.apple.kpi.private": {
+      "CFBundleVersion": "22.6.0",
+      "prelink_executable_size_bytes": 73992
+    },
+    "com.apple.kpi.unsupported": {
+      "CFBundleVersion": "22.6.0",
+      "prelink_executable_size_bytes": 12728
+    }
+  }
+}
