@@ -6,7 +6,7 @@ The host built and read back two APFS disk images in a single SHNGROOT v1 file. 
 
 The source is the d20ap Customer Upgrade Install identity in iPhone10,1 build 20H392. The IPSW SHA-256 is `601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b`. The device class, chip ID `0x8015` and board ID `0x02` come from BuildManifest.plist.
 
-The extractor checks eight SHA-384 digests. OS and Cryptex1,SystemOS provide the two disks. SystemVolume supplies OS.root_hash and Cryptex1,SystemVolume supplies Cryptex1,SystemOS.root_hash. Ap,SystemVolumeCanonicalMetadata supplies the original 21,908,239-byte OS.mtree. The remaining members supply the static, System and App trust caches. The selected bundle matches those three modules byte for byte, in that order. It contains 2,754 + 61 + 30 entries. The two-module bundle is also validated. The separate AppOS disk is outside this six-executable audit.
+The extractor checks ten SHA-384 digests. OS and Cryptex1,SystemOS provide the two SHNGROOT disks. The separate Cryptex1,AppOS image supplies Safari and other launch services for host inspection. SystemVolume, Cryptex1,SystemVolume and Cryptex1,AppVolume supply their respective root-hash files. Ap,SystemVolumeCanonicalMetadata supplies the original 21,908,239-byte OS.mtree. The remaining members supply the static, System and App trust caches. The selected bundle matches those three modules byte for byte, in that order. It contains 2,754 + 61 + 30 entries. The two-module bundle is also validated.
 
 | Window | Offset in bytes | Decoded bytes | APFS UUID |
 | --- | ---: | ---: | --- |
@@ -55,6 +55,40 @@ python3 -B "$W/scripts/check-stage3-closure.py" --target-wave 2 --strict \
 
 The audit exits successfully when it can produce the report. Inspect `status` and the individual codesign results for acceptance. Complete file inventories stay on the external volume.
 
+## Audit the signed launchd service list
+
+Use the OS and SystemOS mounts above. Attach AppOS read-only and set
+`APP_MOUNT` to its mount point. Run the audit with all three original trust
+modules. The six-program results keep their original scope.
+
+```sh
+hdiutil attach -readonly -nobrowse "$D/Cryptex1,AppOS.dmg"
+python3 -B tools/audit-20h392-userspace-closure.py \
+  --os-root "$OS_MOUNT" --system-cryptex-root "$SYS_MOUNT" \
+  --app-cryptex-root "$APP_MOUNT" --trust-cache "$D/ValidTrustCaches-supplied.bin" \
+  --report "$D/launch-services.json"
+python3 -B tools/test-20h392-launch-services.py
+```
+
+The [service inventory](../reports/m7-launch-services-20h392.json) keys
+jobs by plist path because 532 records share 530 distinct labels. It checks
+each original plist against the signed cache, resolves the two Cryptex
+prefixes inside their own mounts, and inspects each unique executable once.
+AppOS has eight universal service binaries. The reader selects ordinary
+arm64 for both the CDHash and Mach-O dependencies. It also runs full
+`codesign --verify` on the original program.
+
+The three volumes supply 520 of 524 program paths. All 520 selected
+CDHashes occur in their original trust modules. macOS rejected 38 resource
+envelopes and one Info.plist. The shared cache lacks the required
+FusionPluginKit dependency of fusiond. Three original plists differ from
+cached entries in bundle metadata. The full audit counts 480 programs and
+485 jobs passing every applicable check. Inspect
+`launch_services.status.all_service_static_checks_passed` and
+`launch_services.failures` for the overall result and per-path diagnostics.
+These counts include disabled and hardware-dependent jobs. Runtime service
+selection and PID 1 execution require separate evidence.
+
 ## What the Wave 2 build establishes
 
 1. A first prelink against the pinned 20H392 kernelcache supplies measured storage bindings. The original Stage 2 native kernel contains 11 duplicate IOStorageFamily classes with the Wave 2 roots.
@@ -77,6 +111,11 @@ The checker verifies the two DMGs and three metadata files against their pinned 
 The [recorded audit](../reports/m7-volume-seals-20h392.json) returned 3. The OS restore volume was unsealed. SystemOS passed its internal check, and the checker reported an IMG4 decoding error for the supplied SystemOS root-hash file. Both volumes had zero snapshots. These observations describe the restore images mounted on the Mac. The guest still needs an authenticated root before launching the original PID 1.
 
 ## Owner-root volume policy (A13)
+
+Apple root authentication failed with error 80 in the recorded run.
+The development kernel allowed the owner policy to override that failure.
+The trace ended at the init loader entry. Execution of the original
+launchd still requires separate evidence.
 
 `tools/qemu-20h392/owner_root_policies.py` signs one VROOT v1 manifest per original window with the persistent owner key pinned in `owner_root_modulus.hex` and verifies every block through the compiled C provider. `tools/qemu-20h392/build-storage.py --owner-root-policies` rebuilds `bsd_init.o` with `XNU_OWNER_ROOT_AUDIT=1` and `XNU_OWNER_ROOT_TRUST=1`, links the verified `NativeVirtioBlock` driver and both policy manifests, and produces the owner-root Wave 2 candidate. The [recorded run](../reports/m7-qemu-owner-root-20h392.json) preserves Apple's root-auth error 80, records `owner_decision = 1` on a read-only mount, and stops at `_load_init_program` instead of panicking at `rootvp not authenticated after mounting`. The two negative controls and the exact commands are in `tools/qemu-20h392/README.md`; the policy summary is in [the policy report](../reports/m7-owner-root-policies-20h392.json).
 

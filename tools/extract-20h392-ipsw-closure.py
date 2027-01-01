@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract and verify the 20H392 OS, System Cryptex, and trust closure."""
+"""Extract and verify the 20H392 OS, System and App Cryptexes and trust caches."""
 
 from __future__ import annotations
 
@@ -243,11 +243,13 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
         keys = {
             "OS": "OS.dmg",
             "Cryptex1,SystemOS": "Cryptex1,SystemOS.dmg",
+            "Cryptex1,AppOS": "Cryptex1,AppOS.dmg",
             "StaticTrustCache": "StaticTrustCache.bin",
             "Cryptex1,SystemTrustCache": "Cryptex1,SystemTrustCache.bin",
             "Cryptex1,AppTrustCache": "Cryptex1,AppTrustCache.bin",
             "SystemVolume": "OS.root_hash",
             "Cryptex1,SystemVolume": "Cryptex1,SystemOS.root_hash",
+            "Cryptex1,AppVolume": "Cryptex1,AppOS.root_hash",
             "Ap,SystemVolumeCanonicalMetadata": "OS.mtree",
         }
         entries = []
@@ -338,6 +340,7 @@ def extract(ipsw: Path, destination: Path, variant: str, supplied_trustcache: Pa
             "os_volume": str(destination / "OS.dmg"),
             "os_canonical_metadata": str(destination / "OS.mtree"),
             "system_cryptex_volume": str(destination / "Cryptex1,SystemOS.dmg"),
+            "app_cryptex_volume": str(destination / "Cryptex1,AppOS.dmg"),
             "dyld_shared_cache_location": "Cryptex1,SystemOS.dmg/System/Library/Caches/com.apple.dyld",
             "trust_cache_bundle": str(selected_bundle),
             "native_launchd_pid1": "not executed; offline extraction only",
