@@ -1,0 +1,1225 @@
+{
+  "build": "20H392",
+  "codesign_failures": [
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "494ab67c2480ab553fb97207b7cffb887745f92d",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "AirDropUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.sharing.airdropui",
+          "plist": "/System/Library/LaunchAngels/com.apple.sharing.airdropui.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/AirDropUI.app/AirDropUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "36d115d0864518352cce96e97ffaecc7b6e8265a",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "CheckerBoard: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": true,
+          "label": "com.apple.checkerboard",
+          "load_constraints": {
+            "LimitLoadToHardware": {
+              "osenvironment": [
+                "diagnostics"
+              ]
+            }
+          },
+          "plist": "/System/Library/LaunchDaemons/com.apple.checkerboard.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/CheckerBoard.app/CheckerBoard",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "8969ab6eb6a93adedc17e42dfc49dfc509e35d74",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "ClockAngel: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": false,
+          "keep_alive": null,
+          "label": "com.apple.ClockAngel",
+          "plist": "/System/Library/LaunchAngels/com.apple.ClockAngel.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/ClockAngel.app/ClockAngel",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "462503e7351c46fc7bf720e1e85371fdc52f8166",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "InputUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.InputUI",
+          "plist": "/System/Library/LaunchAngels/com.apple.InputUI.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/InputUI.app/InputUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "66e8c3bf6138fbac92b00d6032e3fe1d511024ef",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "MediaRemoteUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.MediaRemoteUI",
+          "plist": "/System/Library/LaunchAngels/com.apple.MediaRemoteUI.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/MediaRemoteUI.app/MediaRemoteUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "e6afebcfaa28aa8b0b6b53c8eaea71d24e2a2021",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "PaperBoard: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.PaperBoard",
+          "plist": "/System/Library/LaunchAngels/com.apple.PaperBoard.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/PaperBoard.app/PaperBoard",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "0a1111312880e08701ec16255b3aae88a6cf6189",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "PassbookUISceneService: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.PassbookUISceneService",
+          "plist": "/System/Library/LaunchAngels/com.apple.PassbookUISceneService.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/PassbookUISceneService.app/PassbookUISceneService",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "1b60b41cee915f9b162aa51c4f4680439a1b6504",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "PosterBoard: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.PosterBoard",
+          "plist": "/System/Library/LaunchAngels/com.apple.PosterBoard.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/PosterBoard.app/PosterBoard",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "8f2d8a1b780a0b41a3889fdacac3988d641728fa",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "ReplayKitAngel: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": false,
+          "keep_alive": false,
+          "label": "com.apple.replaykitangel",
+          "plist": "/System/Library/LaunchAngels/com.apple.replaykitangel.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/ReplayKitAngel.app/ReplayKitAngel",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "5c01a85e1a2decb4fd89fbc32101635f30c8f068",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "ShortcutsUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.ShortcutsUI",
+          "plist": "/System/Library/LaunchAngels/com.apple.ShortcutsUI.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/Applications/ShortcutsUI.app/ShortcutsUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "e9579b5931a012b7b7f5359c8479155788626949",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "SafariBookmarksSyncAgent: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.SafariBookmarksSyncAgent",
+          "plist": "/System/Library/LaunchDaemons/com.apple.SafariBookmarksSyncAgent.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Cryptexes/App/System/Library/CoreServices/SafariSupport.bundle/SafariBookmarksSyncAgent",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 2,
+      "volume": "App"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "26e2403589900097b4d96a55b682f87552436fde",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "AccessibilityUIServer: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.AccessibilityUIServer",
+          "plist": "/System/Library/LaunchAngels/com.apple.AccessibilityUIServer.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/AccessibilityUIServer.app/AccessibilityUIServer",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "44e119b1c80a12a5ab84bb41bfc719a8f4f539ac",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "assistivetouchd: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.assistivetouchd",
+          "plist": "/System/Library/LaunchDaemons/com.apple.assistivetouchd.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/AssistiveTouch.app/assistivetouchd",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "9a3f5b3cf7d3e1e079206794efe203952a5ffe07",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "BluetoothUIService: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.BluetoothUIService",
+          "plist": "/System/Library/LaunchDaemons/com.apple.bluetoothuiservice.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/BluetoothUIService.app/BluetoothUIService",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "d1a84a57d6618ff3dae8dec7b2fbafd1dee41862",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "CarPlay: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.CarPlayApp",
+          "plist": "/System/Library/LaunchDaemons/com.apple.CarPlayApp.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/CarPlay.app/CarPlay",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "a4a940068a0ce82a8963957dd6a231d0808ef319",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "ClarityBoard: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": true,
+          "label": "com.apple.ClarityBoard",
+          "load_constraints": {
+            "_LimitLoadToClarityMode": true
+          },
+          "plist": "/System/Library/LaunchDaemons/com.apple.ClarityBoard.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/ClarityBoard.app/ClarityBoard",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "1b07d6398c797c4fc846e2105d5dce08eb1b7e7c",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "CommandAndControl: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.commandandcontrol",
+          "plist": "/System/Library/LaunchDaemons/com.apple.commandandcontrol.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/CommandAndControl.app/CommandAndControl",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "baadf859876856e9c14c24b3ece2a84f091a4f5d",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "DeviceOMatic: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.device-o-matic",
+          "plist": "/System/Library/LaunchDaemons/com.apple.device-o-matic.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/DeviceOMatic.app/DeviceOMatic",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "364cc3f53ce4e511da6d747d0af88f37abdccc0e",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "EscrowSecurityAlert: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.EscrowSecurityAlert",
+          "plist": "/System/Library/LaunchDaemons/com.apple.EscrowSecurityAlert.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/EscrowSecurityAlert.app/EscrowSecurityAlert",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "a72c59b5d94ae14c08c22bd9fddeab24c16cc4b1",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "FullKeyboardAccess: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.fullkeyboardaccess",
+          "plist": "/System/Library/LaunchDaemons/com.apple.fullkeyboardaccess.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/FullKeyboardAccess.app/FullKeyboardAccess",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "372ee8f9a0ed82f89992f84d2f7627dac091a9f8",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "LiveTranscriptionUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": false,
+          "label": "com.apple.livetranscriptionui",
+          "plist": "/System/Library/LaunchAngels/com.apple.livetranscriptionui.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/LiveTranscriptionUI.app/LiveTranscriptionUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "3b2de19a1bd21aa61e2c8ad850eb71d7d57585b8",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "OverlayUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.UIKit.OverlayUI",
+          "plist": "/System/Library/LaunchAngels/com.apple.UIKit.OverlayUI.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/OverlayUI.app/OverlayUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "523d616fb4acb59c5308bdbb4d743df910bb00b1",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "ScreenSharingServer: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.screensharingserver",
+          "plist": "/System/Library/LaunchDaemons/com.apple.screensharingserver.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/ScreenSharingServer.app/ScreenSharingServer",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "ea637d6bde7ac2fcdb20b8403d7fdc10e15f206e",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "SpringBoard: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": true,
+          "label": "com.apple.SpringBoard",
+          "load_constraints": {
+            "LimitLoadFromHardware": {
+              "osenvironment": [
+                "diagnostics"
+              ]
+            },
+            "_LimitLoadFromClarityMode": true
+          },
+          "plist": "/System/Library/LaunchDaemons/com.apple.SpringBoard.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/SpringBoard.app/SpringBoard",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": true,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "1162ea1fac0b38f17952b1e0e64050a94c7ba077",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "vot: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.VoiceOverTouch",
+          "plist": "/System/Library/LaunchDaemons/com.apple.VoiceOverTouch.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CoreServices/VoiceOverTouch.app/vot",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "9e4dacc34ac38a71a27f90596b1bf122d47e3c28",
+      "classification": "host_info_plist_diagnostic_cause_unverified",
+      "codesign_detail": "usbsmartcardreaderd: invalid Info.plist (plist or signature have been modified)\nIn architecture: arm64",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.usbsmartcardreaderd",
+          "plist": "/System/Library/LaunchDaemons/com.apple.usbsmartcardreaderd.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/CryptoTokenKit/usbsmartcardreaderd.slotd/usbsmartcardreaderd",
+      "reason": "invalid Info.plist (plist or signature have been modified)\nIn architecture: arm64",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "65151fe4754480e129be24b4086d5c8869c4a78c",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "CircleJoinRequested: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": {
+            "#IfFeatureFlagDisabled": "Security/EnableSecureObjectSync",
+            "#Then": true
+          },
+          "keep_alive": null,
+          "label": "com.apple.security.CircleJoinRequested",
+          "plist": "/System/Library/LaunchDaemons/com.apple.security.CircleJoinRequested.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/Frameworks/Security.framework/CircleJoinRequested/CircleJoinRequested",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "c0b9a8eed21a477c0e2fdcecb5976a318f915fde",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "CloudKeychainProxy: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": {
+            "#IfFeatureFlagDisabled": "Security/EnableSecureObjectSync",
+            "#Then": true
+          },
+          "keep_alive": null,
+          "label": "com.apple.security.cloudkeychainproxy3",
+          "plist": "/System/Library/LaunchDaemons/com.apple.security.cloudkeychainproxy3.plist",
+          "run_at_load": false,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/Frameworks/Security.framework/CloudKeychainProxy.bundle/CloudKeychainProxy",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "1aa1557dd82293ee3a90411d2d7a8c6448afb541",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "AssetCacheLocatorService: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.AssetCacheLocatorService",
+          "plist": "/System/Library/LaunchDaemons/com.apple.AssetCacheLocatorService.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/AssetCacheServices.framework/XPCServices/AssetCacheLocatorService.xpc/AssetCacheLocatorService",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "4c376a71fe4fd5ff8f55e7ba08c72c131aadea0c",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "AutomationModeUI: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": {
+            "PathState": {
+              "/var/db/com.apple.dt.automationmode/automation-enabled": true
+            }
+          },
+          "label": "com.apple.dt.AutomationModeUI",
+          "plist": "/System/Library/LaunchDaemons/com.apple.dt.AutomationModeUI.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/AutomationMode.framework/AutomationModeUI.app/AutomationModeUI",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "385d0c17feb168f78b8b25cd9554e0cffdf9f514",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "identityservicesd: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": {
+            "SuccessfulExit": false
+          },
+          "label": "com.apple.identityservicesd",
+          "plist": "/System/Library/LaunchDaemons/com.apple.identityservicesd.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/IDS.framework/identityservicesd.app/identityservicesd",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "3531bd32605f4039805223cb6eaabbda94090bf8",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "IDSCredentialsAgent: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.ids.IDSCredentialsAgent",
+          "plist": "/System/Library/LaunchDaemons/com.apple.idscredentialsagent.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/IDSFoundation.framework/IDSCredentialsAgent.app/IDSCredentialsAgent",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "774e232d5a62fe516640456251e185799f134472",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "IDSRemoteURLConnectionAgent: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.idsfoundation.IDSRemoteURLConnectionAgent",
+          "plist": "/System/Library/LaunchDaemons/com.apple.idsremoteurlconnectionagent.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/IDSFoundation.framework/IDSRemoteURLConnectionAgent.app/IDSRemoteURLConnectionAgent",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "9cb48a724aeba91ee9aec79bfe27e2331bd54157",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "imagent: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": {
+            "SuccessfulExit": false
+          },
+          "label": "com.apple.imagent",
+          "plist": "/System/Library/LaunchDaemons/com.apple.imagent.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/IMCore.framework/imagent.app/imagent",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "298e05c9e42a5560e041875552b4fb39c3aff66f",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "IMAutomaticHistoryDeletionAgent: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.imautomatichistorydeletionagent",
+          "plist": "/System/Library/LaunchDaemons/com.apple.imautomatichistorydeletionagent.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/IMDPersistence.framework/IMAutomaticHistoryDeletionAgent.app/IMAutomaticHistoryDeletionAgent",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "a3a0ed20716d7f6eec59e503dd13971d0eaab990",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "IMTransferAgent: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.imcore.imtransferagent",
+          "plist": "/System/Library/LaunchDaemons/com.apple.imtransferagent.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/IMTransferServices.framework/IMTransferAgent.app/IMTransferAgent",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "286c8a36a65f817f6c00381af83da5e0690e51d5",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "com.apple.photos.ImageConversionService: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.photos.ImageConversionService",
+          "plist": "/System/Library/LaunchDaemons/com.apple.photos.ImageConversionService.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/MediaConversionService.framework/XPCServices/com.apple.photos.ImageConversionService.xpc/com.apple.photos.ImageConversionService",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "6fb5b414ade1e1dc000bce62286b4879f545fee9",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "com.apple.photos.VideoConversionService: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.photos.VideoConversionService",
+          "plist": "/System/Library/LaunchDaemons/com.apple.photos.VideoConversionService.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/MediaConversionService.framework/XPCServices/com.apple.photos.VideoConversionService.xpc/com.apple.photos.VideoConversionService",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    },
+    {
+      "arch": "arm64",
+      "arm64_cdhash_match": true,
+      "cdhash": "cf374af26cfdaa2c9be4a97873b6e188965206fa",
+      "classification": "host_resource_envelope_diagnostic",
+      "codesign_detail": "sociallayerd: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.sociallayerd",
+          "plist": "/System/Library/LaunchDaemons/com.apple.sociallayerd.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/System/Library/PrivateFrameworks/SocialLayer.framework/sociallayerd.app/sociallayerd",
+      "reason": "resource envelope is obsolete (custom omit rules)",
+      "stage1_critical": false,
+      "trust_module": 0,
+      "volume": "OS"
+    }
+  ],
+  "full_audit_sha256": "2bedaff25379de1316600e4d7971d8d170677fe2ebcc4e48d8b9a811c187e5fe",
+  "host_macos": "27.2.1",
+  "launchd_cache_sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+  "missing_programs": [
+    {
+      "basis": "Factory job label and Developer service path.",
+      "classification": "factory",
+      "jobs": [
+        {
+          "disabled": null,
+          "iokit_matching": null,
+          "keep_alive": true,
+          "label": "com.apple.factory.NFQRCoded",
+          "plist": "/Library/LaunchDaemons/com.apple.factory.NFQRCoded.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/Developer/usr/local/libexec/NFQRCoded",
+      "stage1_critical": false,
+      "volume": "OS"
+    },
+    {
+      "basis": "IsDarwinOS variant and an IOResources camera trigger.",
+      "classification": "variant_gated_camera_isp",
+      "jobs": [
+        {
+          "disabled": null,
+          "iokit_matching": {
+            "com.apple.dietapplecamerad.destroy": {
+              "IOMatchAll": true,
+              "IOMatchLaunchStream": true,
+              "IOPropertyMatch": {
+                "dietapplecamerad": false
+              },
+              "IOProviderClass": "IOResources"
+            },
+            "com.apple.dietapplecamerad.launch - 2": {
+              "IOMatchAll": true,
+              "IOMatchLaunchStream": true,
+              "IOPropertyMatch": {
+                "dietapplecamerad": true
+              },
+              "IOProviderClass": "IOResources"
+            }
+          },
+          "keep_alive": null,
+          "label": "com.apple.dietapplecamerad",
+          "plist": "/System/Library/LaunchDaemons/com.apple.dietapplecamerad.plist",
+          "run_at_load": null,
+          "variant": "IsDarwinOS"
+        }
+      ],
+      "path": "/usr/sbin/dietapplecamerad",
+      "stage1_critical": false,
+      "volume": "OS"
+    },
+    {
+      "basis": "H13 camera job gated by the dietappleh13camerad IOResources property. The Sagit target is Qualcomm MSM8998 (README.md).",
+      "classification": "unsupported_camera_isp",
+      "jobs": [
+        {
+          "disabled": null,
+          "iokit_matching": {
+            "com.apple.dietappleh13camerad.destroy": {
+              "IOMatchAll": true,
+              "IOMatchLaunchStream": true,
+              "IOPropertyMatch": {
+                "dietappleh13camerad": false
+              },
+              "IOProviderClass": "IOResources"
+            },
+            "com.apple.dietappleh13camerad.launch - 2": {
+              "IOMatchAll": true,
+              "IOMatchLaunchStream": true,
+              "IOPropertyMatch": {
+                "dietappleh13camerad": true
+              },
+              "IOProviderClass": "IOResources"
+            }
+          },
+          "keep_alive": null,
+          "label": "com.apple.dietappleh13camerad",
+          "plist": "/System/Library/LaunchDaemons/com.apple.dietappleh13camerad.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/usr/sbin/dietappleh13camerad",
+      "stage1_critical": false,
+      "volume": "OS"
+    },
+    {
+      "basis": "The cached job explicitly sets Disabled to true.",
+      "classification": "disabled",
+      "jobs": [
+        {
+          "disabled": true,
+          "iokit_matching": null,
+          "keep_alive": true,
+          "label": "com.apple.sntpd",
+          "plist": "/System/Library/LaunchDaemons/com.apple.sntpd.plist",
+          "run_at_load": true,
+          "variant": null
+        }
+      ],
+      "path": "/usr/sbin/sntpd",
+      "stage1_critical": false,
+      "volume": "OS"
+    }
+  ],
+  "missing_required_libraries": [
+    {
+      "classification": "missing_required_library_for_service",
+      "direct_import": true,
+      "jobs": [
+        {
+          "disabled": null,
+          "keep_alive": null,
+          "label": "com.apple.fusiond",
+          "mach_services": {
+            "com.apple.fusiond": true
+          },
+          "plist": "/System/Library/LaunchDaemons/com.apple.fusiond.plist",
+          "run_at_load": null,
+          "variant": null
+        }
+      ],
+      "path": "/usr/libexec/fusiond",
+      "required_library": "/System/Library/PrivateFrameworks/FusionPluginKit.framework/FusionPluginKit",
+      "stage1_critical": false,
+      "stage1_impact": "The audited dyld view cannot resolve this import for fusiond. The six audited Stage-1 binary closures have no missing required imports."
+    }
+  ],
+  "native_launchd_pid1_verified": false,
+  "non_blocking_or_host_codesign_artifacts": {
+    "cfbundle_metadata_only_plist_differences": 3,
+    "count": 47,
+    "host_codesign_failures": {
+      "invalid Info.plist (plist or signature have been modified)\nIn architecture: arm64": 1,
+      "resource envelope is obsolete (custom omit rules)": 38
+    },
+    "missing_non_stage1_programs": 4,
+    "missing_non_stage1_required_libraries": 1
+  },
+  "ordinary_arm64_cdhash_members": 520,
+  "plist_differences": [
+    {
+      "affects_launchd_job_semantics": false,
+      "classification": "cfbundle_metadata_only",
+      "differences": {
+        "CFBundleDevelopmentRegion": {
+          "cached_present": false,
+          "cached_value": null,
+          "original_present": true,
+          "original_value": "English"
+        },
+        "CFBundleInfoDictionaryVersion": {
+          "cached_present": false,
+          "cached_value": null,
+          "original_present": true,
+          "original_value": "6.0"
+        }
+      },
+      "differing_keys": [
+        "CFBundleDevelopmentRegion",
+        "CFBundleInfoDictionaryVersion"
+      ],
+      "label": "com.apple.fairplayd.H2",
+      "plist": "/System/Library/LaunchDaemons/com.apple.fairplayd.H2.plist",
+      "program": "/usr/sbin/fairplayd.H2"
+    },
+    {
+      "affects_launchd_job_semantics": false,
+      "classification": "cfbundle_metadata_only",
+      "differences": {
+        "CFBundleDevelopmentRegion": {
+          "cached_present": false,
+          "cached_value": null,
+          "original_present": true,
+          "original_value": "English"
+        },
+        "CFBundleInfoDictionaryVersion": {
+          "cached_present": false,
+          "cached_value": null,
+          "original_present": true,
+          "original_value": "6.0"
+        }
+      },
+      "differing_keys": [
+        "CFBundleDevelopmentRegion",
+        "CFBundleInfoDictionaryVersion"
+      ],
+      "label": "com.apple.lskdd",
+      "plist": "/System/Library/LaunchDaemons/com.apple.lskdd.plist",
+      "program": "/usr/libexec/lskdd"
+    },
+    {
+      "affects_launchd_job_semantics": false,
+      "classification": "cfbundle_metadata_only",
+      "differences": {
+        "CFBundleDisplayName": {
+          "cached_present": false,
+          "cached_value": null,
+          "original_present": true,
+          "original_value": "Remote"
+        }
+      },
+      "differing_keys": [
+        "CFBundleDisplayName"
+      ],
+      "label": "com.apple.tvremoted",
+      "plist": "/System/Library/LaunchDaemons/com.apple.tvremoted.plist",
+      "program": "/System/Library/PrivateFrameworks/TVRemoteCore.framework/Support/TVRemoteConnectionService"
+    }
+  ],
+  "programs_present": 520,
+  "runtime_verified": false,
+  "scope": "Read-only static audit of the original 20H392 restore volumes. CDHash match means membership in the original volume-specific module. JSON null for a job flag means the plist key is absent.",
+  "stage1_core_binaries": [
+    {
+      "arm64_cdhash_match": true,
+      "cdhash": "b65c36c9f5b287a6a8f5ca83d9427fb55ef04f4e",
+      "codesign_detail": "",
+      "codesign_exit": 0,
+      "exists": true,
+      "missing_required_libraries": [],
+      "name": "launchd",
+      "path": "/sbin/launchd",
+      "trust_module": 0
+    },
+    {
+      "arm64_cdhash_match": true,
+      "cdhash": "684d847c40e6e873eeaec693011d4d997a869d2a",
+      "codesign_detail": "",
+      "codesign_exit": 0,
+      "exists": true,
+      "missing_required_libraries": [],
+      "name": "dyld",
+      "path": "/usr/lib/dyld",
+      "trust_module": 0
+    },
+    {
+      "arm64_cdhash_match": true,
+      "cdhash": "24edfda4520d9f9b246a0c6c91facbd9f0954a38",
+      "codesign_detail": "",
+      "codesign_exit": 0,
+      "exists": true,
+      "missing_required_libraries": [],
+      "name": "launchd_cache_loader",
+      "path": "/usr/libexec/launchd_cache_loader",
+      "trust_module": 0
+    },
+    {
+      "arm64_cdhash_match": true,
+      "cdhash": "3227a20ff63924eca408a736db27e883d966f493",
+      "codesign_detail": "",
+      "codesign_exit": 0,
+      "exists": true,
+      "missing_required_libraries": [],
+      "name": "runningboardd",
+      "path": "/usr/libexec/runningboardd",
+      "trust_module": 0
+    },
+    {
+      "arm64_cdhash_match": true,
+      "cdhash": "89e6328541c2e37522d90fa4a693c746825b22a8",
+      "codesign_detail": "",
+      "codesign_exit": 0,
+      "exists": true,
+      "missing_required_libraries": [],
+      "name": "backboardd",
+      "path": "/usr/libexec/backboardd",
+      "trust_module": 0
+    },
+    {
+      "arm64_cdhash_match": true,
+      "cdhash": "ea637d6bde7ac2fcdb20b8403d7fdc10e15f206e",
+      "codesign_detail": "SpringBoard: resource envelope is obsolete (custom omit rules)",
+      "codesign_exit": 1,
+      "exists": true,
+      "missing_required_libraries": [],
+      "name": "SpringBoard",
+      "path": "/System/Library/CoreServices/SpringBoard.app/SpringBoard",
+      "trust_module": 0
+    }
+  ],
+  "stage1_critical_blockers": [],
+  "total_jobs": 532,
+  "trust_cache_sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+  "unique_program_paths": 524
+}
