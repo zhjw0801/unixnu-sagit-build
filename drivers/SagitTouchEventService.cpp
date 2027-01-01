@@ -8,6 +8,11 @@ bool SagitTouchEventService::handleStart(IOService *provider)
     auto *interface = OSDynamicCast(IOHIDInterface, provider);
     if (!interface || !IOHIDEventService::handleStart(provider))
         return false;
+    // IOHIDDevice publishes this opt-in on its interface. HID family
+    // matching looks it up directly on the registered event service.
+    if (interface->getProperty("HIDDefaultBehavior") == kOSBooleanTrue &&
+        !setProperty("HIDDefaultBehavior", kOSBooleanTrue))
+        return false;
     elements = interface->createMatchingElements();
     if (!elements)
         return false;

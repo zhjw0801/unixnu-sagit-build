@@ -3,6 +3,9 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/IODataQueueShared.h>
 #include <IOKit/IOMemoryDescriptor.h>
+#include <IOKit/hid/IOHIDKeys.h>
+#include <IOKit/hid/IOHIDUsageTables.h>
+#include <libkern/c++/OSNumber.h>
 #include <kern/thread.h>
 #include "SagitTouchEventService.h"
 #include "IOHIDEventServiceQueue.h"
@@ -174,16 +177,59 @@ static void exerciseQueue(Consumer &consumer)
     OSSafeReleaseNULL(consumer.queue);
 }
 
+// Search the published event family by HID usage, without a Sagit class
+// name, a registry ID or an address supplied by the producer.
+static IOService *copyScreen(VMEvent &result)
+{
+    auto *query = IOService::serviceMatching("IOHIDEventService");
+    auto *page = OSNumber::withNumber(kHIDPage_Digitizer, 32);
+    auto *screen = OSNumber::withNumber(kHIDUsage_Dig_TouchScreen, 32);
+    auto *pad = OSNumber::withNumber(kHIDUsage_Dig_TouchPad, 32);
+    IOService *found = nullptr;
+    if (!query || !page || !screen || !pad ||
+        !query->setObject(kIOHIDDeviceUsagePageKey, page) ||
+        !query->setObject(kIOHIDDeviceUsageKey, screen)) {
+        result.status = 17;
+    } else {
+        found = IOService::waitForMatchingService(query, 2ULL * 1000000000);
+        if (!found || found != sagit_digitizer_event_service()) {
+            result.status = 18;
+        } else if (!query->setObject("HIDDefaultBehavior", kOSBooleanTrue)) {
+            result.status = 19;
+        } else {
+            auto *normal = IOService::copyMatchingService(query);
+            if (normal != found)
+                result.status = 20;
+            OSSafeReleaseNULL(normal);
+            if (!query->setObject(kIOHIDDeviceUsageKey, pad)) {
+                result.status = 21;
+            } else {
+                auto *wrong = IOService::copyMatchingService(query);
+                if (wrong)
+                    result.status = 22;
+                OSSafeReleaseNULL(wrong);
+            }
+        }
+    }
+    OSSafeReleaseNULL(pad);
+    OSSafeReleaseNULL(screen);
+    OSSafeReleaseNULL(page);
+    OSSafeReleaseNULL(query);
+    return found;
+}
+
 static void runEvents(void *, wait_result_t)
 {
     Consumer consumer = {};
     auto &result = consumer.result;
     bool started = sagit_digitizer_begin() == SAGIT_HID_OK;
-    auto *service = started ? sagit_digitizer_event_service() : nullptr;
+    auto *published = started ? copyScreen(result) : nullptr;
+    auto *service = OSDynamicCast(SagitTouchEventService, published);
     auto *interface = service ? OSDynamicCast(IOHIDInterface, service->getProvider()) : nullptr;
     auto *device = interface ? interface->getProvider() : nullptr;
-    if (!device || !device->metaCast("SagitDigitizer") || !sagit_digitizer_ready()) {
-        result.status = 1;
+    if (result.status || !device || !device->metaCast("SagitDigitizer") || !sagit_digitizer_ready()) {
+        if (!result.status)
+            result.status = 1;
     } else {
         consumer.service = service;
         result.device = device->getRegistryEntryID();
@@ -205,6 +251,7 @@ static void runEvents(void *, wait_result_t)
         }
         OSSafeReleaseNULL(client);
     }
+    OSSafeReleaseNULL(published);
     if (started)
         sagit_digitizer_end();
     if (sagit_digitizer_ready())

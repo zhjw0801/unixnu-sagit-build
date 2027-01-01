@@ -309,11 +309,20 @@ A kernel thread supplies ten synthetic frames to the original Sagit
 report writer. Its 94-byte reports cross IOHIDDevice and IOHIDInterface.
 The dedicated SagitTouchEventService retains the interface's single
 interrupt action and dispatches finger collections via the public
-IOHIDEventService. This embedded build omits desktop shims and private
+IOHIDEventService. It inherits the interface's explicit
+`HIDDefaultBehavior` opt-in before the service registers. This embedded
+build omits desktop shims and private
 vendor usages absent from the release. Only the normal event user-client
 type is available. Its original permission checks apply.
 
-An independent kernel client opens the event service. It enqueues each
+The independent kernel client finds the registered `IOHIDEventService`
+by Digitizer / Touch Screen usage (0x0d / 0x04). The query with
+`HIDDefaultBehavior` must return that same service, and substituting Touch
+Pad (0x05) must return no match. Status 20 means the filtered lookup lost
+the screen. The [registration results](../../reports/m6c-hid-registry-20h392.json)
+cover the previous driver, the fixed QEMU runs and the offline board build.
+
+The client opens the registry result. It enqueues each
 callback with IOHIDEventServiceQueue::enqueueEvent, then compares the
 IOSharedDataQueue dequeue with IOHIDEvent::createBytes. The host checks the queue sender,
 timestamps, contact index, coordinates, range, touch state, centroid,
