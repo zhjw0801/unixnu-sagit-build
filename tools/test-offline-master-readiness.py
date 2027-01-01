@@ -147,6 +147,27 @@ def collect_m7b(evidence):
     }
 
 
+def collect_m7c(evidence):
+    path = ROOT / "reports/m7c-20h392-owner-data-host.json"
+    source, _ = evidence.source_report(
+        path, "e425c7747ea4f8ba2a36180ddaa3e376471cd9f3296f7b9ce66b972152501444", 2655)
+    script = evidence.record(
+        ROOT / "tools/test-20h392-m7c-owner-data-host.py",
+        "e4a16ccfbe3dae22923f68f5184af39161d56ae9a4542c085d181c1b5f93c8aa", 12979)
+    tests = source["tests"]
+    return {
+        "milestone": "M7c", "wave": 31, "commit": "2383632",
+        "report": display_path(path), "scripts": [script],
+        **{name: source[name] for name in (
+            "source_unchanged", "host_only", "guest_boot_verified",
+            "hardware_persistence_verified", "device_booted", "status",
+        )},
+        "volume_uuid": tests["volume"]["uuid"],
+        "volume_free_bytes": tests["volume"]["free_bytes"],
+        "enospc_errno": tests["enospc"]["errno"], "eacces_errno": tests["eacces"]["errno"],
+    }
+
+
 def collect_m7d(evidence):
     path = ROOT / "reports/m7d-20h392-service-triage.json"
     source, _ = evidence.source_report(
@@ -465,7 +486,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "c3f385c",
+        "baseline_commit": "2383632",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -558,6 +579,7 @@ def remaining_gates(ladder):
 def build_report():
     evidence = Evidence()
     m7b = collect_m7b(evidence)
+    m7c = collect_m7c(evidence)
     m7d = collect_m7d(evidence)
     m7f, backups = collect_m7f(evidence)
     m7g = collect_m7g(evidence, backups)
@@ -567,7 +589,7 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 30,
+        "wave": 32,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
@@ -577,6 +599,7 @@ def build_report():
         "quad_envelope_bootable": False,
         "tracks": {
             "11": m7b,
+            "12": m7c,
             "13": m7d,
             "14": {
                 "milestone": "M7e",

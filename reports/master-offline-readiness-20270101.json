@@ -347,6 +347,10 @@
       "bytes": 6798,
       "sha256": "f364e12769a520795674703a125f7ab8b82d2e280f3532b8ddcb943d546f689f"
     },
+    "reports/m7c-20h392-owner-data-host.json": {
+      "bytes": 2655,
+      "sha256": "e425c7747ea4f8ba2a36180ddaa3e376471cd9f3296f7b9ce66b972152501444"
+    },
     "reports/m7d-20h392-service-triage.json": {
       "bytes": 43878,
       "sha256": "2282e0ed8d43441782c7309ebb49713a90b5e565d811af040d630aceaa809999"
@@ -430,6 +434,10 @@
     "tools/test-20h392-m7b-cryptex-view.py": {
       "bytes": 23605,
       "sha256": "a93f3f5949f19c9ad70e830f8104140465702a28fe79cd1389b2bcb556a38f40"
+    },
+    "tools/test-20h392-m7c-owner-data-host.py": {
+      "bytes": 12979,
+      "sha256": "e4a16ccfbe3dae22923f68f5184af39161d56ae9a4542c085d181c1b5f93c8aa"
     },
     "tools/test-20h392-m7d-triage.py": {
       "bytes": 9695,
@@ -592,6 +600,25 @@
         "total_count": 18,
         "wave": 29
       }
+    },
+    "12": {
+      "commit": "2383632",
+      "device_booted": false,
+      "eacces_errno": 13,
+      "enospc_errno": 28,
+      "guest_boot_verified": false,
+      "hardware_persistence_verified": false,
+      "host_only": true,
+      "milestone": "M7c",
+      "report": "reports/m7c-20h392-owner-data-host.json",
+      "scripts": [
+        "tools/test-20h392-m7c-owner-data-host.py"
+      ],
+      "source_unchanged": true,
+      "status": "pass",
+      "volume_free_bytes": 32137216,
+      "volume_uuid": "F2E4D24D-E80C-4629-9BDA-A8FED1557B59",
+      "wave": 31
     },
     "13": {
       "commit": "8b9bb90",
@@ -765,7 +792,7 @@
     },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "c3f385c",
+      "baseline_commit": "2383632",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -1091,5 +1118,5 @@
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 30
+  "wave": 32
 }
