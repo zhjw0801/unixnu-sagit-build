@@ -18,6 +18,11 @@ REPORT = ROOT / "reports/m7f-smp8-wave2-merge-20270101.json"
 STATIC_DIR = Path("/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static")
 WAVE3_REPORT = ROOT / "reports/m7f-smp8-wave3-convergence-20270101.json"
 WAVE3_STATIC_DIR = Path("/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave3-static")
+WAVE3_QEMU_REPORT = ROOT / "reports/m7f-wave3-qemu-runtime-20270101.json"
+WAVE3_QEMU_DIR = (
+    Path("/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392")
+    / "qemu-wave3-display-20H392"
+)
 
 EXPECTED_REPORT = {
     "archives_in_link_map": {
@@ -421,6 +426,144 @@ class Wave3ConvergenceTests(unittest.TestCase):
         self.assertEqual(len(aes["bindings"]), self.report["aes_bindings_count"])
         verification = (WAVE3_STATIC_DIR / "verify-image.txt").read_text(encoding="utf-8")
         self.assertEqual(verification.splitlines()[-1], "Image verification: PASS")
+
+
+class Wave3QemuRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = WAVE3_QEMU_REPORT.read_bytes()
+        self.report = json.loads(self.raw)
+
+    def test_canonical_json(self):
+        expected = json.dumps(self.report, indent=2, sort_keys=True) + "\n"
+        self.assertEqual(self.raw, expected.encode("utf-8"))
+
+    def test_exact_report_schema_and_values(self):
+        expected = {
+            "candidate_sha256": "28f15a055352e6f637219278e3ff781df13eb97c817440f5cdac8d0e127e8af2",
+            "checkpoints": [
+                "_arm_init",
+                "_SecureDTInit",
+                "_kernel_bootstrap",
+                "_mac_policy_initmach",
+                "_img4_interface_register",
+                "_trust_cache_runtime_init",
+                "_load_static_trust_cache",
+                "_IOKitBSDInit",
+                "_vfs_mountroot",
+                "_native_owner_root_checkpoint",
+                "_native_owner_root_accepted_checkpoint",
+                "_load_init_program",
+            ],
+            "component_count": 27,
+            "components": sorted(EXPECTED_REPORT["components"] + Wave3ConvergenceTests.DISPLAY_KEXTS),
+            "cpu": "cortex-a710,cntfrq=62500000",
+            "data_seed_sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
+            "device_booted": False,
+            "early_security_initializers": {
+                "com.apple.driver.AppleMobileFileIntegrity": "0xfffffff0046f8320",
+            },
+            "emulator": "QEMU emulator version 9.2.4",
+            "exit_code": 3,
+            "kernel_stripped_sha256": "8f547169aa0aec56cbb83720b1d157241fd8933d4b09550da090f68a15b2ccbf",
+            "machine": "virt,gic-version=3,secure=off,virtualization=off,highmem=off",
+            "map_sha256": "41186bf68527c8b5ecdcecc96dca9d22a72df5d57388e3aadd74cb5527cbc4eb",
+            "native_launchd_pid1_verified": False,
+            "owned_bytes": 1073741824,
+            "owner_root": {
+                "native_owner_root_accepted": 1,
+                "native_owner_root_apple_autherr": 80,
+                "native_owner_root_decision": 1,
+                "native_owner_root_readonly": 1,
+                "native_verified_block_root_uuid_match": 1,
+                "native_verified_block_wrong_uuid_refused": 1,
+                "native_virtio_integrity_failures": 0,
+                "native_virtio_verified_blocks": 403,
+                "native_virtio_verified_devices": 2,
+                "root_uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE",
+            },
+            "owner_root_authorized": True,
+            "panic": None,
+            "plan_sha256": "e6d5efc675b989efaa1809c59b0ec0d1b657e6760ce534ab53b65394fc1dbe95",
+            "prestage_manifest_line": "PRESTAGE: accepted manifest aee3d7fe7a3b764d",
+            "qemu_report_sha256": "391429ecbd1e2628b281523cb3ac4c41828b0ae03b7c405bdcc7a6580caa6368",
+            "qemu_tcg_tested": True,
+            "ram_bytes": 2147483648,
+            "scope_note": (
+                "This run proves live QEMU 9.2.4 ARM64 TCG execution of the 27-component "
+                "Wave 1+2+3 Display kernel through _load_init_program with Owner RSA-3072 VROOT "
+                "authorization and zero panics. Verification of launchd PID 1 execution, display "
+                "rendering, SpringBoard, and boot on real Mi 6 hardware (415f884) is outside its scope."
+            ),
+            "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+            "status": "qemu-tcg-reached-load-init-program",
+            "stop": "_load_init_program",
+            "trust_sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+        }
+        # JSON comparison distinguishes numeric fields from booleans.
+        self.assertMultiLineEqual(
+            json.dumps(self.report, indent=2, sort_keys=True),
+            json.dumps(expected, indent=2, sort_keys=True),
+        )
+
+    def test_components_match_wave3_convergence(self):
+        convergence = json.loads(WAVE3_REPORT.read_bytes())
+        components = self.report["components"]
+        self.assertEqual(self.report["component_count"], 27)
+        self.assertEqual(self.report["component_count"], convergence["component_count"])
+        self.assertEqual(len(components), self.report["component_count"])
+        self.assertEqual(components, sorted(set(convergence["components"])))
+
+    def test_runtime_scope_and_owner_root(self):
+        self.assertEqual(self.report["stop"], "_load_init_program")
+        self.assertIsNone(self.report["panic"])
+        self.assertIs(self.report["qemu_tcg_tested"], True)
+        self.assertIs(self.report["device_booted"], False)
+        self.assertIs(self.report["native_launchd_pid1_verified"], False)
+        self.assertIs(self.report["owner_root_authorized"], True)
+        owner_root = self.report["owner_root"]
+        self.assertEqual(owner_root["native_virtio_integrity_failures"], 0)
+        self.assertEqual(owner_root["native_virtio_verified_devices"], 2)
+        self.assertGreater(owner_root["native_virtio_verified_blocks"], 0)
+        self.assertEqual(owner_root["native_verified_block_wrong_uuid_refused"], 1)
+
+    @unittest.skipUnless(WAVE3_QEMU_DIR.is_dir(), f"local artifacts unavailable at {WAVE3_QEMU_DIR}")
+    def test_local_qemu_artifacts(self):
+        qemu_raw = (WAVE3_QEMU_DIR / "qemu-report.json").read_bytes()
+        self.assertEqual(hashlib.sha256(qemu_raw).hexdigest(), self.report["qemu_report_sha256"])
+        qemu = json.loads(qemu_raw)
+        build = json.loads((WAVE3_QEMU_DIR / "build.json").read_bytes())["wave2"]
+        plan_raw = (WAVE3_QEMU_DIR / "wave2/kernel.json").read_bytes()
+        self.assertEqual(hashlib.sha256(plan_raw).hexdigest(), self.report["plan_sha256"])
+        self.assertEqual(build["kernel_sha256"], self.report["kernel_stripped_sha256"])
+        self.assertEqual(qemu["kernel_sha256"], self.report["kernel_stripped_sha256"])
+        for key in ("candidate_sha256", "plan_sha256", "map_sha256"):
+            with self.subTest(build_key=key):
+                self.assertEqual(build[key], self.report[key])
+        self.assertEqual(sorted(build["components"]), self.report["components"])
+        self.assertEqual(
+            {bundle: f"{address:#x}" for bundle, address in build["early_security_initializers"].items()},
+            self.report["early_security_initializers"],
+        )
+        for key in (
+            "emulator", "machine", "cpu", "ram_bytes", "owned_bytes", "shngroot_sha256",
+            "trust_sha256", "data_seed_sha256", "stop", "device_booted", "native_launchd_pid1_verified",
+        ):
+            with self.subTest(qemu_key=key):
+                self.assertEqual(qemu[key], self.report[key])
+        self.assertEqual([checkpoint["name"] for checkpoint in qemu["checkpoints"]], self.report["checkpoints"])
+        self.assertLessEqual(
+            {"_panic", "_panic_with_options", "_DebuggerTrapWithState"},
+            set(qemu["unreached_checkpoints"]),
+        )
+        self.assertIs(qemu["owner_root_authorized"], self.report["owner_root_authorized"])
+        self.assertEqual(
+            {key: qemu["owner_root"][key] for key in self.report["owner_root"]},
+            self.report["owner_root"],
+        )
+        self.assertEqual(
+            [line for line in qemu["serial"] if line.startswith("PRESTAGE: accepted manifest ")],
+            [self.report["prestage_manifest_line"]],
+        )
 
 
 if __name__ == "__main__":
