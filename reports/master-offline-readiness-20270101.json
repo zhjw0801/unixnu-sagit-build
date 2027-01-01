@@ -439,6 +439,10 @@
       "bytes": 4766,
       "sha256": "cf28be905396126f24580b7abd4014790f070546e342dae405d8a4fc12169c72"
     },
+    "reports/m9-sagit-ufs-usb-dsi-host-tests-20270101.json": {
+      "bytes": 5314,
+      "sha256": "59a28c8c71138c65b6de4ca81d31c51628c3f8498f7a21a27b6003614512dce9"
+    },
     "reports/m9-sagit-wifi-baseband-host-tests-20270101.json": {
       "bytes": 6038,
       "sha256": "e57beeef30edc6ee8519b892c5532e39540e36511e719e366fc6da036bc53f76"
@@ -486,6 +490,10 @@
     "tools/run-m9-touch-bt-tests.py": {
       "bytes": 6574,
       "sha256": "2991bdca5c363c4beb75d895dbc76ed06ea09c44d3979c560916db39a4b73b23"
+    },
+    "tools/run-m9-ufs-usb-dsi-tests.py": {
+      "bytes": 8705,
+      "sha256": "f09faafd37219a40651ca849dda6d9f1a11ed95acce7fb380edef6c5311cb646"
     },
     "tools/run-m9-wifi-baseband-tests.py": {
       "bytes": 10382,
@@ -547,6 +555,10 @@
       "bytes": 14119,
       "sha256": "5ca3d6188ba77b1d89e178ce12c150bbe984dd38a89f8a08126a8189ee8ab7ae"
     },
+    "tools/test-m9-dwc3-xfer-host.cpp": {
+      "bytes": 18208,
+      "sha256": "67a562f67ae896447c7135d1f0ac8064e6f9b04ac2756cc3c717d55001a7153e"
+    },
     "tools/test-m9-gyro-host.cpp": {
       "bytes": 13113,
       "sha256": "6c79b4f3891f9ca81f812cf60d855b2eb9f7ba58d39011292ae30e3682d685ee"
@@ -554,6 +566,10 @@
     "tools/test-m9-haptics-host.cpp": {
       "bytes": 14853,
       "sha256": "84da4376c47687c4b16e5d2ed8ef7e226370f7a2b6d305f269f48f03d7adbdd7"
+    },
+    "tools/test-m9-mipi-dsi-host.cpp": {
+      "bytes": 12084,
+      "sha256": "b59f08963ccdde71c2e3be98c52c56278983227601c8776205e70adbf6dbe8ff"
     },
     "tools/test-m9-pmic-inputs-host.cpp": {
       "bytes": 9574,
@@ -574,6 +590,10 @@
     "tools/test-m9-spmi-arbiter-host.cpp": {
       "bytes": 10309,
       "sha256": "5d2bfde59e054d933bcdcc92434cc2801a967a00629040a9387c6e7aa14868ad"
+    },
+    "tools/test-m9-ufs-proto-host.cpp": {
+      "bytes": 12208,
+      "sha256": "43221e0d6b98a8f7fc61014b72cd336b0da0301460f6d7345aa36030ebce0779"
     },
     "tools/test-m9-wlan-board-host.cpp": {
       "bytes": 11383,
@@ -932,8 +952,8 @@
       "real_device_verified_in_20h392": false,
       "report": "reports/m9-sagit-hardware-gaps-20270101.json",
       "standalone_host_tests": {
-        "passed_count": 246,
-        "total_count": 246
+        "passed_count": 278,
+        "total_count": 278
       },
       "status_counts": {
         "hardware_platform_limited": 1,
@@ -1028,11 +1048,24 @@
         ],
         "total_count": 38,
         "wave": 43
+      },
+      "wave_45_ufs_usb_dsi_host_tests": {
+        "commit": "b365328",
+        "passed_count": 32,
+        "report": "reports/m9-sagit-ufs-usb-dsi-host-tests-20270101.json",
+        "runner": "tools/run-m9-ufs-usb-dsi-tests.py",
+        "sources": [
+          "tools/test-m9-ufs-proto-host.cpp",
+          "tools/test-m9-dwc3-xfer-host.cpp",
+          "tools/test-m9-mipi-dsi-host.cpp"
+        ],
+        "total_count": 32,
+        "wave": 45
       }
     },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "286139a",
+      "baseline_commit": "b365328",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -1387,5 +1420,5 @@
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 44
+  "wave": 46
 }

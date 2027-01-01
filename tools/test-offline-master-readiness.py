@@ -518,7 +518,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "286139a",
+        "baseline_commit": "b365328",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -574,10 +574,13 @@ def collect_m9(evidence):
     wifi_baseband_path = ROOT / "reports/m9-sagit-wifi-baseband-host-tests-20270101.json"
     wifi_baseband, _ = evidence.source_report(
         wifi_baseband_path, "e57beeef30edc6ee8519b892c5532e39540e36511e719e366fc6da036bc53f76", 6038)
+    ufs_usb_dsi_path = ROOT / "reports/m9-sagit-ufs-usb-dsi-host-tests-20270101.json"
+    ufs_usb_dsi, _ = evidence.source_report(
+        ufs_usb_dsi_path, "59a28c8c71138c65b6de4ca81d31c51628c3f8498f7a21a27b6003614512dce9", 5314)
     for flag in ("real_device_verified_in_20h392", "device_booted"):
         require(all(report[flag] is False
                     for report in (blueprint, protocol, startup, bus_sensors, rtc_input_mmu,
-                                   touch_bt, wifi_baseband)),
+                                   touch_bt, wifi_baseband, ufs_usb_dsi)),
                 f"M9 blueprint and standalone host tests must report {flag}=false")
     require(blueprint["host_tests_passed"] is True, "M9 blueprint reference host tests must pass")
     protocol_counts = m9_host_counts(protocol, 73)
@@ -586,8 +589,9 @@ def collect_m9(evidence):
     rtc_input_mmu_counts = m9_host_counts(rtc_input_mmu, 21)
     touch_bt_counts = m9_host_counts(touch_bt, 42)
     wifi_baseband_counts = m9_host_counts(wifi_baseband, 38)
+    ufs_usb_dsi_counts = m9_host_counts(ufs_usb_dsi, 32)
     host_counts = (protocol_counts, startup_counts, bus_sensors_counts, rtc_input_mmu_counts,
-                   touch_bt_counts, wifi_baseband_counts)
+                   touch_bt_counts, wifi_baseband_counts, ufs_usb_dsi_counts)
 
     return {
         "milestone": "M9", "wave": 23, "commit": "994cfe2", "report": display_path(path),
@@ -686,6 +690,20 @@ def collect_m9(evidence):
             ],
             **wifi_baseband_counts,
         },
+        "wave_45_ufs_usb_dsi_host_tests": {
+            "wave": 45, "commit": "b365328", "report": display_path(ufs_usb_dsi_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-ufs-usb-dsi-tests.py",
+                                      "f09faafd37219a40651ca849dda6d9f1a11ed95acce7fb380edef6c5311cb646", 8705),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-ufs-proto-host.cpp",
+                                "43221e0d6b98a8f7fc61014b72cd336b0da0301460f6d7345aa36030ebce0779", 12208),
+                evidence.record(ROOT / "tools/test-m9-dwc3-xfer-host.cpp",
+                                "67a562f67ae896447c7135d1f0ac8064e6f9b04ac2756cc3c717d55001a7153e", 18208),
+                evidence.record(ROOT / "tools/test-m9-mipi-dsi-host.cpp",
+                                "b59f08963ccdde71c2e3be98c52c56278983227601c8776205e70adbf6dbe8ff", 12084),
+            ],
+            **ufs_usb_dsi_counts,
+        },
         "standalone_host_tests": {key: sum(counts[key] for counts in host_counts)
                                   for key in ("passed_count", "total_count")},
         "real_device_verified_in_20h392": False,
@@ -764,7 +782,7 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 44,
+        "wave": 46,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
