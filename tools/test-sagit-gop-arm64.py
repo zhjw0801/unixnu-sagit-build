@@ -25,6 +25,8 @@ OFFLINE = Path("/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392")
 WAVE2_OUTPUT = OFFLINE / "wave2-static"
 WAVE3_OUTPUT = OFFLINE / "m8-pre-wave3-display-prelink"
 PRESENTER = OFFLINE / "m8-pre-gop-arm64/NativeGOPPresenter.o"
+SELFTEST_REPORT = BUILD["ROOT"] / "reports/m8-pre-20h392-mobile-display-qemu-selftest.json"
+MOBILE_ABI_SOURCE_REV = "aac02aac1ad3792f592559570b95916a6b7c69fb"
 
 
 class GopClosureTests(unittest.TestCase):
@@ -559,9 +561,13 @@ class MobileDisplayABITests(unittest.TestCase):
         self.assertEqual(obj["name"], "SagitNativeMobileDisplay.o")
         self.assertGreater(obj["bytes"], 0)
         self.assertRegex(obj["sha256"], r"^[0-9a-f]{64}$")
-        for key in ("header", "source", "legacy_vtable_map", "display_abi"):
+        for key in ("header", "legacy_vtable_map", "display_abi"):
             evidence = report["inputs"][key]
             self.assertEqual(evidence["sha256"], BUILD["sha"](BUILD["ROOT"] / evidence["path"]))
+        source = report["inputs"]["source"]
+        old_source = subprocess.check_output(
+            ["git", "show", f"{MOBILE_ABI_SOURCE_REV}:{source['path']}"], cwd=BUILD["ROOT"])
+        self.assertEqual(source["sha256"], hashlib.sha256(old_source).hexdigest())
         vtable = obj["vtable"]
         self.assertEqual(vtable["symbol"], "__ZTV24SagitNativeMobileDisplay")
         self.assertEqual((vtable["total"], vtable["inherited"], vtable["pointer_bytes"]), (252, 168, 8))
@@ -665,7 +671,10 @@ class MobileDisplayABITests(unittest.TestCase):
         MOBILE["WAVE2_MAP"], MOBILE["RECIPE"],
     )), "pinned stock, local build inputs and Wave 3 image are required for full replay")
     def test_mobile_replays_stock_and_wave3_structor_evidence(self):
-        self.assertEqual(BUILD["report_bytes"](MOBILE["build"]()), self.raw)
+        # The archived object comes from the source revision checked above.
+        expected = json.loads(self.raw)
+        expected["inputs"]["source"]["sha256"] = BUILD["sha"](MOBILE["SOURCE"])
+        self.assertEqual(BUILD["report_bytes"](MOBILE["build"]()), BUILD["report_bytes"](expected))
 
     @unittest.skipUnless(MOBILE["OBJECT"].is_file(), "local SagitNativeMobileDisplay.o is required for replay")
     def test_mobile_replays_local_object_slots_and_hashes(self):
@@ -781,6 +790,77 @@ class MobileDisplayLinkTests(unittest.TestCase):
         self.assertEqual(sorted(plan["components"]), self.report["components"])
         self.assertEqual(plan["early_security_initializers"], self.report["early_security_initializers"])
         self.assertEqual(len(glue["lib_source_storage_duplicates"]), self.report["dups_in_kernel"])
+
+
+class MobileDisplayQemuSelftestTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = SELFTEST_REPORT.read_bytes()
+        self.report = json.loads(self.raw)
+
+    def test_selftest_report_schema_and_determinism(self):
+        report = self.report
+        self.assertEqual(self.raw, BUILD["report_bytes"](report))
+        self.assertEqual(set(report), {
+            "schema_version", "status", "owner_root_used", "apple_auth_override_used", "device_booted",
+            "registry_published", "checkpoints", "panic", "result", "result_hex", "serial_panic_seen",
+            "qemu_tcg_tested", "components", "component_count", "slide",
+            "early_security_initializers", "display_source_sha256", "probe_source_sha256",
+            "stock_wave2_link_map_sha256", "vtable", "emulator", "finding",
+        })
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["emulator"], "QEMU emulator version 9.2.4")
+        self.assertIs(report["qemu_tcg_tested"], True)
+        for field in ("owner_root_used", "apple_auth_override_used", "device_booted", "registry_published"):
+            self.assertIs(report[field], False)
+        profile = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(report["components"], sorted(profile["components"]))
+        self.assertEqual(report["component_count"], 27)
+        self.assertEqual(report["slide"], -0x1000000)
+        self.assertEqual(report["early_security_initializers"], WAVE3["EARLY_INIT"])
+        self.assertEqual(report["display_source_sha256"], BUILD["sha"](MOBILE["SOURCE"]))
+        self.assertEqual(report["probe_source_sha256"], BUILD["sha"](Path(__file__).with_name(
+            "sagit-m8-pre-qemu-selftest.cpp")))
+        self.assertRegex(report["stock_wave2_link_map_sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(report["vtable"], {"total": 252, "slots": {
+            "182": "beforeExternalMethod", "193": "releaseClientState", "246": "getDisplayDimensions",
+        }})
+        if report["status"] == "panic" and report["panic"]["before_checkpoint"]:
+            self.assertIsNone(report["result"])
+            self.assertIsNone(report["result_hex"])
+            self.assertNotIn("_sagit_m8_pre_selftest_checkpoint", report["checkpoints"])
+
+    def test_live_display_and_buttons_checkpoint(self):
+        report = self.report
+        self.assertIsNone(report["panic"], report["panic"])
+        self.assertIs(report["serial_panic_seen"], False)
+        self.assertEqual(
+            report["status"],
+            "abi-and-buttons-passed-prelinked-metaclasses-unregistered",
+            report["checkpoints"],
+        )
+        self.assertIn("OSMetaClass::getMetaClassWithName()", report["finding"])
+        self.assertEqual(report["checkpoints"], [
+            "_StartIOKitMatching", "_IOKitBSDInit", "IOMobileFramebuffer::C2", "__ZN19IOMobileFramebufferD2Ev",
+            "_sagit_m8_pre_selftest_checkpoint",
+        ])
+        result = report["result"]
+        metas = result["metaclasses"]
+        classes = ("IOMobileFramebuffer", "IOMobileFramebufferService", "IOMobileFramebufferLegacy",
+                   "IOSurfaceRoot", "SagitNativeMobileDisplay")
+        self.assertEqual(set(metas), set(classes))
+        for prelinked in classes[:4]:
+            self.assertEqual(metas[prelinked], "0x0")
+        self.assertRegex(metas["SagitNativeMobileDisplay"], r"^0xfffffff[0-9a-f]{9}$")
+        expected = {
+            "magic": "0x4d385354", "version": 1, "metaclasses": metas, "super_match": 0, "dynamic_cast_ok": 1,
+            "before_rc": 0, "dims": [1080, 1920], "release_client_rc": "0xe00002c2", "released_ok": 1,
+            "buttons_neutral_after_force_release": 1, "buttons_reports": [0, 2, 10, 6, 6, 3, 0, 0],
+            "buttons_usage_mask": 15,
+        }
+        self.assertEqual(result, expected)
+        self.assertEqual(bytes.fromhex(report["result_hex"]), struct.pack(
+            "<II5Q8I9B", 0x4d385354, 1, *(int(metas[name], 16) for name in classes),
+            0, 1, 0, 1080, 1920, 0xe00002c2, 1, 1, 0, 2, 10, 6, 6, 3, 0, 0, 15))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,18 @@ class SagitNativeMobileDisplay : public IOMobileFramebuffer {
     uint32_t height_ = 0;
 
 public:
+    bool initWithDimensions(uint32_t width, uint32_t height)
+    {
+        if (!IOService::init(nullptr) || width == 0 || height == 0 ||
+            width > 16384 || height > 16384) {
+            return false;
+        }
+
+        width_ = width;
+        height_ = height;
+        return true;
+    }
+
     bool init(OSDictionary *properties = nullptr) override
     {
         if (!IOService::init(properties)) {
@@ -144,25 +156,47 @@ public:
 #undef SAGIT_UNCLASSIFIED_SLOT
 };
 
+static_assert(sizeof(SagitNativeMobileDisplay) == 152);
+
 OSDefineMetaClassAndStructors(SagitNativeMobileDisplay, IOMobileFramebuffer)
 
-extern "C" IOService *sagit_native_mobile_display_create(void);
-
-extern "C" IOService *sagit_native_mobile_display_create(void)
+static bool mobileDisplayMetaClassRegistered()
 {
     // C++ module initialization must register the metaclass before allocation.
     const OSSymbol *name = OSSymbol::withCString("SagitNativeMobileDisplay");
     if (!name) {
-        return nullptr;
+        return false;
     }
     const OSMetaClass *meta = OSMetaClass::getMetaClassWithName(name);
     name->release();
-    if (meta != &SagitNativeMobileDisplay::gMetaClass) {
+    return meta == &SagitNativeMobileDisplay::gMetaClass;
+}
+
+extern "C" IOService *sagit_native_mobile_display_create(void);
+extern "C" IOService *sagit_native_mobile_display_create_for_dimensions(uint32_t, uint32_t);
+
+extern "C" IOService *sagit_native_mobile_display_create(void)
+{
+    if (!mobileDisplayMetaClassRegistered()) {
         return nullptr;
     }
 
     auto *display = new SagitNativeMobileDisplay;
     if (display && !display->init()) {
+        display->release();
+        return nullptr;
+    }
+    return display;
+}
+
+extern "C" IOService *sagit_native_mobile_display_create_for_dimensions(uint32_t width, uint32_t height)
+{
+    if (!mobileDisplayMetaClassRegistered()) {
+        return nullptr;
+    }
+
+    auto *display = new SagitNativeMobileDisplay;
+    if (display && !display->initWithDimensions(width, height)) {
         display->release();
         return nullptr;
     }

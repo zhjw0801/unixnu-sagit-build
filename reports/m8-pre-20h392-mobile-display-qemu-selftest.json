@@ -1,0 +1,98 @@
+{
+  "apple_auth_override_used": false,
+  "checkpoints": [
+    "_StartIOKitMatching",
+    "_IOKitBSDInit",
+    "IOMobileFramebuffer::C2",
+    "__ZN19IOMobileFramebufferD2Ev",
+    "_sagit_m8_pre_selftest_checkpoint"
+  ],
+  "component_count": 27,
+  "components": [
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleAudioClockLibs",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.driver.AppleIISController",
+    "com.apple.driver.AppleM2ScalerCSCDriver",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.driver.IODARTFamily",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOAVFamily",
+    "com.apple.iokit.IOAudio2Family",
+    "com.apple.iokit.IOCECFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOHDCPFamily",
+    "com.apple.iokit.IOMobileGraphicsFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOSurface",
+    "com.apple.kec.Libm",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.AppleMatch",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.sandbox"
+  ],
+  "device_booted": false,
+  "display_source_sha256": "52964074ad92fd6d7d8991f71bb8f4603afa901b2c1aca0e16a327a7b767a639",
+  "early_security_initializers": {
+    "com.apple.driver.AppleMobileFileIntegrity": 18446744005064491808
+  },
+  "emulator": "QEMU emulator version 9.2.4",
+  "finding": "At IOPlatformExpertDevice match time inside _StartIOKitMatching, all 7 live ABI and button checks passed with zero panics, while OSMetaClass::getMetaClassWithName() returned 0x0 for the 4 prelinked Wave 3 kext classes. Live M8 IORegistry publication must sequence after IOMobileGraphicsFamily kext OSKext initialization.",
+  "owner_root_used": false,
+  "panic": null,
+  "probe_source_sha256": "fc7b1ae667a1974d27a98973ef610619e680739edced8b9500d51c6cee5afa38",
+  "qemu_tcg_tested": true,
+  "registry_published": false,
+  "result": {
+    "before_rc": 0,
+    "buttons_neutral_after_force_release": 1,
+    "buttons_reports": [
+      0,
+      2,
+      10,
+      6,
+      6,
+      3,
+      0,
+      0
+    ],
+    "buttons_usage_mask": 15,
+    "dims": [
+      1080,
+      1920
+    ],
+    "dynamic_cast_ok": 1,
+    "magic": "0x4d385354",
+    "metaclasses": {
+      "IOMobileFramebuffer": "0x0",
+      "IOMobileFramebufferLegacy": "0x0",
+      "IOMobileFramebufferService": "0x0",
+      "IOSurfaceRoot": "0x0",
+      "SagitNativeMobileDisplay": "0xfffffff007c522c8"
+    },
+    "release_client_rc": "0xe00002c2",
+    "released_ok": 1,
+    "super_match": 0,
+    "version": 1
+  },
+  "result_hex": "5453384d010000000000000000000000000000000000000000000000000000000000000000000000c822c507f0ffffff0000000001000000000000003804000080070000c20200e0010000000100000000020a06060300000f",
+  "schema_version": 1,
+  "serial_panic_seen": false,
+  "slide": -16777216,
+  "status": "abi-and-buttons-passed-prelinked-metaclasses-unregistered",
+  "stock_wave2_link_map_sha256": "21be5347018e016f86aa3300a9efd2022bc517f545884ca773c95b4171706a64",
+  "vtable": {
+    "slots": {
+      "182": "beforeExternalMethod",
+      "193": "releaseClientState",
+      "246": "getDisplayDimensions"
+    },
+    "total": 252
+  }
+}
