@@ -1297,6 +1297,108 @@ class Wave3UnifiedEnvelopeTests(unittest.TestCase):
         self.assertIn("Image verification: PASS", verify["stdout"])
 
 
+class Wave3QuadEnvelopeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.builder = runpy.run_path(str(Path(__file__).with_name("build-m8-pre-wave3-quad-envelope.py")))
+        cls.wave15 = cls.builder["WAVE15"]
+        cls.output = cls.builder["OUTPUT"]
+        cls.raw_report = cls.builder["REPORT"].read_bytes()
+        cls.report = json.loads(cls.raw_report)
+
+    def test_canonical_report_and_static_scope(self):
+        self.assertEqual(self.report["status"], "static-transport-verified")
+        self.assertEqual(self.raw_report, BUILD["report_bytes"](self.report))
+        self.assertEqual(self.raw_report, (self.output / "convergence-summary.json").read_bytes())
+        for flag in ("bootable", "runtime_qualified", "device_tested", "real_device_ladder_member"):
+            self.assertIs(self.report[flag], False)
+
+    def test_pinned_event_sources_and_full_stack(self):
+        pins = json.loads(self.builder["WAVE18_REPORT"].read_bytes())["source_sha256"]
+        for name in ("SagitButtonEventService", "SagitTouchEventService"):
+            for suffix in (".cpp", ".h"):
+                source = self.report["inputs"][name + suffix]
+                self.assertEqual(source["sha256"], pins[f"drivers/{name}{suffix}"])
+                self.assertEqual(self.wave15.measure(Path(source["path"])),
+                                 {key: source[key] for key in ("bytes", "sha256")})
+        self.assertEqual(set(self.report["compiled_objects"]), {
+            "sagit_dwc3_console.o", "SagitNativeMobileDisplay.o", "SagitButtonsDevice.o",
+            "SagitButtonEventService.o", "SagitTouchEventService.o", "IOHIDEvent.o",
+            "IOHIDEventService.o", "IOHIDEventService.iig.o", "IOHIDEventServiceQueue.o",
+            "IOHIDEventServiceUserClient.o",
+        })
+        self.assertEqual(self.report["iohid_source_revision"], "2365347f5147a1e2a46de21acd08d27fe0906e85")
+        self.assertEqual(self.report["display_vtable_slots"], 252)
+
+    def test_prelink_components_storage_and_size_limits(self):
+        profile = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(self.report["components"], sorted(profile["components"]))
+        self.assertEqual(self.report["component_count"], 27)
+        self.assertEqual(self.report["early_security_initializers"],
+                         {"com.apple.driver.AppleMobileFileIntegrity": 0xfffffff0046f8320})
+        self.assertEqual(self.report["dups_in_kernel"], 0)
+        self.assertEqual(self.report["inputs"]["original-bindings.S"]["sha256"],
+                         "d549d065ad136176c1cfc5b2868a9beb91c1fcd8870ee1a859085e5d6760b390")
+        stripped = WAVE3["measure"](self.output / "kernel.stripped.macho")
+        self.assertEqual(stripped["lzma_alone_bytes"], self.report["kernel_stripped_lzma_bytes"])
+        self.assertLessEqual(stripped["lzma_alone_bytes"], 37_748_736)
+        self.assertLessEqual(self.report["artifacts"]["payload.img.lzma"]["bytes"], 37_748_736)
+
+    def test_symbol_and_link_map_replay(self):
+        checks = self.builder["map_report"](self.output / "kernel-link.map")
+        self.assertEqual(checks, self.report["link_map"])
+        self.assertEqual(checks["forbidden_symbols_present"], dict.fromkeys((
+            "_native_owner_root_checkpoint", "_sagit_m8_pre_selftest_checkpoint",
+            "_sagit_m8_pre_buttons_checkpoint", "_sagit_m8_pre_unified_checkpoint",
+            "_sagit_m8_pre_quad_checkpoint", "_sagit_vm_event_checkpoint", "VirtioMmioBlock",
+        ), False))
+        self.assertEqual(Path(checks["touch_vtable_provider"]).name, "SagitTouchEventService.o")
+        self.assertFalse(checks["libSourceStorage.a"])
+        self.assertEqual(len(checks["storage_got_references"]), 2)
+        for row in checks["storage_got_references"]:
+            self.assertTrue(row["symbol"].endswith(".got"))
+            self.assertTrue(row["provider"].endswith("/libSagitStorageBindings.a(original-bindings.o)"))
+        symbols = self.wave15.symbol_report(self.output / "kernel.native", self.output / "kernel.macho",
+                                           self.output, None)
+        self.assertEqual(symbols, self.report["symbols"])
+        for row in symbols.values():
+            self.assertEqual(row["undefined_count"], 0)
+            self.assertEqual(row["duplicate_external_count"], 0)
+            self.assertIn("__ZTV22SagitTouchEventService", row["required_symbols"])
+
+    def test_fat16_transport_and_trust_cache_replay(self):
+        image = (self.output / self.builder["TRANSPORT"]).read_bytes()
+        boot = runpy.run_path(str(Path(__file__).with_name("repack-bootimg.py")))
+        lzma_pack = runpy.run_path(str(Path(__file__).with_name("mksagit-payload-lzma.py")))
+        ramdisk = (self.output / "payload.img.lzma").read_bytes()
+        self.assertEqual(len(image) % 65536, 0)
+        self.assertEqual(boot["unpack"](image)[3], ramdisk)
+        self.assertEqual(lzma_pack["unpack"](ramdisk), (self.output / "payload.img").read_bytes())
+        fat = self.report["fat16"]
+        self.assertEqual((fat["bytes"], fat["volume_label"], fat["kernel_args"]),
+                         (56 << 20, "ADRENOLINE", self.wave15.WAVE6_ARGS))
+        self.assertGreater(fat["free_bytes"], 0)
+        trust = subprocess.check_output([
+            "mtype", "-i", self.output / "payload.img", "::/EFI/UniXNU/Payloads/ValidTrustCaches.bin",
+        ])
+        self.assertEqual(trust, self.wave15.TRUST.read_bytes())
+        self.assertEqual((len(trust), hashlib.sha256(trust).hexdigest()),
+                         (67620, "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537"))
+        self.assertIs(fat["valid_trust_caches_byte_verified"], True)
+
+    def test_artifact_hashes_and_transport_verifier(self):
+        artifacts = self.report["artifacts"]
+        self.assertEqual(set(artifacts) | {"convergence-summary.json"},
+                         {path.name for path in self.output.iterdir()})
+        for name, measured in artifacts.items():
+            with self.subTest(name=name):
+                self.assertEqual(self.wave15.measure(self.output / name), measured)
+        verify = self.report["verify_image"]
+        self.assertEqual((verify["exit_code"], verify["status"]), (0, "PASS"))
+        self.assertEqual(verify["stdout"], (self.output / "verify-image.txt").read_text().splitlines())
+        self.assertIn("Image verification: PASS", verify["stdout"])
+
+
 class FbSelectorAuditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
