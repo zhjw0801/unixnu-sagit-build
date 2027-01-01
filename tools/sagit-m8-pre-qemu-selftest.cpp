@@ -26,6 +26,11 @@ struct __attribute__((packed)) SagitM8PreSelftestResult {
     uint64_t sagit_meta;
     uint32_t super_match;
     uint32_t dynamic_cast_ok;
+    uint32_t fb_registry_attached;
+    uint32_t fb_registry_matched;
+    uint32_t fb_registry_provider_match;
+    uint32_t fb_registry_cleaned;
+    uint32_t iosurface_root_published;
     uint32_t before_rc;
     uint32_t width;
     uint32_t height;
@@ -36,7 +41,7 @@ struct __attribute__((packed)) SagitM8PreSelftestResult {
     uint8_t buttons_usage_mask;
 };
 
-static_assert(sizeof(SagitM8PreSelftestResult) == 105);
+static_assert(sizeof(SagitM8PreSelftestResult) == 125);
 
 extern "C" __attribute__((noinline)) void sagit_m8_pre_selftest_checkpoint(
     const SagitM8PreSelftestResult *result);
@@ -106,37 +111,68 @@ bool SagitM8PreSelftest::start(IOService *provider)
 
     SagitM8PreSelftestResult result{};
     result.magic = 0x4d385354U;
-    result.version = 2;
+    result.version = 3;
     result.iosurface_load_rc = static_cast<uint32_t>(
-        OSKext::loadKextWithIdentifier("com.apple.iokit.IOSurface", false));
+        OSKext::loadKextWithIdentifier("com.apple.iokit.IOSurface", false, false,
+                                      kOSKextExcludeNone, kOSKextExcludeNone));
     result.iomgfx_load_rc = static_cast<uint32_t>(
         OSKext::loadKextWithIdentifier("com.apple.iokit.IOMobileGraphicsFamily", false));
     const auto *fbMeta = lookupMetaClass("IOMobileFramebuffer");
     const auto *sagitMeta = lookupMetaClass("SagitNativeMobileDisplay");
+    const auto *surfaceRootMeta = lookupMetaClass("IOSurfaceRoot");
     result.framebuffer_meta = reinterpret_cast<uintptr_t>(fbMeta);
     result.framebuffer_service_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOMobileFramebufferService"));
     result.framebuffer_legacy_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOMobileFramebufferLegacy"));
     result.framebuffer_userclient_meta = reinterpret_cast<uintptr_t>(
         lookupMetaClass("IOMobileFramebufferUserClient"));
-    result.surface_root_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOSurfaceRoot"));
+    result.surface_root_meta = reinterpret_cast<uintptr_t>(surfaceRootMeta);
     result.sagit_meta = reinterpret_cast<uintptr_t>(sagitMeta);
     result.super_match = sagitMeta && fbMeta && sagitMeta->getSuperClass() == fbMeta;
 
+    OSDictionary *surfMatch = IOService::serviceMatching("IOSurfaceRoot");
+    IOService *surf = surfMatch ? IOService::copyMatchingService(surfMatch) : nullptr;
+    if (!surf && surfMatch) {
+        surf = IOService::waitForMatchingService(surfMatch, 2ULL * 1000000000ULL);
+    }
+    result.iosurface_root_published = (surf && surf->getMetaClass() == surfaceRootMeta) ? 1 : 0;
+    OSSafeReleaseNULL(surf);
+    OSSafeReleaseNULL(surfMatch);
+
+    IOService *service = sagit_native_mobile_display_create_for_dimensions(1080, 1920);
     result.before_rc = static_cast<uint32_t>(kIOReturnNotReady);
     result.release_client_rc = static_cast<uint32_t>(kIOReturnNotReady);
-    IOService *service = sagit_native_mobile_display_create_for_dimensions(1080, 1920);
-    auto *fb = OSDynamicCast(IOMobileFramebuffer, service);
-    result.dynamic_cast_ok = fb != nullptr;
-    if (fb) {
-        result.before_rc = static_cast<uint32_t>(fb->beforeExternalMethod());
-        uint32_t width = 0;
-        uint32_t height = 0;
-        fb->getDisplayDimensions(&width, &height);
-        result.width = width;
-        result.height = height;
-        result.release_client_rc = static_cast<uint32_t>(fb->releaseClientState(nullptr));
-        fb->release();
+    bool attached = service && service->attach(provider);
+    result.fb_registry_attached = attached ? 1 : 0;
+    if (attached) {
+        service->registerService(kIOServiceSynchronous);
+        OSDictionary *fbMatch = IOService::serviceMatching("IOMobileFramebuffer");
+        IOService *matchedFb = fbMatch ? IOService::copyMatchingService(fbMatch) : nullptr;
+        OSSafeReleaseNULL(fbMatch);
+        result.fb_registry_matched = (matchedFb && matchedFb == service) ? 1 : 0;
+        result.fb_registry_provider_match = (matchedFb && matchedFb->getProvider() == provider) ? 1 : 0;
+        auto *fb = OSDynamicCast(IOMobileFramebuffer, matchedFb);
+        result.dynamic_cast_ok = (fb != nullptr && fb == OSDynamicCast(IOMobileFramebuffer, service)) ? 1 : 0;
+        if (fb) {
+            result.before_rc = static_cast<uint32_t>(fb->beforeExternalMethod());
+            uint32_t width = 0;
+            uint32_t height = 0;
+            fb->getDisplayDimensions(&width, &height);
+            result.width = width;
+            result.height = height;
+            result.release_client_rc = static_cast<uint32_t>(fb->releaseClientState(nullptr));
+        }
+        OSSafeReleaseNULL(matchedFb);
+        service->terminate(kIOServiceSynchronous);
+        if (service->getProvider() == provider) {
+            service->detach(provider);
+        }
+        service->release();
         result.released_ok = 1;
+        OSDictionary *afterMatch = IOService::serviceMatching("IOMobileFramebuffer");
+        IOService *afterTeardown = afterMatch ? IOService::copyMatchingService(afterMatch) : nullptr;
+        OSSafeReleaseNULL(afterMatch);
+        result.fb_registry_cleaned = (afterTeardown == nullptr) ? 1 : 0;
+        OSSafeReleaseNULL(afterTeardown);
     } else if (service) {
         service->release();
     }

@@ -41,8 +41,8 @@ PANICS = ("_panic", "_panic_with_options", "_DebuggerTrapWithState")
 MILESTONES = ("_StartIOKitMatching", "_IOKitBSDInit", "_vfs_mountroot")
 METACLASSES = ("IOMobileFramebuffer", "IOMobileFramebufferService", "IOMobileFramebufferLegacy",
                "IOMobileFramebufferUserClient", "IOSurfaceRoot", "SagitNativeMobileDisplay")
-RESULT = struct.Struct("<II2I6Q8I9B")
-assert RESULT.size == 105
+RESULT = struct.Struct("<II2I6Q13I9B")
+assert RESULT.size == 125
 PRESTAGE_FIELDS = (
     "trust_model", "apple_personalization_claimed", "signature_algorithm", "manifest_magic",
     "manifest_version", "public_key_modulus_sha256", "prestage_elf_sha256",
@@ -179,27 +179,35 @@ class GDBStdio:
 def decode_result(raw):
     magic, version, iosurface_rc, iomgfx_rc, *fields = RESULT.unpack(raw)
     metas = dict(zip(METACLASSES, (hex(value) for value in fields[:6])))
-    super_match, cast_ok, before, width, height, release_client, released, neutral = fields[6:14]
+    (super_match, cast_ok, fb_registry_attached, fb_registry_matched, fb_registry_provider_match,
+     fb_registry_cleaned, iosurface_root_published, before, width, height, release_client,
+     released, neutral) = fields[6:19]
     return {
         "magic": f"{magic:#010x}", "version": version, "metaclasses": metas,
         "iosurface_load_rc": f"{iosurface_rc:#010x}", "iomgfx_load_rc": f"{iomgfx_rc:#010x}",
-        "super_match": super_match, "dynamic_cast_ok": cast_ok, "before_rc": before,
-        "dims": [width, height], "release_client_rc": f"{release_client:#010x}", "released_ok": released,
-        "buttons_neutral_after_force_release": neutral, "buttons_reports": fields[14:22],
-        "buttons_usage_mask": fields[22],
+        "super_match": super_match, "dynamic_cast_ok": cast_ok,
+        "fb_registry_attached": fb_registry_attached, "fb_registry_matched": fb_registry_matched,
+        "fb_registry_provider_match": fb_registry_provider_match, "fb_registry_cleaned": fb_registry_cleaned,
+        "iosurface_root_published": iosurface_root_published,
+        "before_rc": before, "dims": [width, height], "release_client_rc": f"{release_client:#010x}",
+        "released_ok": released, "buttons_neutral_after_force_release": neutral,
+        "buttons_reports": fields[19:27], "buttons_usage_mask": fields[27],
     }
 
 
 def passed(result):
     metas = result["metaclasses"]
     values = metas.values()
-    return (result["magic"] == "0x4d385354" and result["version"] == 2
+    return (result["magic"] == "0x4d385354" and result["version"] == 3
             and result["iosurface_load_rc"] == result["iomgfx_load_rc"] == "0x00000000"
             and set(metas) == set(METACLASSES) and len(set(values)) == 6
             and all(len(pointer) == 18 and pointer.startswith("0xfffffff0") and int(pointer, 16) != 0
                     for pointer in values)
             and metas["IOMobileFramebuffer"] == STOCK_FB_META
             and result["super_match"] == result["dynamic_cast_ok"] == result["released_ok"] == 1
+            and result["fb_registry_attached"] == result["fb_registry_matched"] == 1
+            and result["fb_registry_provider_match"] == result["fb_registry_cleaned"] == 1
+            and result["iosurface_root_published"] == 1
             and result["before_rc"] == 0 and result["dims"] == [1080, 1920]
             and result["release_client_rc"] == "0xe00002c2"
             and result["buttons_reports"] == [0, 2, 10, 6, 6, 3, 0, 0]
@@ -276,6 +284,10 @@ def observe(vm, process, symbols, prestage, report, work):
                 expected in report["checkpoints"] for expected in (*MILESTONES[:2], "IOMobileFramebuffer::C2", D2)
             )
             res = report["result"]
+            report["registry_published"] = bool(
+                res["fb_registry_attached"] == 1 and res["fb_registry_matched"] == 1
+                and res["fb_registry_provider_match"] == 1 and res["fb_registry_cleaned"] == 1
+            )
             report["status"] = "passed" if has_milestones and passed(res) else "selftest-failed"
             load_results = {"com.apple.iokit.IOSurface": res["iosurface_load_rc"],
                             "com.apple.iokit.IOMobileGraphicsFamily": res["iomgfx_load_rc"]}

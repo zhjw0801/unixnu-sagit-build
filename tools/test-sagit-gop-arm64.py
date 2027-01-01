@@ -824,8 +824,9 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
             "public_key_modulus_sha256": owner_root["public_modulus_sha256"],
             "prestage_elf_sha256": owner_root["prestage_elf_sha256"],
         })
-        for field in ("owner_root_used", "apple_auth_override_used", "device_booted", "registry_published"):
+        for field in ("owner_root_used", "apple_auth_override_used", "device_booted"):
             self.assertIs(report[field], False)
+        self.assertIs(report["registry_published"], True)
         profile = json.loads(WAVE3["REPORT"].read_bytes())
         self.assertEqual(report["components"], sorted(profile["components"]))
         self.assertEqual(report["component_count"], 27)
@@ -858,16 +859,19 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         for pointer in metas.values():
             self.assertRegex(pointer, r"\A0xfffffff0[0-9a-f]{8}\Z")
         expected = {
-            "magic": "0x4d385354", "version": 2, "metaclasses": metas, "super_match": 1, "dynamic_cast_ok": 1,
+            "magic": "0x4d385354", "version": 3, "metaclasses": metas, "super_match": 1, "dynamic_cast_ok": 1,
             "iosurface_load_rc": "0x00000000", "iomgfx_load_rc": "0x00000000",
+            "fb_registry_attached": 1, "fb_registry_matched": 1, "fb_registry_provider_match": 1,
+            "fb_registry_cleaned": 1, "iosurface_root_published": 1,
             "before_rc": 0, "dims": [1080, 1920], "release_client_rc": "0xe00002c2", "released_ok": 1,
             "buttons_neutral_after_force_release": 1, "buttons_reports": [0, 2, 10, 6, 6, 3, 0, 0],
             "buttons_usage_mask": 15,
         }
         self.assertEqual(result, expected)
         self.assertEqual(bytes.fromhex(report["result_hex"]), struct.pack(
-            "<II2I6Q8I9B", 0x4d385354, 2, 0, 0, *(int(metas[name], 16) for name in classes),
-            1, 1, 0, 1080, 1920, 0xe00002c2, 1, 1, 0, 2, 10, 6, 6, 3, 0, 0, 15))
+            "<II2I6Q13I9B", 0x4d385354, 3, 0, 0, *(int(metas[name], 16) for name in classes),
+            1, 1, 1, 1, 1, 1, 1, 0, 1080, 1920, 0xe00002c2, 1, 1,
+            0, 2, 10, 6, 6, 3, 0, 0, 15))
 
 
 if __name__ == "__main__":
