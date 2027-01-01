@@ -1,0 +1,241 @@
+{
+  "backup_manifest": {
+    "crypto_state": "unencrypted",
+    "date": "2027-01-01",
+    "device": "415f884",
+    "files": {
+      "sda-gpt-backup.img": {
+        "bytes": 65536,
+        "sha256": "43563ec1b7df747b89f545ad69e2dcdc76828df4f2ad72c223ce0b21ca9494ef"
+      },
+      "sda-gpt-primary.img": {
+        "bytes": 65536,
+        "sha256": "15379a1ebc06f1115b977bdc71c561c5d10b9be6a7318281e4a6df46137caf15"
+      },
+      "sda14-persist.img": {
+        "bytes": 67108864,
+        "sha256": "b9f9450e540471466427304251a3b69d6c301ebe8aaabd3775cd37ad22515539"
+      },
+      "sda15-recovery.img": {
+        "bytes": 67108864,
+        "sha256": "76eb9e2fc2ad653015418f9f096716341d4d1550efffb8ecc8a6f0bb11707f7f"
+      },
+      "sda9-misc.img": {
+        "bytes": 4194304,
+        "sha256": "3edfd5ae8e89ecf3ca41ff3749bc43a7a62dafe7870906240e6bbf3f659664c5"
+      },
+      "sde40-boot.img": {
+        "bytes": 67108864,
+        "sha256": "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0"
+      }
+    },
+    "product": "sagit",
+    "read_only": true,
+    "sda17_bytes": 56446922752,
+    "sda17_fstype": "ext4",
+    "sda_total_bytes": 56916705280,
+    "sda_total_sectors_4k": 13895680,
+    "sde40_baseline_sha256": "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0",
+    "sde40_matches_baseline": true
+  },
+  "offline_checks": {
+    "aligned_split_and_unixnu_exclusive_end": true,
+    "original_userdata_ends_at_last_usable_lba": true,
+    "partition_entries_1_through_17_in_bounds_and_non_overlapping": true,
+    "sde40_sha256_matches_pinned_baseline": true,
+    "six_backup_sizes_and_sha256_verified": true,
+    "unixnu_capacity_meets_requirement": true,
+    "userdata_capacity_meets_captured_usage_and_reserve": true,
+    "userdata_ext4_and_unencrypted_in_capture": true
+  },
+  "original_gpt": {
+    "disk_guid": "98101B32-BBE2-4BF2-A06E-2BB33D000C20",
+    "entry_capacity": 32,
+    "first_usable_lba_4k": 6,
+    "last_usable_lba_4k_inclusive": 13895674,
+    "logical_sector_bytes": 4096,
+    "partitions": [
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 7,
+        "name": "switch",
+        "number": 1,
+        "start_lba_4k": 6
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 15,
+        "name": "ssd",
+        "number": 2,
+        "start_lba_4k": 8
+      },
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 127,
+        "name": "bk1",
+        "number": 3,
+        "start_lba_4k": 16
+      },
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 191,
+        "name": "bk2",
+        "number": 4,
+        "start_lba_4k": 128
+      },
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 255,
+        "name": "bk3",
+        "number": 5,
+        "start_lba_4k": 192
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 383,
+        "name": "keystore",
+        "number": 6,
+        "start_lba_4k": 256
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 511,
+        "name": "frp",
+        "number": 7,
+        "start_lba_4k": 384
+      },
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 1023,
+        "name": "bk4",
+        "number": 8,
+        "start_lba_4k": 512
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 2047,
+        "name": "misc",
+        "number": 9,
+        "start_lba_4k": 1024
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 4095,
+        "name": "logfs",
+        "number": 10,
+        "start_lba_4k": 2048
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 8191,
+        "name": "oops",
+        "number": 11,
+        "start_lba_4k": 4096
+      },
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 12287,
+        "name": "bk5",
+        "number": 12,
+        "start_lba_4k": 8192
+      },
+      {
+        "code": "8300",
+        "end_lba_4k_inclusive": 16383,
+        "name": "bk6",
+        "number": 13,
+        "start_lba_4k": 12288
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 32767,
+        "name": "persist",
+        "number": 14,
+        "start_lba_4k": 16384
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 49151,
+        "name": "recovery",
+        "number": 15,
+        "start_lba_4k": 32768
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 114687,
+        "name": "cache",
+        "number": 16,
+        "start_lba_4k": 49152
+      },
+      {
+        "code": "FFFF",
+        "end_lba_4k_inclusive": 13895674,
+        "name": "userdata",
+        "number": 17,
+        "start_lba_4k": 114688
+      }
+    ],
+    "total_sectors": 13895680
+  },
+  "plan": {
+    "unallocated_usable_tail": {
+      "bytes": 1028096,
+      "end_lba_4k_inclusive": 13895674,
+      "sectors_4k": 251,
+      "start_lba_4k": 13895424
+    },
+    "unixnu": {
+      "bytes": 12884901888,
+      "end_lba_4k_inclusive": 13895423,
+      "minimum_bytes": 8535408640,
+      "name": "unixnu",
+      "number": 18,
+      "sectors_4k": 3145728,
+      "start_lba_4k": 10749696
+    },
+    "userdata": {
+      "bytes": 43560992768,
+      "capacity_minus_captured_used_bytes": 7407919104,
+      "end_lba_4k_inclusive": 10749695,
+      "minimum_bytes": 40448040960,
+      "name": "userdata",
+      "number": 17,
+      "resize2fs_target_4k_blocks": 10635008,
+      "sectors_4k": 10635008,
+      "start_lba_4k": 114688
+    }
+  },
+  "read_only": true,
+  "recovery_runbook": {
+    "executed": false,
+    "steps": [
+      "Before entering Recovery, make and verify a separate restorable userdata backup. The six captured images cover GPT and selected partitions. Keep them off-device.",
+      "In Recovery, verify device identity, sector size, disk GUID and both GPT copies against the capture. Recheck encryption, current userdata usage and the ext4 block size. Stop and recalculate if the geometry, filesystem assumptions or space checks differ.",
+      "Unmount userdata and all aliases. Run e2fsck offline, check the minimum size estimate with resize2fs -P and confirm compatibility with a 4096-byte ext4 block size. Stop if the filesystem is unhealthy or the 10635008-block target is too small.",
+      "Shrink ext4 offline to 10635008 filesystem blocks before changing GPT. Run e2fsck again and independently verify that the resulting block count times the filesystem block size fits the planned userdata partition.",
+      "Preserve the disk GUID, all entries 1–16 and userdata's start, type, unique GUID, name and attributes. Change only its end and add entry 18 unixnu with a fresh unique GUID and the type agreed for the intended consumer. Prepare internally consistent primary and backup GPT headers and arrays with recalculated CRCs.",
+      "Update the backup GPT entry array and then its header. Flush and verify the backup copy, then update the primary array and header. Flush and verify both copies, including CRCs, metadata, LBA bounds and kernel-visible partition sizes. Stop at any failure and verify ext4 and both GPT copies before attempting recovery.",
+      "Boot stock Android. Verify that /data mounts, the data is intact and normal startup completes. If validation fails, stop and use the verified GPT backups and separate userdata recovery path as appropriate to the state of the disk.",
+      "Only after stock Android passes, return to Recovery and recheck the destination is entry 18 unixnu. Verify the SHNGROOT build, image size and write bounds and preserve the 32 MiB log window and 256 MiB margin before any SHNGROOT write."
+    ]
+  },
+  "requirements": {
+    "alignment_bytes": 1048576,
+    "alignment_sectors_4k": 256,
+    "log_window_bytes": 33554432,
+    "resize2fs_assumed_filesystem_block_bytes": 4096,
+    "shngroot_build": "20H392",
+    "shngroot_bytes": 8233418752,
+    "unixnu_margin_bytes": 268435456,
+    "userdata_reserve_bytes": 4294967296
+  },
+  "userdata_usage": {
+    "captured_mount_target": "/system/etc/security/cacerts/87bc3517.0",
+    "df_available_1k_blocks": 18821304,
+    "df_total_1k_blocks": 54127040,
+    "df_used_1k_blocks": 35305736,
+    "filesystem_uuid": "57f8f4bc-abf4-655f-bf67-946fc0f9f25b",
+    "source": "/sbin/.magisk/block/data",
+    "used_bytes": 36153073664
+  }
+}
