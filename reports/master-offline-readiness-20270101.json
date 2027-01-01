@@ -411,6 +411,10 @@
       "bytes": 8366,
       "sha256": "3b303ef6c9052e81898b499b532558dd461284dd66cfb240d9f5fbd4a425fadf"
     },
+    "reports/m9-sagit-bus-sensors-host-tests-20270101.json": {
+      "bytes": 3567,
+      "sha256": "1dbd494fa11b8018e420630c9f52fffd0a0dedb38e027b2c40dfdfa1c83119e1"
+    },
     "reports/m9-sagit-driver-blueprint-20270101.json": {
       "bytes": 17256,
       "sha256": "5e2d5227048b50fb56e82f665352cbc35238019a36629a4c8f221bf1c545bb4d"
@@ -422,6 +426,10 @@
     "reports/m9-sagit-protocol-host-tests-20270101.json": {
       "bytes": 6709,
       "sha256": "92e4e106a09e35de858b95d7ffe3ee8bccc6a44fb5025102baea56486e3bed28"
+    },
+    "reports/m9-sagit-rtc-input-mmu-host-tests-20270101.json": {
+      "bytes": 3645,
+      "sha256": "d465bd277ae8a20938e3d00808ae822b2666a2b9c55237cf08598f10da353140"
     },
     "reports/m9-sagit-startup-audio-rpm-host-tests-20270101.json": {
       "bytes": 10165,
@@ -447,6 +455,10 @@
       "bytes": 9004,
       "sha256": "05510f45b03f08f63c4ff4086ec594b5b769372ff8b7d619d47e458fde5fa2df"
     },
+    "tools/run-m9-bus-sensors-tests.py": {
+      "bytes": 7114,
+      "sha256": "f3567e4ee3054d4823cb562c19b106f368e6ca7963522c04001244e9f5882fff"
+    },
     "tools/run-m9-protocol-host-tests.py": {
       "bytes": 7106,
       "sha256": "afd25ca7cb8750b0e29dc3aa5674c29b89c186d4873b96672d90ad8ce7d68ffb"
@@ -454,6 +466,10 @@
     "tools/run-m9-reference-host-tests.py": {
       "bytes": 16990,
       "sha256": "e0b95ab9c2cba0414702dbbcbea9253515c497afd061c952a4a5ff300e4b4a49"
+    },
+    "tools/run-m9-rtc-input-mmu-tests.py": {
+      "bytes": 7192,
+      "sha256": "3de7d2aa2e33493ca25e276dcec891143f401fcb19f34758adb9e72a1fa1f8f6"
     },
     "tools/run-m9-startup-audio-rpm-tests.py": {
       "bytes": 10346,
@@ -487,6 +503,10 @@
       "bytes": 10019,
       "sha256": "f6d09b183010f914f69831615d8e7d1d6b0c3808ec82d465f4c1aedaa8ff6685"
     },
+    "tools/test-m9-adreno-mmu-host.cpp": {
+      "bytes": 15044,
+      "sha256": "96ef771e45b3fc8ec330da2ace08e0954b8877c7081f41da83e3f6d7e7a82886"
+    },
     "tools/test-m9-adreno-startup-host.cpp": {
       "bytes": 10365,
       "sha256": "56f2b5e4613986469b67a0c1973219895b67ee0b9f1d1e9538dd3a8477d9275c"
@@ -499,9 +519,29 @@
       "bytes": 12072,
       "sha256": "0509875c87c6e1aad9f1c7aebb4ff9b2695726101bd8e0db1ed6f4d29b0bf42b"
     },
+    "tools/test-m9-gyro-host.cpp": {
+      "bytes": 13113,
+      "sha256": "6c79b4f3891f9ca81f812cf60d855b2eb9f7ba58d39011292ae30e3682d685ee"
+    },
+    "tools/test-m9-haptics-host.cpp": {
+      "bytes": 14853,
+      "sha256": "84da4376c47687c4b16e5d2ed8ef7e226370f7a2b6d305f269f48f03d7adbdd7"
+    },
+    "tools/test-m9-pmic-inputs-host.cpp": {
+      "bytes": 9574,
+      "sha256": "68323f98e5f5693a41761a67cd6914eb160a79c2634f289a07e4fc06c442ca9b"
+    },
+    "tools/test-m9-pmic-rtc-host.cpp": {
+      "bytes": 5482,
+      "sha256": "d9a446030b18389a4cfee77bfa0441bd6ed91a56e1a3a51c63dd603c70566c9e"
+    },
     "tools/test-m9-rpm-handoff-host.cpp": {
       "bytes": 13394,
       "sha256": "fd0cf1695bb49f96b81c1096f13a3e5c59af8f900f36f8305382e0e6acf6bd8a"
+    },
+    "tools/test-m9-spmi-arbiter-host.cpp": {
+      "bytes": 10309,
+      "sha256": "5d2bfde59e054d933bcdcc92434cc2801a967a00629040a9387c6e7aa14868ad"
     },
     "tools/test-m9-wled-host.cpp": {
       "bytes": 9598,
@@ -852,8 +892,8 @@
       "real_device_verified_in_20h392": false,
       "report": "reports/m9-sagit-hardware-gaps-20270101.json",
       "standalone_host_tests": {
-        "passed_count": 118,
-        "total_count": 118
+        "passed_count": 166,
+        "total_count": 166
       },
       "status_counts": {
         "hardware_platform_limited": 1,
@@ -896,11 +936,37 @@
         ],
         "total_count": 45,
         "wave": 37
+      },
+      "wave_39_bus_sensors_host_tests": {
+        "commit": "c6cc72a",
+        "passed_count": 27,
+        "report": "reports/m9-sagit-bus-sensors-host-tests-20270101.json",
+        "runner": "tools/run-m9-bus-sensors-tests.py",
+        "sources": [
+          "tools/test-m9-spmi-arbiter-host.cpp",
+          "tools/test-m9-haptics-host.cpp",
+          "tools/test-m9-gyro-host.cpp"
+        ],
+        "total_count": 27,
+        "wave": 39
+      },
+      "wave_40_rtc_input_mmu_host_tests": {
+        "commit": "2ccec3b",
+        "passed_count": 21,
+        "report": "reports/m9-sagit-rtc-input-mmu-host-tests-20270101.json",
+        "runner": "tools/run-m9-rtc-input-mmu-tests.py",
+        "sources": [
+          "tools/test-m9-pmic-rtc-host.cpp",
+          "tools/test-m9-pmic-inputs-host.cpp",
+          "tools/test-m9-adreno-mmu-host.cpp"
+        ],
+        "total_count": 21,
+        "wave": 40
       }
     },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "e2bc8fc",
+      "baseline_commit": "2ccec3b",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -1255,5 +1321,5 @@
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 38
+  "wave": 41
 }

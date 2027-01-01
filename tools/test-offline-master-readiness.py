@@ -518,7 +518,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "e2bc8fc",
+        "baseline_commit": "2ccec3b",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -562,12 +562,22 @@ def collect_m9(evidence):
     startup_path = ROOT / "reports/m9-sagit-startup-audio-rpm-host-tests-20270101.json"
     startup, _ = evidence.source_report(
         startup_path, "a3cb576d2976fd0f52f68006c24fecc082a82c0d993dc17089d610037aa842e2", 10165)
+    bus_sensors_path = ROOT / "reports/m9-sagit-bus-sensors-host-tests-20270101.json"
+    bus_sensors, _ = evidence.source_report(
+        bus_sensors_path, "1dbd494fa11b8018e420630c9f52fffd0a0dedb38e027b2c40dfdfa1c83119e1", 3567)
+    rtc_input_mmu_path = ROOT / "reports/m9-sagit-rtc-input-mmu-host-tests-20270101.json"
+    rtc_input_mmu, _ = evidence.source_report(
+        rtc_input_mmu_path, "d465bd277ae8a20938e3d00808ae822b2666a2b9c55237cf08598f10da353140", 3645)
     for flag in ("real_device_verified_in_20h392", "device_booted"):
-        require(all(report[flag] is False for report in (blueprint, protocol, startup)),
+        require(all(report[flag] is False
+                    for report in (blueprint, protocol, startup, bus_sensors, rtc_input_mmu)),
                 f"M9 blueprint and standalone host tests must report {flag}=false")
     require(blueprint["host_tests_passed"] is True, "M9 blueprint reference host tests must pass")
     protocol_counts = m9_host_counts(protocol, 73)
     startup_counts = m9_host_counts(startup, 45)
+    bus_sensors_counts = m9_host_counts(bus_sensors, 27)
+    rtc_input_mmu_counts = m9_host_counts(rtc_input_mmu, 21)
+    host_counts = (protocol_counts, startup_counts, bus_sensors_counts, rtc_input_mmu_counts)
 
     return {
         "milestone": "M9", "wave": 23, "commit": "994cfe2", "report": display_path(path),
@@ -610,10 +620,36 @@ def collect_m9(evidence):
             ],
             **startup_counts,
         },
-        "standalone_host_tests": {
-            "passed_count": protocol_counts["passed_count"] + startup_counts["passed_count"],
-            "total_count": protocol_counts["total_count"] + startup_counts["total_count"],
+        "wave_39_bus_sensors_host_tests": {
+            "wave": 39, "commit": "c6cc72a", "report": display_path(bus_sensors_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-bus-sensors-tests.py",
+                                      "f3567e4ee3054d4823cb562c19b106f368e6ca7963522c04001244e9f5882fff", 7114),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-spmi-arbiter-host.cpp",
+                                "5d2bfde59e054d933bcdcc92434cc2801a967a00629040a9387c6e7aa14868ad", 10309),
+                evidence.record(ROOT / "tools/test-m9-haptics-host.cpp",
+                                "84da4376c47687c4b16e5d2ed8ef7e226370f7a2b6d305f269f48f03d7adbdd7", 14853),
+                evidence.record(ROOT / "tools/test-m9-gyro-host.cpp",
+                                "6c79b4f3891f9ca81f812cf60d855b2eb9f7ba58d39011292ae30e3682d685ee", 13113),
+            ],
+            **bus_sensors_counts,
         },
+        "wave_40_rtc_input_mmu_host_tests": {
+            "wave": 40, "commit": "2ccec3b", "report": display_path(rtc_input_mmu_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-rtc-input-mmu-tests.py",
+                                      "3de7d2aa2e33493ca25e276dcec891143f401fcb19f34758adb9e72a1fa1f8f6", 7192),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-pmic-rtc-host.cpp",
+                                "d9a446030b18389a4cfee77bfa0441bd6ed91a56e1a3a51c63dd603c70566c9e", 5482),
+                evidence.record(ROOT / "tools/test-m9-pmic-inputs-host.cpp",
+                                "68323f98e5f5693a41761a67cd6914eb160a79c2634f289a07e4fc06c442ca9b", 9574),
+                evidence.record(ROOT / "tools/test-m9-adreno-mmu-host.cpp",
+                                "96ef771e45b3fc8ec330da2ace08e0954b8877c7081f41da83e3f6d7e7a82886", 15044),
+            ],
+            **rtc_input_mmu_counts,
+        },
+        "standalone_host_tests": {key: sum(counts[key] for counts in host_counts)
+                                  for key in ("passed_count", "total_count")},
         "real_device_verified_in_20h392": False,
         "device_booted": False,
     }
@@ -690,7 +726,7 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 38,
+        "wave": 41,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
