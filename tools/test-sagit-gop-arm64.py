@@ -20,6 +20,7 @@ EXTRACT = runpy.run_path(str(Path(__file__).with_name("extract-20h392-legacy-dis
 SLOT_MAP = runpy.run_path(str(Path(__file__).with_name("map-20h392-legacy-vtable-slots.py")))
 WAVE3 = runpy.run_path(str(Path(__file__).with_name("build-20h392-wave3-display-prelink.py")))
 MOBILE = runpy.run_path(str(Path(__file__).with_name("build-sagit-mobile-display-arm64.py")))
+MOBILE_LINK = runpy.run_path(str(Path(__file__).with_name("build-sagit-display-bindings.py")))
 OFFLINE = Path("/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392")
 WAVE2_OUTPUT = OFFLINE / "wave2-static"
 WAVE3_OUTPUT = OFFLINE / "m8-pre-wave3-display-prelink"
@@ -691,6 +692,95 @@ class MobileDisplayABITests(unittest.TestCase):
         struct.pack_into("<I", object_data, section.relocations + 8 * dimensions_relocation + 4, wrong_target)
         with self.assertRaisesRegex(ValueError, r"slot 246: .*unclassified249"):
             MOBILE["verify_object"](Mock(read_bytes=Mock(return_value=bytes(object_data))))
+
+
+class MobileDisplayLinkTests(unittest.TestCase):
+    REQUIRED = {
+        "__ZN24SagitNativeMobileDisplay10gMetaClassE",
+        "_sagit_native_mobile_display_create", "__ZTV24SagitNativeMobileDisplay",
+        "__ZN19IOMobileFramebuffer10gMetaClassE", "__ZN19IOMobileFramebufferC2EPK11OSMetaClass",
+        "__ZN19IOMobileFramebufferD2Ev", "_sagit_buttons_build_report", "_sagit_buttons_descriptor",
+        "_sagit_buttons_force_release", "_sagit_buttons_init", "_sagit_buttons_update",
+    }
+
+    def setUp(self):
+        self.raw = MOBILE_LINK["REPORT"].read_bytes()
+        self.report = json.loads(self.raw)
+
+    def test_mobile_link_report_schema_and_determinism(self):
+        report = self.report
+        self.assertEqual(self.raw, BUILD["report_bytes"](report))
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["status"], "static-display-link-complete")
+        self.assertEqual(report["target"], "arm64-apple-ios16.0")
+        self.assertEqual(report["link_exit_code"], 0)
+        self.assertEqual(report["unresolved_symbols"], [])
+        self.assertEqual(report["slide"], -0x1000000)
+        for key in ("runtime_qualified", "registry_published", "bootable"):
+            self.assertIs(report[key], False)
+        self.assertEqual(report["dups_in_kernel"], 0)
+        self.assertEqual(report["component_count"], 27)
+        self.assertEqual(len(set(report["components"])), 27)
+        self.assertEqual(len(report["roots"]), 18)
+        wave3 = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(report["roots"], wave3["roots"])
+        self.assertEqual(report["components"], wave3["components"])
+        self.assertEqual(report["early_security_initializers"],
+                         {"com.apple.driver.AppleMobileFileIntegrity": 0xfffffff0046f8320})
+        self.assertEqual(report["inputs"]["kernelcache.decompressed"]["sha256"], EXTRACT["PINNED_SHA256"])
+        self.assertEqual(set(report["artifacts"]), {
+            "display-bindings.S", "display-bindings.o", "libSagitDisplayBindings.a",
+            "libSagitNativeMobileDisplay.a", "kernel.filelist", "kernel-link.map", "kernel.native",
+            "kernel.macho", "kernel.json", "kernel.stripped.macho", "final-glue/storage-glue-manifest.json",
+        })
+        for records in (report["inputs"], report["artifacts"]):
+            for name, record in records.items():
+                with self.subTest(artifact=name):
+                    self.assertEqual(set(record), {"bytes", "sha256"})
+                    self.assertGreater(record["bytes"], 0)
+                    self.assertRegex(record["sha256"], r"^[0-9a-f]{64}$")
+        sizes = report["sizes"]
+        self.assertEqual(sizes["raw_bytes"], report["artifacts"]["kernel.stripped.macho"]["bytes"])
+        self.assertGreater(sizes["lzma_alone_bytes"], 0)
+        self.assertLess(sizes["lzma_alone_bytes"], 36 << 20)
+
+    def test_mobile_link_parent_bindings_and_required_symbols(self):
+        report = self.report
+        self.assertEqual(report["d2_binding_mode"], "semantic_trampoline_to_IOService_D2")
+        self.assertIsNone(report["stock_d2_unique_attribution"])
+        self.assertEqual(report["stock_d2_wrapper_candidates"], ["0xfffffff005c0f6c0", "0xfffffff005c19668"])
+        meta = "__ZN19IOMobileFramebuffer10gMetaClassE"
+        self.assertEqual(report["parent_wave3_addresses"], {
+            meta: "0xfffffff006a41358", "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": "0xfffffff004c0f674",
+        })
+        native = report["native_symbols"]
+        self.assertEqual(set(native), self.REQUIRED)
+        self.assertEqual(native, report["prelinked_symbols"])
+        self.assertEqual(native[meta], "0xfffffff006a41358")
+        self.assertNotEqual(native["__ZN19IOMobileFramebufferD2Ev"], report["ioservice_d2"])
+        for name, address in native.items():
+            with self.subTest(symbol=name):
+                self.assertRegex(address, r"^0x[0-9a-f]{16}$")
+                map_symbols = report["link_map_symbols"]
+                self.assertTrue(map_symbols.get(name) or (name == meta and map_symbols.get(meta + ".got")))
+
+    @unittest.skipUnless((MOBILE_LINK["OUTPUT"] / "kernel.native").is_file(),
+                         "local Track 8A artifacts are required for replay")
+    def test_mobile_link_replays_local_artifacts(self):
+        output = MOBILE_LINK["OUTPUT"]
+        for name, recorded in self.report["artifacts"].items():
+            with self.subTest(artifact=name):
+                path = output / name
+                self.assertEqual(path.stat().st_size, recorded["bytes"])
+                with path.open("rb") as stream:
+                    self.assertEqual(hashlib.file_digest(stream, "sha256").hexdigest(), recorded["sha256"])
+        for key, result in MOBILE_LINK["verify_symbols"](output).items():
+            self.assertEqual(self.report[key], result)
+        plan = json.loads((output / "kernel.json").read_bytes())
+        glue = json.loads((output / "final-glue/storage-glue-manifest.json").read_bytes())
+        self.assertEqual(sorted(plan["components"]), self.report["components"])
+        self.assertEqual(plan["early_security_initializers"], self.report["early_security_initializers"])
+        self.assertEqual(len(glue["lib_source_storage_duplicates"]), self.report["dups_in_kernel"])
 
 
 if __name__ == "__main__":

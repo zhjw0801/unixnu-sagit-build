@@ -1,0 +1,218 @@
+{
+  "artifacts": {
+    "display-bindings.S": {
+      "bytes": 611,
+      "sha256": "31745287c861a772a3127ecb166717e28f862b5afe96ec41c923fbf7d91b552c"
+    },
+    "display-bindings.o": {
+      "bytes": 568,
+      "sha256": "fa24b51ee84e05a77e0372686a19bf4e95f733d13284bd670be00c441e212141"
+    },
+    "final-glue/storage-glue-manifest.json": {
+      "bytes": 6834,
+      "sha256": "41b40b17776a5a57a8b76a4cedd8af079d717dcb6558ba19e0135fe46a25bb5e"
+    },
+    "kernel-link.map": {
+      "bytes": 7770168,
+      "sha256": "7728361381a2584574ab08115c82bdec8c273db28537711488bf09800d7b0208"
+    },
+    "kernel.filelist": {
+      "bytes": 163334,
+      "sha256": "304d262da4946de72d24090bce8420be0a581e4f2e7a8668e3e4d74b084d4271"
+    },
+    "kernel.json": {
+      "bytes": 13932021,
+      "sha256": "4f2547d6ae9039fb05de41c428ce88b0b6060b9741e3132d8e59f043bd7723c7"
+    },
+    "kernel.macho": {
+      "bytes": 48033792,
+      "sha256": "562434992714a0f5962b63f363c82f4111dfe10105e9e87f53a36fb529282bf1"
+    },
+    "kernel.native": {
+      "bytes": 19399472,
+      "sha256": "a2398c1562fa1b194817ab8a6031e56a837ffa882bc9b0e4b74c7feb3e3b5553"
+    },
+    "kernel.stripped.macho": {
+      "bytes": 40648704,
+      "sha256": "6190427f86697bc848fb59ee79dee00f44dec8179a4e8d6362ace51ffa88595c"
+    },
+    "libSagitDisplayBindings.a": {
+      "bytes": 896,
+      "sha256": "ad8fb4d57ddebcf363044389d082861e11bb95086e2e2d5494ca6e58e67c8154"
+    },
+    "libSagitNativeMobileDisplay.a": {
+      "bytes": 252648,
+      "sha256": "83d3c424d1f0699f9e137357bbd5cb9a2c254978a49e369e9fbf834e714a4e4b"
+    }
+  },
+  "bootable": false,
+  "component_count": 27,
+  "components": [
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleAudioClockLibs",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.driver.AppleIISController",
+    "com.apple.driver.AppleM2ScalerCSCDriver",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.driver.IODARTFamily",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOAVFamily",
+    "com.apple.iokit.IOAudio2Family",
+    "com.apple.iokit.IOCECFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOHDCPFamily",
+    "com.apple.iokit.IOMobileGraphicsFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOSurface",
+    "com.apple.kec.Libm",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.AppleMatch",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.sandbox"
+  ],
+  "d2_binding_mode": "semantic_trampoline_to_IOService_D2",
+  "dups_in_kernel": 0,
+  "early_security_initializers": {
+    "com.apple.driver.AppleMobileFileIntegrity": 18446744005064491808
+  },
+  "inputs": {
+    "SagitNativeMobileDisplay.o": {
+      "bytes": 251528,
+      "sha256": "54a4e9fdd73e6882666cdc0a7dcdcd8a9ee7307d9cd5fb41280bf534e61404ad"
+    },
+    "kernelcache.decompressed": {
+      "bytes": 51019776,
+      "sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71"
+    },
+    "libSagitButtons.a": {
+      "bytes": 2920,
+      "sha256": "8f967ccbcad56f30b9da05e0979f9d1ca85577a95311ff13c98e6854dcbed949"
+    },
+    "libSagitStorageBindings.a": {
+      "bytes": 2536,
+      "sha256": "1d695e08bd0e67ec9fcb71952b16fe028840f04f16fb18356d54365d4bc54cb9"
+    },
+    "m8-pre-20h392-mobile-display-abi.json": {
+      "bytes": 135029,
+      "sha256": "ee6d9e1420bf99af5de0eff93189ba61deb5c6a9c6b4a90329c3bcf915ac8b89"
+    },
+    "trust-startup.o": {
+      "bytes": 110864,
+      "sha256": "24bcc431dc83938fc3a4d8a12b9894285a8cb80a8cad2bd289bcf27cdf1b80dd"
+    }
+  },
+  "ioservice_d2": "0xfffffff0078a2cd0",
+  "link_exit_code": 0,
+  "link_map_symbols": {
+    "__ZN19IOMobileFramebuffer10gMetaClassE.got": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitDisplayBindings.a(display-bindings.o)"
+    ],
+    "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitDisplayBindings.a(display-bindings.o)"
+    ],
+    "__ZN19IOMobileFramebufferD2Ev": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitDisplayBindings.a(display-bindings.o)"
+    ],
+    "__ZN24SagitNativeMobileDisplay10gMetaClassE": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitNativeMobileDisplay.a(SagitNativeMobileDisplay.o)"
+    ],
+    "__ZTV24SagitNativeMobileDisplay": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitNativeMobileDisplay.a(SagitNativeMobileDisplay.o)"
+    ],
+    "_sagit_buttons_build_report": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64/libSagitButtons.a(SagitButtons.o)"
+    ],
+    "_sagit_buttons_descriptor": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64/libSagitButtons.a(SagitButtons.o)"
+    ],
+    "_sagit_buttons_force_release": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64/libSagitButtons.a(SagitButtons.o)"
+    ],
+    "_sagit_buttons_init": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64/libSagitButtons.a(SagitButtons.o)"
+    ],
+    "_sagit_buttons_update": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64/libSagitButtons.a(SagitButtons.o)"
+    ],
+    "_sagit_native_mobile_display_create": [
+      "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitNativeMobileDisplay.a(SagitNativeMobileDisplay.o)"
+    ]
+  },
+  "native_symbols": {
+    "__ZN19IOMobileFramebuffer10gMetaClassE": "0xfffffff006a41358",
+    "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": "0xfffffff0079f3800",
+    "__ZN19IOMobileFramebufferD2Ev": "0xfffffff0079f3810",
+    "__ZN24SagitNativeMobileDisplay10gMetaClassE": "0xfffffff007c4eb68",
+    "__ZTV24SagitNativeMobileDisplay": "0xfffffff007212670",
+    "_sagit_buttons_build_report": "0xfffffff0079f401c",
+    "_sagit_buttons_descriptor": "0xfffffff0079f4204",
+    "_sagit_buttons_force_release": "0xfffffff0079f41c8",
+    "_sagit_buttons_init": "0xfffffff0079f3cb4",
+    "_sagit_buttons_update": "0xfffffff0079f3da0",
+    "_sagit_native_mobile_display_create": "0xfffffff0079f3a14"
+  },
+  "parent_wave3_addresses": {
+    "__ZN19IOMobileFramebuffer10gMetaClassE": "0xfffffff006a41358",
+    "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": "0xfffffff004c0f674"
+  },
+  "prelinked_symbols": {
+    "__ZN19IOMobileFramebuffer10gMetaClassE": "0xfffffff006a41358",
+    "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": "0xfffffff0079f3800",
+    "__ZN19IOMobileFramebufferD2Ev": "0xfffffff0079f3810",
+    "__ZN24SagitNativeMobileDisplay10gMetaClassE": "0xfffffff007c4eb68",
+    "__ZTV24SagitNativeMobileDisplay": "0xfffffff007212670",
+    "_sagit_buttons_build_report": "0xfffffff0079f401c",
+    "_sagit_buttons_descriptor": "0xfffffff0079f4204",
+    "_sagit_buttons_force_release": "0xfffffff0079f41c8",
+    "_sagit_buttons_init": "0xfffffff0079f3cb4",
+    "_sagit_buttons_update": "0xfffffff0079f3da0",
+    "_sagit_native_mobile_display_create": "0xfffffff0079f3a14"
+  },
+  "registry_published": false,
+  "roots": [
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.kec.corecrypto",
+    "com.apple.kec.Libm",
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.security.AppleImage4",
+    "com.apple.kext.CoreTrust",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.kext.AppleMatch",
+    "com.apple.security.sandbox",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.IOSurface",
+    "com.apple.iokit.IOMobileGraphicsFamily",
+    "com.apple.driver.AppleM2ScalerCSCDriver",
+    "com.apple.driver.IODARTFamily"
+  ],
+  "runtime_qualified": false,
+  "schema_version": 1,
+  "sizes": {
+    "fits_ramdisk_limit": true,
+    "fits_raw_limit": true,
+    "lzma_alone_bytes": 5606965,
+    "lzma_preset": 6,
+    "ramdisk_limit_bytes": 37748736,
+    "raw_bytes": 40648704,
+    "raw_limit_bytes": 67108864
+  },
+  "slide": -16777216,
+  "status": "static-display-link-complete",
+  "stock_d2_unique_attribution": null,
+  "stock_d2_wrapper_candidates": [
+    "0xfffffff005c0f6c0",
+    "0xfffffff005c19668"
+  ],
+  "target": "arm64-apple-ios16.0",
+  "unresolved_symbols": []
+}
