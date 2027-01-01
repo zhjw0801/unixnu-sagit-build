@@ -313,14 +313,29 @@ IOHIDEventService. This embedded build omits desktop shims and private
 vendor usages absent from the release. Only the normal event user-client
 type is available. Its original permission checks apply.
 
-An independent kernel client opens the event service and serializes each
-callback using IOHIDEvent::createBytes. The host checks the queue sender,
+An independent kernel client opens the event service. It enqueues each
+callback with IOHIDEventServiceQueue::enqueueEvent, then compares the
+IOSharedDataQueue dequeue with IOHIDEvent::createBytes. The host checks the queue sender,
 timestamps, contact index, coordinates, range, touch state, centroid,
 transition masks and teardown. The [event run](../../reports/m6c-qemu-touch-events-20h392.json)
 captured seven collections with 37 child events. It covers sparse slots,
 separate lifts, repeated neutral reports, ten fingers, the panel edges
 and forced release. Physical input and backboardd consumption need
 separate runs.
+
+New event builds record `event_queue_capacity` in `build.json`. On macOS
+the host also reads a copy of the guest's 4096-byte ring and its three
+header words before each dequeue. IOKit's `IODataQueueDequeue` consumes the
+copy. The host compares the complete packet to the guest dequeue, then
+uses `IOHIDEventCreateWithBytes` to check the sender, time, child count,
+slot indices, positions, masks, range and touch state. Empty frames
+must leave the cursor in place. The host reads only the queue copy in
+the development probe. A guest HID user client and backboardd still need
+separate evidence. Older builds use the original eight-word checkpoint.
+
+The [queue results](../../reports/m6c-qemu-hid-queue-20h392.json) include
+both the synthetic run and the captured trace below. To reproduce the
+boundary tests on macOS run `python3 -B tools/test-20h392-hid-queue.py`.
 
 ## Replay the S3330 capture
 

@@ -1,8 +1,11 @@
-// QEMU only. Feed synthetic contact frames through the existing report writer
-// and observe serialized events at the far side of IOHIDEventService::open.
+// QEMU only. Compare the event callback, the shared queue and its consumer
+// for synthetic or previously recorded contact frames.
 #include <IOKit/IOLib.h>
+#include <IOKit/IODataQueueShared.h>
+#include <IOKit/IOMemoryDescriptor.h>
 #include <kern/thread.h>
 #include "SagitTouchEventService.h"
+#include "IOHIDEventServiceQueue.h"
 
 #ifdef SAGIT_CAPTURED_TRACE
 #include "TouchTrace.hpp"
@@ -18,6 +21,14 @@ int sagit_digitizer_submit(const uint8_t *, size_t, void *);
 struct VMEvent {
     uint64_t device, interface, service, client;
     uint64_t frame, callbacks, status, finished;
+    const void *snapshot;
+    uint64_t snapshotBytes;
+};
+
+constexpr UInt32 queueCapacity = 4096;
+struct QueueBuffers {
+    uint8_t snapshot[DATA_QUEUE_MEMORY_HEADER_SIZE + queueCapacity];
+    uint8_t packet[queueCapacity];
 };
 
 extern "C" __attribute__((noinline)) void
@@ -31,6 +42,7 @@ struct Consumer {
     IOService *client;
     SagitTouchEventService *service;
     OSData *payload;
+    IOHIDEventServiceQueue *queue;
 };
 
 static void receive(OSObject *target, OSObject *sender, void *context, OSObject *value, IOOptionBits)
@@ -47,10 +59,14 @@ static void receive(OSObject *target, OSObject *sender, void *context, OSObject 
         consumer.result.status = 6;
         return;
     }
+    if (!consumer.queue->enqueueEvent(event)) {
+        consumer.result.status = 12;
+        return;
+    }
     ++consumer.result.callbacks;
 }
 
-static void sendFrames(Consumer &consumer)
+static void sendFrames(Consumer &consumer, IOMemoryDescriptor *memory, QueueBuffers &buffers)
 {
     sagit_hid_delivery_state state = {};
     sagit_hid_digitizer_frame frame = {};
@@ -100,9 +116,25 @@ static void sendFrames(Consumer &consumer)
                 result.status = 7;
             break;
         }
+        // The report action is synchronous. Save just the public ring before
+        // dequeue advances its head, omitting the notification appendix.
+        if (memory->readBytes(0, buffers.snapshot, sizeof(buffers.snapshot)) != sizeof(buffers.snapshot)) {
+            result.status = 13;
+            break;
+        }
+        result.snapshot = buffers.snapshot;
+        result.snapshotBytes = sizeof(buffers.snapshot);
+        UInt32 size = sizeof(buffers.packet);
+        bool received = consumer.queue->dequeue(buffers.packet, &size);
+        if (received != (consumer.payload != nullptr) || consumer.queue->peek() ||
+            (received && (size != consumer.payload->getLength() ||
+                          memcmp(buffers.packet, consumer.payload->getBytesNoCopy(), size)))) {
+            result.status = 14;
+            break;
+        }
         ++result.frame;
         if (consumer.payload) {
-            sagit_vm_event_checkpoint(&result, consumer.payload->getBytesNoCopy(), consumer.payload->getLength());
+            sagit_vm_event_checkpoint(&result, buffers.packet, size);
             OSSafeReleaseNULL(consumer.payload);
         } else {
             sagit_vm_event_checkpoint(&result, nullptr, 0);
@@ -110,8 +142,36 @@ static void sendFrames(Consumer &consumer)
         IOSleep(1);
     }
     OSSafeReleaseNULL(consumer.payload);
+    result.snapshot = nullptr;
+    result.snapshotBytes = 0;
     if (!result.status && (sagit_hid_delivery_held(&state) || sagit_hid_delivery_releasing(&state)))
         result.status = 8;
+}
+
+static void exerciseQueue(Consumer &consumer)
+{
+    auto &result = consumer.result;
+    consumer.queue = IOHIDEventServiceQueue::withCapacity(consumer.client, queueCapacity);
+    auto *memory = consumer.queue ? consumer.queue->getMemoryDescriptor() : nullptr;
+    auto *buffers = static_cast<QueueBuffers *>(IOMallocData(sizeof(QueueBuffers)));
+    if (!memory || !buffers || memory->getLength() < sizeof(buffers->snapshot) ||
+        memory->prepare() != kIOReturnSuccess) {
+        result.status = 15;
+    } else {
+        if (consumer.service->open(consumer.client, 0, &consumer, receive)) {
+            sendFrames(consumer, memory, *buffers);
+            consumer.service->close(consumer.client);
+            if (consumer.service->isOpen(consumer.client))
+                result.status = 9;
+        } else {
+            result.status = 4;
+        }
+        if (memory->complete() != kIOReturnSuccess)
+            result.status = 16;
+    }
+    if (buffers)
+        IOFreeData(buffers, sizeof(QueueBuffers));
+    OSSafeReleaseNULL(consumer.queue);
 }
 
 static void runEvents(void *, wait_result_t)
@@ -138,14 +198,7 @@ static void runEvents(void *, wait_result_t)
                 result.status = 3;
             } else {
                 result.client = client->getRegistryEntryID();
-                if (service->open(client, 0, &consumer, receive)) {
-                    sendFrames(consumer);
-                    service->close(client);
-                    if (service->isOpen(client))
-                        result.status = 9;
-                } else {
-                    result.status = 4;
-                }
+                exerciseQueue(consumer);
                 client->stop(service);
             }
             client->detach(service);

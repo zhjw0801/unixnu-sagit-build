@@ -1,13 +1,15 @@
-"""Verify original IOHIDEvent queue bytes from the synthetic Sagit event test."""
+"""Verify synthetic and replayed Sagit input at the event and queue boundaries."""
 
 import hashlib
 import struct
 
+from host_hid import HostHID
 from run import check
 
 
 CHECKPOINT = "_sagit_vm_event_checkpoint"
 STATE = struct.Struct("<8Q")
+SNAPSHOT = struct.Struct("<2Q")
 QUEUE = struct.Struct("<QQIII")
 DIGITIZER = struct.Struct("<IIIIiiiIIIIII")
 DIGITIZER_SIZE = 104
@@ -43,7 +45,9 @@ def digitizer(data, index):
 
 
 class EventCheck:
-    def __init__(self, trace=None):
+    def __init__(self, trace=None, queue_capacity=None):
+        # Earlier event builds expose only the eight-word callback record.
+        self.queue = HostHID(queue_capacity) if queue_capacity is not None else None
         self.contacts = CONTACTS
         self.source = "synthetic"
         if trace:
@@ -68,7 +72,12 @@ class EventCheck:
         if self.ids is None:
             self.ids = ids
         check(self.ids == ids, "changed HID service chain")
+        if self.queue:
+            snapshot_ptr, snapshot_size = SNAPSHOT.unpack(read(registers[0] + STATE.size, SNAPSHOT.size))
         if finished:
+            if self.queue:
+                check(not snapshot_ptr and not snapshot_size and self.queue.packets == self.callbacks,
+                      "incomplete HID queue teardown")
             check(frame == len(self.frames) == len(self.contacts) and callbacks == self.callbacks and
                   not self.previous and not ptr and not length, "incomplete event teardown")
             self.finished = True
@@ -77,6 +86,7 @@ class EventCheck:
         contacts = {i: fixed(xy) for i, xy in self.contacts[frame - 1].items()}
         slots = sorted(self.previous.keys() | contacts.keys())
         result = {"frame": frame, "active": len(contacts)}
+        data = b""
         if slots:
             check(ptr and length == QUEUE.size + (1 + len(slots)) * DIGITIZER_SIZE,
                   f"unexpected queue length {length} for {len(slots)} contacts on frame {frame}")
@@ -85,6 +95,11 @@ class EventCheck:
             self.callbacks += 1
         else:
             check(not ptr and not length, "duplicate neutral event")
+        if self.queue:
+            check(snapshot_ptr and snapshot_size == self.queue.snapshot_bytes, "invalid queue snapshot")
+            packet = self.queue.dequeue(read(snapshot_ptr, snapshot_size), data)
+            if slots:
+                self.queue.decode(packet, ids[2], self.timestamp, result["children"])
         check(callbacks == self.callbacks, "wrong callback count")
         self.frames.append(result)
         self.previous = contacts
@@ -119,6 +134,7 @@ class EventCheck:
     def report(self):
         check(self.finished, "missing final event checkpoint")
         chain = ("SagitDigitizer", "IOHIDInterface", "SagitTouchEventService", "client")
+        extra = {"shared_queue": self.queue.report()} if self.queue else {}
         return {"input": self.source, "registry_ids": dict(zip(chain, self.ids)),
-                "callbacks": self.callbacks, "frames": self.frames, "closed": True,
+                "callbacks": self.callbacks, "frames": self.frames, "closed": True, **extra,
                 "user_client_consumption_verified": False, "physical_input_verified": False}

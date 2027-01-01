@@ -536,6 +536,7 @@ def build(args):
         result["storage"]["file_manifest_sha256"] = file_targets.FILES_SHA256
     if events:
         result["storage"]["event_archive_sha256"] = sha(events)
+        result["storage"]["event_queue_capacity"] = 4096
         if args.touch_trace:
             result["storage"]["touch_trace_sha256"] = sha(args.touch_trace)
     (output / "build.json").write_text(json.dumps(result, indent=2) + "\n")

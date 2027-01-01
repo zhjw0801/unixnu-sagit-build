@@ -318,7 +318,7 @@ def run(args, temp):
         if files:
             check(target["file_manifest_sha256"] == file_targets.FILES_SHA256, "wrong file manifest")
         trace = touch_trace.read_trace(args.touch_trace) if replay else None
-        touch = event_check.EventCheck(trace) if events else None
+        touch = event_check.EventCheck(trace, target.get("event_queue_capacity")) if events else None
         observer = partial(observe_media, expected=file_targets.targets(root) if files else None, touch=touch)
     else:
         data = vm.checked_bytes(root / "owner-data-20H392-32.cdr",
