@@ -518,7 +518,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "2ccec3b",
+        "baseline_commit": "286139a",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -568,16 +568,26 @@ def collect_m9(evidence):
     rtc_input_mmu_path = ROOT / "reports/m9-sagit-rtc-input-mmu-host-tests-20270101.json"
     rtc_input_mmu, _ = evidence.source_report(
         rtc_input_mmu_path, "d465bd277ae8a20938e3d00808ae822b2666a2b9c55237cf08598f10da353140", 3645)
+    touch_bt_path = ROOT / "reports/m9-sagit-touch-bt-host-tests-20270101.json"
+    touch_bt, _ = evidence.source_report(
+        touch_bt_path, "cf28be905396126f24580b7abd4014790f070546e342dae405d8a4fc12169c72", 4766)
+    wifi_baseband_path = ROOT / "reports/m9-sagit-wifi-baseband-host-tests-20270101.json"
+    wifi_baseband, _ = evidence.source_report(
+        wifi_baseband_path, "e57beeef30edc6ee8519b892c5532e39540e36511e719e366fc6da036bc53f76", 6038)
     for flag in ("real_device_verified_in_20h392", "device_booted"):
         require(all(report[flag] is False
-                    for report in (blueprint, protocol, startup, bus_sensors, rtc_input_mmu)),
+                    for report in (blueprint, protocol, startup, bus_sensors, rtc_input_mmu,
+                                   touch_bt, wifi_baseband)),
                 f"M9 blueprint and standalone host tests must report {flag}=false")
     require(blueprint["host_tests_passed"] is True, "M9 blueprint reference host tests must pass")
     protocol_counts = m9_host_counts(protocol, 73)
     startup_counts = m9_host_counts(startup, 45)
     bus_sensors_counts = m9_host_counts(bus_sensors, 27)
     rtc_input_mmu_counts = m9_host_counts(rtc_input_mmu, 21)
-    host_counts = (protocol_counts, startup_counts, bus_sensors_counts, rtc_input_mmu_counts)
+    touch_bt_counts = m9_host_counts(touch_bt, 42)
+    wifi_baseband_counts = m9_host_counts(wifi_baseband, 38)
+    host_counts = (protocol_counts, startup_counts, bus_sensors_counts, rtc_input_mmu_counts,
+                   touch_bt_counts, wifi_baseband_counts)
 
     return {
         "milestone": "M9", "wave": 23, "commit": "994cfe2", "report": display_path(path),
@@ -647,6 +657,34 @@ def collect_m9(evidence):
                                 "96ef771e45b3fc8ec330da2ace08e0954b8877c7081f41da83e3f6d7e7a82886", 15044),
             ],
             **rtc_input_mmu_counts,
+        },
+        "wave_42_touch_bt_host_tests": {
+            "wave": 42, "commit": "5552df3", "report": display_path(touch_bt_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-touch-bt-tests.py",
+                                      "2991bdca5c363c4beb75d895dbc76ed06ea09c44d3979c560916db39a4b73b23", 6574),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-rmi4-host.cpp",
+                                "2b97f85ad7752f843f53254c556c671629a2c8c972fba9d8247b85a9dacf13b1", 17346),
+                evidence.record(ROOT / "tools/test-m9-bt-h4-host.cpp",
+                                "8f73873f13aa87c6272d75110669d2d6970cd3ed4cfe22ef63c545e70e711155", 12334),
+                evidence.record(ROOT / "tools/test-m9-bt-ibs-host.cpp",
+                                "5ca3d6188ba77b1d89e178ce12c150bbe984dd38a89f8a08126a8189ee8ab7ae", 14119),
+            ],
+            **touch_bt_counts,
+        },
+        "wave_43_wifi_baseband_host_tests": {
+            "wave": 43, "commit": "286139a", "report": display_path(wifi_baseband_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-wifi-baseband-tests.py",
+                                      "e19d2855eaed84cd9d0973da8240f0c9dfcbc27898a3b7dbc41cc29dd0ec6c8b", 10382),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-wlan-ce-host.cpp",
+                                "f464dc42d3457207011a477c0bad1bb1bc8057367601fc58f72af0e33adbbaec", 9151),
+                evidence.record(ROOT / "tools/test-m9-wlan-board-host.cpp",
+                                "be62de579722d5104259d7817cfc85126f99ea896fa10e0036fdb2f9021a845a", 11383),
+                evidence.record(ROOT / "tools/test-m9-baseband-fifo-host.cpp",
+                                "d974455fabe01e2c402720f8e4cf196a2a51c70d1f880f645cc8f8027d04eaa7", 17023),
+            ],
+            **wifi_baseband_counts,
         },
         "standalone_host_tests": {key: sum(counts[key] for counts in host_counts)
                                   for key in ("passed_count", "total_count")},
@@ -726,7 +764,7 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 41,
+        "wave": 44,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
