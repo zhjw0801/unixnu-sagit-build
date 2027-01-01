@@ -2,6 +2,8 @@
 #include "OriginalMobileFramebufferABI_20H392.h"
 #include "SagitButtons.h"
 
+#include <IOKit/IOUserClient.h>
+#include <kern/task.h>
 #include <libkern/OSAtomic.h>
 #include <libkern/c++/OSKext.h>
 #include <libkern/c++/OSSymbol.h>
@@ -31,6 +33,14 @@ struct __attribute__((packed)) SagitM8PreSelftestResult {
     uint32_t fb_registry_provider_match;
     uint32_t fb_registry_cleaned;
     uint32_t iosurface_root_published;
+    uint32_t uc_open_rc;
+    uint32_t uc_meta_match;
+    uint32_t uc_provider_match;
+    uint32_t uc_dims_rc;
+    uint32_t uc_dims_output_count;
+    uint32_t uc_width;
+    uint32_t uc_height;
+    uint32_t uc_close_rc;
     uint32_t before_rc;
     uint32_t width;
     uint32_t height;
@@ -41,7 +51,7 @@ struct __attribute__((packed)) SagitM8PreSelftestResult {
     uint8_t buttons_usage_mask;
 };
 
-static_assert(sizeof(SagitM8PreSelftestResult) == 125);
+static_assert(sizeof(SagitM8PreSelftestResult) == 157);
 
 extern "C" __attribute__((noinline)) void sagit_m8_pre_selftest_checkpoint(
     const SagitM8PreSelftestResult *result);
@@ -111,20 +121,25 @@ bool SagitM8PreSelftest::start(IOService *provider)
 
     SagitM8PreSelftestResult result{};
     result.magic = 0x4d385354U;
-    result.version = 3;
+    result.version = 4;
+    result.uc_open_rc = static_cast<uint32_t>(kIOReturnNotReady);
+    result.uc_dims_rc = static_cast<uint32_t>(kIOReturnNotReady);
+    result.uc_close_rc = static_cast<uint32_t>(kIOReturnNotReady);
+    result.before_rc = static_cast<uint32_t>(kIOReturnNotReady);
+    result.release_client_rc = static_cast<uint32_t>(kIOReturnNotReady);
     result.iosurface_load_rc = static_cast<uint32_t>(
         OSKext::loadKextWithIdentifier("com.apple.iokit.IOSurface", false, false,
                                       kOSKextExcludeNone, kOSKextExcludeNone));
     result.iomgfx_load_rc = static_cast<uint32_t>(
         OSKext::loadKextWithIdentifier("com.apple.iokit.IOMobileGraphicsFamily", false));
     const auto *fbMeta = lookupMetaClass("IOMobileFramebuffer");
+    const auto *fbUserClientMeta = lookupMetaClass("IOMobileFramebufferUserClient");
     const auto *sagitMeta = lookupMetaClass("SagitNativeMobileDisplay");
     const auto *surfaceRootMeta = lookupMetaClass("IOSurfaceRoot");
     result.framebuffer_meta = reinterpret_cast<uintptr_t>(fbMeta);
     result.framebuffer_service_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOMobileFramebufferService"));
     result.framebuffer_legacy_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOMobileFramebufferLegacy"));
-    result.framebuffer_userclient_meta = reinterpret_cast<uintptr_t>(
-        lookupMetaClass("IOMobileFramebufferUserClient"));
+    result.framebuffer_userclient_meta = reinterpret_cast<uintptr_t>(fbUserClientMeta);
     result.surface_root_meta = reinterpret_cast<uintptr_t>(surfaceRootMeta);
     result.sagit_meta = reinterpret_cast<uintptr_t>(sagitMeta);
     result.super_match = sagitMeta && fbMeta && sagitMeta->getSuperClass() == fbMeta;
@@ -139,11 +154,10 @@ bool SagitM8PreSelftest::start(IOService *provider)
     OSSafeReleaseNULL(surfMatch);
 
     IOService *service = sagit_native_mobile_display_create_for_dimensions(1080, 1920);
-    result.before_rc = static_cast<uint32_t>(kIOReturnNotReady);
-    result.release_client_rc = static_cast<uint32_t>(kIOReturnNotReady);
     bool attached = service && service->attach(provider);
     result.fb_registry_attached = attached ? 1 : 0;
     if (attached) {
+        service->setProperty("IOUserClientClass", "IOMobileFramebufferUserClient");
         service->registerService(kIOServiceSynchronous);
         OSDictionary *fbMatch = IOService::serviceMatching("IOMobileFramebuffer");
         IOService *matchedFb = fbMatch ? IOService::copyMatchingService(fbMatch) : nullptr;
@@ -160,6 +174,31 @@ bool SagitM8PreSelftest::start(IOService *provider)
             result.width = width;
             result.height = height;
             result.release_client_rc = static_cast<uint32_t>(fb->releaseClientState(nullptr));
+        }
+        if (matchedFb && fb) {
+            IOUserClient *uc = nullptr;
+            IOReturn ucOpenRc = matchedFb->newUserClient(kernel_task, nullptr, 0, nullptr, &uc);
+            result.uc_open_rc = static_cast<uint32_t>(ucOpenRc);
+            if (ucOpenRc == kIOReturnSuccess && uc) {
+                result.uc_meta_match = (uc->getMetaClass() == fbUserClientMeta) ? 1 : 0;
+                result.uc_provider_match = (uc->getProvider() == matchedFb) ? 1 : 0;
+                uint64_t scalarOut[2] = {0, 0};
+                IOExternalMethodArguments args = {};
+                args.version = kIOExternalMethodArgumentsCurrentVersion;
+                args.selector = 8;
+                args.scalarOutput = scalarOut;
+                args.scalarOutputCount = 2;
+                IOReturn dimsRc = uc->externalMethod(8, &args);
+                result.uc_dims_rc = static_cast<uint32_t>(dimsRc);
+                result.uc_dims_output_count = args.scalarOutputCount;
+                result.uc_width = static_cast<uint32_t>(scalarOut[0]);
+                result.uc_height = static_cast<uint32_t>(scalarOut[1]);
+                result.uc_close_rc = static_cast<uint32_t>(uc->clientClose());
+                uc->terminate(kIOServiceSynchronous);
+                uc->release();
+            } else if (uc) {
+                uc->release();
+            }
         }
         OSSafeReleaseNULL(matchedFb);
         service->terminate(kIOServiceSynchronous);

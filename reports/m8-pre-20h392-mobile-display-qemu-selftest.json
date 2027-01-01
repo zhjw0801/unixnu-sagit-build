@@ -4,6 +4,9 @@
     "_StartIOKitMatching",
     "_IOKitBSDInit",
     "IOMobileFramebuffer::C2",
+    "IOMobileFramebufferUserClient::start",
+    "IOMobileFramebufferUserClient::externalMethod",
+    "IOMobileFramebufferUserClient::stop",
     "__ZN19IOMobileFramebufferD2Ev",
     "_sagit_m8_pre_selftest_checkpoint"
   ],
@@ -55,7 +58,7 @@
     "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
     "verified": true
   },
-  "probe_source_sha256": "777fb884358ba1f9c67829c278175d465ad6faac220401413bdc2e15fef19289",
+  "probe_source_sha256": "508e3e1ff886a3686b8c5ff727c88ea68893302ad583b67b806e1981a2b9f813",
   "qemu_tcg_tested": true,
   "registry_published": true,
   "result": {
@@ -96,14 +99,25 @@
     "release_client_rc": "0xe00002c2",
     "released_ok": 1,
     "super_match": 1,
-    "version": 3
+    "uc_close_rc": "0x00000000",
+    "uc_dims": [
+      1080,
+      1920
+    ],
+    "uc_dims_output_count": 2,
+    "uc_dims_rc": "0x00000000",
+    "uc_meta_match": 1,
+    "uc_open_rc": "0x00000000",
+    "uc_provider_match": 1,
+    "version": 4
   },
-  "result_hex": "5453384d0300000000000000000000005813a406f0ffffff8013a406f0ffffffc058a406f0ffffff3013a406f0ffffff20eaa106f0ffffffc822c507f0ffffff01000000010000000100000001000000010000000100000001000000000000003804000080070000c20200e0010000000100000000020a06060300000f",
+  "result_hex": "5453384d0400000000000000000000005813a406f0ffffff8013a406f0ffffffc058a406f0ffffff3013a406f0ffffff20eaa106f0ffffffc822c507f0ffffff010000000100000001000000010000000100000001000000010000000000000001000000010000000000000002000000380400008007000000000000000000003804000080070000c20200e0010000000100000000020a06060300000f",
   "schema_version": 1,
   "serial_panic_seen": false,
   "slide": -16777216,
   "status": "passed",
   "stock_wave2_link_map_sha256": "21be5347018e016f86aa3300a9efd2022bc517f545884ca773c95b4171706a64",
+  "userclient_verified": true,
   "vtable": {
     "slots": {
       "182": "beforeExternalMethod",

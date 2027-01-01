@@ -36,13 +36,20 @@ QEMU_DIR = OFFLINE / "qemu-9.2.4-host"
 CHECKPOINT = "_sagit_m8_pre_selftest_checkpoint"
 STOCK_C2 = 0xfffffff004c0f674
 STOCK_FB_META = "0xfffffff006a41358"
+STOCK_UC_START = 0xfffffff004c0b5f8
+STOCK_UC_EXTERNAL_METHOD = 0xfffffff004c0d2a0
+STOCK_UC_STOP = 0xfffffff004c0b71c
+STOCK_UC_RELEASE_CLIENT_RETURN = 0xfffffff004c0b808  # First instruction after slot 193 returns.
 D2 = "__ZN19IOMobileFramebufferD2Ev"
 PANICS = ("_panic", "_panic_with_options", "_DebuggerTrapWithState")
 MILESTONES = ("_StartIOKitMatching", "_IOKitBSDInit", "_vfs_mountroot")
+UC_MILESTONES = ("IOMobileFramebufferUserClient::start", "IOMobileFramebufferUserClient::externalMethod",
+                 "IOMobileFramebufferUserClient::stop")
+EXPECTED_CHECKPOINTS = (*MILESTONES[:2], "IOMobileFramebuffer::C2", *UC_MILESTONES, D2, CHECKPOINT)
 METACLASSES = ("IOMobileFramebuffer", "IOMobileFramebufferService", "IOMobileFramebufferLegacy",
                "IOMobileFramebufferUserClient", "IOSurfaceRoot", "SagitNativeMobileDisplay")
-RESULT = struct.Struct("<II2I6Q13I9B")
-assert RESULT.size == 125
+RESULT = struct.Struct("<II2I6Q21I9B")
+assert RESULT.size == 157
 PRESTAGE_FIELDS = (
     "trust_model", "apple_personalization_claimed", "signature_algorithm", "manifest_magic",
     "manifest_version", "public_key_modulus_sha256", "prestage_elf_sha256",
@@ -180,8 +187,9 @@ def decode_result(raw):
     magic, version, iosurface_rc, iomgfx_rc, *fields = RESULT.unpack(raw)
     metas = dict(zip(METACLASSES, (hex(value) for value in fields[:6])))
     (super_match, cast_ok, fb_registry_attached, fb_registry_matched, fb_registry_provider_match,
-     fb_registry_cleaned, iosurface_root_published, before, width, height, release_client,
-     released, neutral) = fields[6:19]
+     fb_registry_cleaned, iosurface_root_published, uc_open, uc_meta_match, uc_provider_match,
+     uc_dims, uc_dims_output_count, uc_width, uc_height, uc_close, before, width, height,
+     release_client, released, neutral) = fields[6:27]
     return {
         "magic": f"{magic:#010x}", "version": version, "metaclasses": metas,
         "iosurface_load_rc": f"{iosurface_rc:#010x}", "iomgfx_load_rc": f"{iomgfx_rc:#010x}",
@@ -189,16 +197,25 @@ def decode_result(raw):
         "fb_registry_attached": fb_registry_attached, "fb_registry_matched": fb_registry_matched,
         "fb_registry_provider_match": fb_registry_provider_match, "fb_registry_cleaned": fb_registry_cleaned,
         "iosurface_root_published": iosurface_root_published,
+        "uc_open_rc": f"{uc_open:#010x}", "uc_meta_match": uc_meta_match, "uc_provider_match": uc_provider_match,
+        "uc_dims_rc": f"{uc_dims:#010x}", "uc_dims_output_count": uc_dims_output_count,
+        "uc_dims": [uc_width, uc_height], "uc_close_rc": f"{uc_close:#010x}",
         "before_rc": before, "dims": [width, height], "release_client_rc": f"{release_client:#010x}",
         "released_ok": released, "buttons_neutral_after_force_release": neutral,
-        "buttons_reports": fields[19:27], "buttons_usage_mask": fields[27],
+        "buttons_reports": fields[27:35], "buttons_usage_mask": fields[35],
     }
+
+
+def userclient_passed(result):
+    return (result["uc_open_rc"] == result["uc_dims_rc"] == result["uc_close_rc"] == "0x00000000"
+            and result["uc_meta_match"] == result["uc_provider_match"] == 1
+            and result["uc_dims_output_count"] == 2 and result["uc_dims"] == [1080, 1920])
 
 
 def passed(result):
     metas = result["metaclasses"]
     values = metas.values()
-    return (result["magic"] == "0x4d385354" and result["version"] == 3
+    return (result["magic"] == "0x4d385354" and result["version"] == 4
             and result["iosurface_load_rc"] == result["iomgfx_load_rc"] == "0x00000000"
             and set(metas) == set(METACLASSES) and len(set(values)) == 6
             and all(len(pointer) == 18 and pointer.startswith("0xfffffff0") and int(pointer, 16) != 0
@@ -208,6 +225,7 @@ def passed(result):
             and result["fb_registry_attached"] == result["fb_registry_matched"] == 1
             and result["fb_registry_provider_match"] == result["fb_registry_cleaned"] == 1
             and result["iosurface_root_published"] == 1
+            and userclient_passed(result)
             and result["before_rc"] == 0 and result["dims"] == [1080, 1920]
             and result["release_client_rc"] == "0xe00002c2"
             and result["buttons_reports"] == [0, 2, 10, 6, 6, 3, 0, 0]
@@ -261,14 +279,29 @@ def observe(vm, process, symbols, prestage, report, work):
     bp(entry, "z")
     stops = {address: name for name, address in symbols.items()}
     need(len(stops) == len(symbols), "overlapping GDB breakpoint addresses")
+    release_return = "IOMobileFramebufferUserClient::stop/releaseClientState return"
+    need(STOCK_UC_RELEASE_CLIENT_RETURN not in stops, "overlapping stop-time return breakpoint")
+    stops[STOCK_UC_RELEASE_CLIENT_RETURN] = release_return
     for address in stops:
         bp(address, "Z")
+    observations = {}
+    release_rc = None
     while stops:
         regs = resume()
         pc = regs[32]
         name = stops.pop(pc, None)
+        registers = gdb_registers(regs, request)
+        observations[name or f"unexpected stop at {pc:#x}"] = registers
+        (work / "checkpoints-gdb.json").write_bytes(GOP["report_bytes"](observations))
         need(name is not None, f"unexpected GDB stop at {pc:#x}")
         bp(pc, "z")
+        if name == release_return:
+            need(report["checkpoints"] == list(EXPECTED_CHECKPOINTS[:6]), "out-of-order stop-time return")
+            release_rc = regs[0] & 0xffffffff
+            if release_rc != 0:
+                report["status"] = "selftest-failed"
+                raise RuntimeError(f"stock stop() releaseClientState returned {release_rc:#010x}")
+            continue
         report["checkpoints"].append(name)
         if name in PANICS:
             capture_panic(name, regs, request, read, report, work)
@@ -276,24 +309,30 @@ def observe(vm, process, symbols, prestage, report, work):
         if name == "_vfs_mountroot":
             report["status"] = "root-mount-reached-before-checkpoint"
             return
+        if name in UC_MILESTONES:
+            expected = EXPECTED_CHECKPOINTS[:len(report["checkpoints"])]
+            if tuple(report["checkpoints"]) != expected:
+                report["status"] = "selftest-failed"
+                raise RuntimeError(f"out-of-order UserClient breakpoint: {name} at {pc:#x}")
         if name == CHECKPOINT:
             raw = read(regs[0], RESULT.size)
             (work / "checkpoint.bin").write_bytes(raw)
             report.update(result=decode_result(raw), result_hex=raw.hex())
-            has_milestones = all(
-                expected in report["checkpoints"] for expected in (*MILESTONES[:2], "IOMobileFramebuffer::C2", D2)
-            )
+            has_milestones = tuple(report["checkpoints"]) == EXPECTED_CHECKPOINTS
             res = report["result"]
+            report["userclient_verified"] = bool(
+                all(name in report["checkpoints"] for name in UC_MILESTONES) and userclient_passed(res)
+            )
             report["registry_published"] = bool(
                 res["fb_registry_attached"] == 1 and res["fb_registry_matched"] == 1
                 and res["fb_registry_provider_match"] == 1 and res["fb_registry_cleaned"] == 1
             )
-            report["status"] = "passed" if has_milestones and passed(res) else "selftest-failed"
+            report["status"] = "passed" if has_milestones and release_rc == 0 and passed(res) else "selftest-failed"
             load_results = {"com.apple.iokit.IOSurface": res["iosurface_load_rc"],
                             "com.apple.iokit.IOMobileGraphicsFamily": res["iomgfx_load_rc"]}
             if any(rc != "0x00000000" for rc in load_results.values()):
                 detail = {"results": load_results, "checkpoint_caller": hex(regs[30] - 4),
-                          "registers": gdb_registers(regs, request)}
+                          "registers": registers}
                 (work / "kext-load-gdb.json").write_bytes(GOP["report_bytes"](detail))
             return
 
@@ -303,6 +342,9 @@ def boot(work, env, report):
     vm = runpy.run_path(str(VM / "run.py"))
     symbols = vm["load_symbols"](work / "kernel-link.map", (CHECKPOINT, D2, *MILESTONES, *PANICS))
     symbols["IOMobileFramebuffer::C2"] = STOCK_C2
+    symbols["IOMobileFramebufferUserClient::start"] = STOCK_UC_START
+    symbols["IOMobileFramebufferUserClient::externalMethod"] = STOCK_UC_EXTERNAL_METHOD
+    symbols["IOMobileFramebufferUserClient::stop"] = STOCK_UC_STOP
     qemu = str(QEMU_DIR / "qemu-system-aarch64")
     report["emulator"] = subprocess.check_output([qemu, "--version"], env=env, text=True).splitlines()[0]
     need(report["emulator"] == "QEMU emulator version 9.2.4", "unexpected QEMU version")
@@ -365,6 +407,7 @@ def main():
                PYTHONDONTWRITEBYTECODE="1", UNIXNU_XNU_ARCH="arm64", UNIXNU_IOS_VERSION="16.0")
     report = {"schema_version": 1, "status": "build-failed", "owner_root_used": False,
               "apple_auth_override_used": False, "device_booted": False, "registry_published": False,
+              "userclient_verified": False,
               "qemu_tcg_tested": False, "checkpoints": [], "panic": None, "result": None,
               "result_hex": None, "serial_panic_seen": False, "prestage": None}
     try:

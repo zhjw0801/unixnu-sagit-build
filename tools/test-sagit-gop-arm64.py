@@ -803,7 +803,7 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         self.assertEqual(set(report), {
             "schema_version", "status", "owner_root_used", "apple_auth_override_used", "device_booted",
             "registry_published", "checkpoints", "panic", "result", "result_hex", "serial_panic_seen",
-            "qemu_tcg_tested", "components", "component_count", "slide",
+            "userclient_verified", "qemu_tcg_tested", "components", "component_count", "slide",
             "early_security_initializers", "display_source_sha256", "probe_source_sha256",
             "stock_wave2_link_map_sha256", "vtable", "emulator", "prestage",
         })
@@ -827,6 +827,7 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         for field in ("owner_root_used", "apple_auth_override_used", "device_booted"):
             self.assertIs(report[field], False)
         self.assertIs(report["registry_published"], True)
+        self.assertIs(report["userclient_verified"], True)
         profile = json.loads(WAVE3["REPORT"].read_bytes())
         self.assertEqual(report["components"], sorted(profile["components"]))
         self.assertEqual(report["component_count"], 27)
@@ -846,8 +847,9 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         self.assertIs(report["serial_panic_seen"], False)
         self.assertEqual(report["status"], "passed", report["checkpoints"])
         self.assertEqual(report["checkpoints"], [
-            "_StartIOKitMatching", "_IOKitBSDInit", "IOMobileFramebuffer::C2", "__ZN19IOMobileFramebufferD2Ev",
-            "_sagit_m8_pre_selftest_checkpoint",
+            "_StartIOKitMatching", "_IOKitBSDInit", "IOMobileFramebuffer::C2",
+            "IOMobileFramebufferUserClient::start", "IOMobileFramebufferUserClient::externalMethod",
+            "IOMobileFramebufferUserClient::stop", "__ZN19IOMobileFramebufferD2Ev", "_sagit_m8_pre_selftest_checkpoint",
         ])
         result = report["result"]
         metas = result["metaclasses"]
@@ -859,18 +861,23 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         for pointer in metas.values():
             self.assertRegex(pointer, r"\A0xfffffff0[0-9a-f]{8}\Z")
         expected = {
-            "magic": "0x4d385354", "version": 3, "metaclasses": metas, "super_match": 1, "dynamic_cast_ok": 1,
+            "magic": "0x4d385354", "version": 4, "metaclasses": metas, "super_match": 1, "dynamic_cast_ok": 1,
             "iosurface_load_rc": "0x00000000", "iomgfx_load_rc": "0x00000000",
             "fb_registry_attached": 1, "fb_registry_matched": 1, "fb_registry_provider_match": 1,
             "fb_registry_cleaned": 1, "iosurface_root_published": 1,
+            "uc_open_rc": "0x00000000", "uc_meta_match": 1, "uc_provider_match": 1,
+            "uc_dims_rc": "0x00000000", "uc_dims_output_count": 2, "uc_dims": [1080, 1920],
+            "uc_close_rc": "0x00000000",
             "before_rc": 0, "dims": [1080, 1920], "release_client_rc": "0xe00002c2", "released_ok": 1,
             "buttons_neutral_after_force_release": 1, "buttons_reports": [0, 2, 10, 6, 6, 3, 0, 0],
             "buttons_usage_mask": 15,
         }
         self.assertEqual(result, expected)
         self.assertEqual(bytes.fromhex(report["result_hex"]), struct.pack(
-            "<II2I6Q13I9B", 0x4d385354, 3, 0, 0, *(int(metas[name], 16) for name in classes),
-            1, 1, 1, 1, 1, 1, 1, 0, 1080, 1920, 0xe00002c2, 1, 1,
+            "<II2I6Q21I9B", 0x4d385354, 4, 0, 0, *(int(metas[name], 16) for name in classes),
+            1, 1, 1, 1, 1, 1, 1,
+            0, 1, 1, 0, 2, 1080, 1920, 0,
+            0, 1080, 1920, 0xe00002c2, 1, 1,
             0, 2, 10, 6, 6, 3, 0, 0, 15))
 
 
