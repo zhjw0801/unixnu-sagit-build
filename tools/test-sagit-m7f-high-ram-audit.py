@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Audit Sagit's DMA address assumptions and test the offline ADT opt-in."""
+"""Audit Sagit's DMA addressing and test the offline ADT opt-in."""
 
 from __future__ import annotations
 
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -46,31 +47,43 @@ DMA_RULES = (
      "Translate raw and aligned kernel virtual addresses into uint64_t variables. "
      "Translate each arena page again to verify physical contiguity."),
     ("low_address_guard",
-     r"\bcheck_dma_address\(|raw_pa == 0|0x80000000ULL|"
-     r"offset < DMA_SIZE; offset \+= DMA_PAGE|DMA arena must be contiguous",
+     r"\b(?:check_dma_address|dma_addr_allowed)\(|raw_pa == 0|pa \+ size > pa|"
+     r"0x80000000ULL|offset < DMA_SIZE; offset \+= DMA_PAGE|DMA arena must be",
      "Reject zero/missing mappings, noncontiguous pages, a misaligned base or an "
-     "arena extending past the exclusive physical limit 0x80000000. A high "
-     "placement stops console startup before DMA programming."),
-    ("narrowed_base",
-     r"\buint32_t dma_pa;|usb\.dma_pa = \(uint32_t\)pa",
-     "Store the physical base in 32 bits after the low-address guard. Removing "
-     "the guard alone would still lose upper address bits above 4 GiB."),
+     "overflowing arena in both modes. Default placement requires 64 KiB "
+     "alignment and the entire arena must fit below 0x80000000."),
+    ("dma64_opt_in",
+     r"int allow_dma64 = 0|sagit_dwc3_dma64|allow_dma64 == 1",
+     "Only sagit_dwc3_dma64=1 lifts the 2 GiB ceiling and accepts 16 KiB "
+     "alignment. Allocation still targets 64 KiB alignment, and the SMMU "
+     "checks still apply."),
+    ("physical_base",
+     r"\buint64_t dma_pa;|usb\.dma_pa = pa;",
+     "Store the validated physical base as uint64_t."),
+    ("address_word_helpers",
+     r"^dma_(?:lo|hi)\(|return \(uint32_t\)\(pa (?:&|>>)",
+     "The host C test compiles the driver's address split and guard for low, "
+     "high 32-bit, and above-4-GiB addresses, plus invalid inputs."),
     ("transfer_addresses",
-     r"uint32_t buffer_(?:low|high);|(?:\.|->)buffer_(?:low|high)\s*=|"
-     r"endpoint_command\(ep, DEP_START,|reg_write\(usb\.core, DEPCMDPAR[01]",
-     "TRB payloads set buffer_low and implicitly zero buffer_high. STARTTRANSFER "
-     "puts the TRB address in DEPCMDPAR1 with zero in DEPCMDPAR0."),
+     r"uint64_t (?:buffer|trb)_pa =|uint32_t buffer_(?:low|high);|"
+     r"(?:\.|->)buffer_(?:low|high)\s*=|endpoint_command\(ep, DEP_START,|"
+     r"reg_write\(usb\.core, DEPCMDPAR[01]",
+     "TRBs encode both words of the payload address. Zero-length transfers set "
+     "both to zero. STARTTRANSFER writes the TRB address low word to DEPCMDPAR1 "
+     "and high word to DEPCMDPAR0."),
     ("event_ring_address",
-     r"reg_write\(usb\.core, GEVNTADR(?:LO|HI)",
-     "Setup programs only the low event-ring address and writes zero to GEVNTADRHI. "
-     "Cleanup clears both registers."),
+     r"uint64_t event_pa =|reg_write\(usb\.core, GEVNTADR(?:LO|HI)",
+     "Setup programs both event-ring address words. Cleanup clears both registers."),
     ("smmu_identity_addresses",
-     r"pa_bits\[|ias_enc >|uint64_t (?:dma_block|l[12]_pa) =|"
+     r"pa_bits\[|ias_enc >|dma_block >=|usb\.dma_pa - dma_block|"
+     r"exceeds identity aperture|crosses the 2 MiB identity block|"
+     r"uint64_t (?:dma_block|l[12]_pa) =|"
      r"uint64_t \*l[12] =|l1\[dma_block|unsigned l2_idx|l2\[l2_idx\]|"
      r"reg_write\(usb\.smmu1, cb \+ SMMU_CB_TTBR0",
-     "The identity context maps one aligned 2 MiB block and splits TTBR0 into both "
-     "words. Its table and block addresses are derived from the already narrowed "
-     "usb.dma_pa. IAS/OAS and identity mapping require separate validation for high DMA."),
+     "The identity context maps one aligned 2 MiB block using full physical "
+     "addresses and splits TTBR0 into both words. It rejects a block outside the "
+     "configured 32- or 36-bit IAS or the reported OAS before writing tables. "
+     "An arena crossing a 2 MiB boundary also fails the identity check."),
     ("other_address_handling",
      r"\(uintptr_t\)buffer|ml_io_map_unmappable\(|"
      r"reg_read\(smmu, SMMU_SGFAR|\(unsigned long long\)high << 32",
@@ -79,12 +92,23 @@ DMA_RULES = (
 )
 
 
+def extract_driver_file(filename: str) -> list[tuple[int, str]]:
+    lines = (ROOT / PATCH).read_text(encoding="utf-8").splitlines()
+    header = lines.index(f"+++ b/osfmk/arm64/{filename}")
+    hunk = re.fullmatch(r"@@ -0,0 \+1,(\d+) @@", lines[header + 1])
+    if lines[header - 1] != "--- /dev/null" or hunk is None:
+        raise ValueError(f"Expected a single new-file hunk for {filename}")
+
+    start = header + 2
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("diff --git ")),
+               len(lines))
+    if end - start != int(hunk[1]) or any(not line.startswith("+") for line in lines[start:end]):
+        raise ValueError(f"Invalid new-file hunk body or line count for {filename}")
+    return [(i + 1, lines[i][1:]) for i in range(start, end)]
+
+
 def scan_dma() -> dict:
-    lines = [
-        (number, line[1:].strip())
-        for number, line in enumerate((ROOT / PATCH).read_text().splitlines(), 1)
-        if line.startswith("+") and not line.startswith("+++")
-    ]
+    lines = [(number, code.strip()) for number, code in extract_driver_file("sagit_dwc3_console.c")]
     findings = {}
     for name, pattern, explanation in DMA_RULES:
         findings[name] = {
@@ -94,12 +118,6 @@ def scan_dma() -> dict:
                 for number, code in lines if re.search(pattern, code)
             ],
         }
-    findings["address_word_helpers"] = {
-        "matches": [
-            {"line": number, "code": code}
-            for number, code in lines if re.search(r"\b(?:lower|upper)_32_bits\b", code)
-        ],
-    }
     return findings
 
 
@@ -155,7 +173,8 @@ def report_text(dma: dict, pan: dict) -> str:
     low_window = (LOW_BASE, LOW_BASE + LOW_MAX)
     ramoops = (RAMOOPS_BASE, RAMOOPS_END)
     report = {
-        "scope": "Offline source and ADT audit. No firmware memory-map dump or hardware boot.",
+        "scope": "Offline source and ADT audit with host C encoding coverage. "
+                 "No firmware memory-map dump or hardware boot.",
         "patch": PATCH.as_posix(),
         "patch_line_numbers": "One-based physical line numbers in the patch file.",
         "dma": dma,
@@ -198,9 +217,9 @@ def report_text(dma: dict, pan: dict) -> str:
             },
             "opt_in_size_inclusive": [hex(LOW_MAX + ALIGNMENT), hex(HIGH_MAX)],
             "size_alignment": hex(ALIGNMENT),
-            "hardware_prerequisite": "Keep opt-in artifacts offline until DWC3 DMA is "
-                                     "decoupled from high kernel RAM and EDK2 provides "
-                                     "a verified contiguous, hole-free window.",
+            "hardware_prerequisite": "High-RAM artifacts remain offline pending hardware "
+                                     "validation of high DWC3 DMA through the selected SMMU "
+                                     "mode and a verified contiguous, hole-free EDK2 window.",
         },
         "native_pan": {
             "target": "MSM8998 ARMv8.0",
@@ -219,32 +238,109 @@ def run_validator(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 class StaticAuditTests(unittest.TestCase):
+    def test_driver_patch_hunks_extract(self) -> None:
+        header = extract_driver_file("sagit_dwc3_console.h")
+        driver = extract_driver_file("sagit_dwc3_console.c")
+        self.assertEqual(header[0][1], "#ifndef SAGIT_DWC3_CONSOLE_H")
+        self.assertEqual(header[-1][1], "#endif")
+        self.assertEqual(driver[-1][1], "#endif /* ARM64_BOARD_CONFIG_BCM2837 */")
+
     def test_dma_scan_covers_guard_and_address_consumers(self) -> None:
         dma = scan_dma()
         for name in (rule[0] for rule in DMA_RULES):
             self.assertTrue(dma[name]["matches"], name)
-        self.assertEqual(dma["address_word_helpers"]["matches"], [])
         checks = {
             "arena_and_subbuffers": ["g_sagit_dwc3_dma_raw[DMA_SIZE * 2]", "DMA_SIZE = 0x10000U"],
             "virtual_to_physical": ["kvtophys((vm_offset_t)&g_sagit_dwc3_dma[offset]) != pa + offset"],
-            "low_address_guard": ["pa > 0x80000000ULL - DMA_SIZE", "if (!check_dma_address(raw_pa, pa))"],
-            "narrowed_base": ["uint32_t dma_pa;", "usb.dma_pa = (uint32_t)pa;"],
-            "transfer_addresses": [".buffer_low = length == 0 ? 0 : usb.dma_pa + buffer_offset",
-                                   "DEP_START, 0, usb.dma_pa + offset, 0"],
-            "event_ring_address": ["GEVNTADRLO, usb.dma_pa + EVENT_OFFSET", "GEVNTADRHI, 0"],
-            "smmu_identity_addresses": ["(uint64_t)usb.dma_pa + SMMU_L1_OFFSET", "(uint32_t)(l1_pa >> 32)"],
+            "low_address_guard": ["pa + size > pa", "allow_dma64 || pa + size <= 0x80000000ULL",
+                                  "!dma_addr_allowed(pa, DMA_SIZE, allow_dma64)"],
+            "dma64_opt_in": ['int allow_dma64 = 0;',
+                             'PE_parse_boot_argn("sagit_dwc3_dma64", &allow_dma64, sizeof(allow_dma64))',
+                             'if (!check_dma_address(raw_pa, pa, allow_dma64 == 1))'],
+            "physical_base": ["uint64_t dma_pa;", "usb.dma_pa = pa;"],
+            "transfer_addresses": ["uint64_t buffer_pa = length == 0 ? 0 : usb.dma_pa + buffer_offset",
+                                   ".buffer_low = dma_lo(buffer_pa)", ".buffer_high = dma_hi(buffer_pa)",
+                                   "uint64_t trb_pa = usb.dma_pa + offset",
+                                   "DEP_START, dma_hi(trb_pa), dma_lo(trb_pa), 0",
+                                   "DEPCMDPAR0 + bank, p0", "DEPCMDPAR1 + bank, p1"],
+            "event_ring_address": ["uint64_t event_pa = usb.dma_pa + EVENT_OFFSET",
+                                   "GEVNTADRLO, dma_lo(event_pa)", "GEVNTADRHI, dma_hi(event_pa)",
+                                   "GEVNTADRLO + bank, 0", "GEVNTADRHI + bank, 0"],
+            "smmu_identity_addresses": ["dma_block >= (1ULL << ias) || dma_block >= (1ULL << oas)",
+                                        "usb.dma_pa - dma_block > 0x200000ULL - DMA_SIZE",
+                                        "uint64_t dma_block = usb.dma_pa & ~0x1fffffULL",
+                                        "uint64_t l1_pa = usb.dma_pa + SMMU_L1_OFFSET",
+                                        "uint64_t l2_pa = usb.dma_pa + SMMU_L2_OFFSET",
+                                        "SMMU_CB_TTBR0, dma_lo(l1_pa)", "SMMU_CB_TTBR0 + 4, dma_hi(l1_pa)"],
         }
         for name, fragments in checks.items():
             code = "\n".join(match["code"] for match in dma[name]["matches"])
             for fragment in fragments:
                 self.assertIn(fragment, code)
-        self.assertFalse(any(re.search(r"(?:\.|->)buffer_high\s*=", match["code"])
-                             for match in dma["transfer_addresses"]["matches"]))
         guard_call = next(
-            match["line"] for match in dma["low_address_guard"]["matches"]
+            match["line"] for match in dma["dma64_opt_in"]["matches"]
             if match["code"].startswith("if (!check_dma_address(")
         )
-        self.assertLess(guard_call, dma["narrowed_base"]["matches"][-1]["line"])
+        self.assertLess(guard_call, dma["physical_base"]["matches"][-1]["line"])
+
+    def test_host_c_dma_encoding(self) -> None:
+        driver = "\n".join(code for _, code in extract_driver_file("sagit_dwc3_console.c"))
+        constants = re.search(r"^\tDMA_SIZE = .*\bDMA64_ALIGNMENT = .*,$", driver, re.MULTILINE)
+        self.assertIsNotNone(constants, "missing DMA arena constants")
+        helpers = []
+        for kind, name in (("uint32_t", "dma_lo"), ("uint32_t", "dma_hi"),
+                           ("bool", "dma_addr_allowed")):
+            helper = re.search(rf"^static inline {kind}\n{name}\([^\n]+\)\n\{{\n.*?^\}}",
+                               driver, re.MULTILINE | re.DOTALL)
+            self.assertIsNotNone(helper, f"missing {name}")
+            helpers.append(helper[0])
+
+        source = "\n".join([
+            "#include <assert.h>", "#include <inttypes.h>", "#include <stdbool.h>",
+            "#include <stddef.h>", "#include <stdio.h>", f"enum {{ {constants[0].strip()} }};",
+            *helpers,
+            r"""
+static void
+check(uint64_t pa, uint32_t lo, uint32_t hi, bool default_ok, bool opt_in_ok)
+{
+    assert(dma_lo(pa) == lo);
+    assert(dma_hi(pa) == hi);
+    assert(dma_addr_allowed(pa, DMA_SIZE, false) == default_ok);
+    assert(dma_addr_allowed(pa, DMA_SIZE, true) == opt_in_ok);
+    printf("PASS pa=0x%016" PRIx64 " lo=0x%08" PRIx32 " hi=0x%08" PRIx32
+           " default=%s opt-in=%s\n", pa, lo, hi,
+           default_ok ? "allow" : "reject", opt_in_ok ? "allow" : "reject");
+}
+
+int
+main(void)
+{
+    check(0x44000000, 0x44000000, 0, true, true);
+    check(0x7fff0000, 0x7fff0000, 0, true, true);
+    check(0x80000000, 0x80000000, 0, false, true);
+    check(0xe0600000, 0xe0600000, 0, false, true);
+    check(0x100004000ULL, 0x00004000, 1, false, true);
+    check(0, 0, 0, false, false);
+    check(0x100001000ULL, 0x00001000, 1, false, false);
+    check(0x100004001ULL, 0x00004001, 1, false, false);
+    check(0xfffffffffffff000ULL, 0xfffff000, 0xffffffff, false, false);
+    check(0xffffffffffff0000ULL, 0xffff0000, 0xffffffff, false, false);
+    return 0;
+}
+""",
+        ])
+        compiler = shutil.which("clang") or shutil.which("cc")
+        self.assertIsNotNone(compiler, "host DMA encoding test requires clang or cc")
+        with tempfile.TemporaryDirectory(prefix="m7f-dma-", dir=ROOT) as temporary:
+            binary = Path(temporary) / "dma-encoding"
+            build = subprocess.run(
+                [compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-x", "c", "-o", str(binary), "-"],
+                input=source, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            print("\n" + result.stdout, end="", flush=True)
 
     def test_documented_physical_windows_and_ramoops_exclusion(self) -> None:
         plan = PLAN.read_text()

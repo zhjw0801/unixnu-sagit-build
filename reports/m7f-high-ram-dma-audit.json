@@ -1,5 +1,5 @@
 {
-  "scope": "Offline source and ADT audit. No firmware memory-map dump or hardware boot.",
+  "scope": "Offline source and ADT audit with host C encoding coverage. No firmware memory-map dump or hardware boot.",
   "patch": "rebased/0056-sagit-dwc3-console.patch",
   "patch_line_numbers": "One-based physical line numbers in the patch file.",
   "dma": {
@@ -8,7 +8,7 @@
       "matches": [
         {
           "line": 98,
-          "code": "DMA_SIZE = 0x10000U, DMA_PAGE = 0x1000,"
+          "code": "DMA_SIZE = 0x10000U, DMA_PAGE = 0x1000, DMA64_ALIGNMENT = 0x4000U,"
         },
         {
           "line": 99,
@@ -51,23 +51,23 @@
           "code": "static uint8_t *g_sagit_dwc3_dma;"
         },
         {
-          "line": 752,
+          "line": 775,
           "code": "return TRB_OFFSET + TRB_STRIDE * slot[ep];"
         },
         {
-          "line": 849,
+          "line": 876,
           "code": "return start_transfer(EP0_OUT, SETUP_OFFSET, 8, TRB_SETUP);"
         },
         {
-          "line": 868,
+          "line": 895,
           "code": "return start_transfer(ep, CONTROL_OFFSET, length, TRB_CONTROL_DATA);"
         },
         {
-          "line": 1157,
+          "line": 1184,
           "code": "!start_transfer(BULK_OUT, RX_OFFSET, BULK_PACKET, TRB_NORMAL)) {"
         },
         {
-          "line": 1222,
+          "line": 1249,
           "code": "return start_transfer(BULK_IN, TX_OFFSET, length, TRB_NORMAL);"
         }
       ]
@@ -101,75 +101,133 @@
       "finding": "Translate raw and aligned kernel virtual addresses into uint64_t variables. Translate each arena page again to verify physical contiguity.",
       "matches": [
         {
-          "line": 1777,
+          "line": 1813,
           "code": "if (kvtophys((vm_offset_t)&g_sagit_dwc3_dma[offset]) != pa + offset) {"
         },
         {
-          "line": 1793,
+          "line": 1829,
           "code": "uint64_t raw_pa = kvtophys((vm_offset_t)g_sagit_dwc3_dma_raw);"
         },
         {
-          "line": 1795,
+          "line": 1831,
           "code": "uint64_t pa = 0;"
         },
         {
-          "line": 1797,
+          "line": 1833,
           "code": "align_off = (DMA_SIZE - (raw_pa & (DMA_SIZE - 1))) & (DMA_SIZE - 1);"
         },
         {
-          "line": 1798,
+          "line": 1834,
           "code": "g_sagit_dwc3_dma = g_sagit_dwc3_dma_raw + align_off;"
         },
         {
-          "line": 1799,
+          "line": 1835,
           "code": "pa = kvtophys((vm_offset_t)g_sagit_dwc3_dma);"
         }
       ]
     },
     "low_address_guard": {
-      "finding": "Reject zero/missing mappings, noncontiguous pages, a misaligned base or an arena extending past the exclusive physical limit 0x80000000. A high placement stops console startup before DMA programming.",
+      "finding": "Reject zero/missing mappings, noncontiguous pages, a misaligned base or an overflowing arena in both modes. Default placement requires 64 KiB alignment and the entire arena must fit below 0x80000000.",
       "matches": [
         {
-          "line": 1770,
-          "code": "check_dma_address(uint64_t raw_pa, uint64_t pa)"
+          "line": 1798,
+          "code": "dma_addr_allowed(uint64_t pa, size_t size, bool allow_dma64)"
         },
         {
-          "line": 1772,
-          "code": "if (raw_pa == 0 || g_sagit_dwc3_dma == NULL || pa == 0 ||"
+          "line": 1801,
+          "code": "return pa != 0 && pa + size > pa && (pa & (alignment - 1)) == 0 &&"
         },
         {
-          "line": 1773,
-          "code": "(pa & (DMA_SIZE - 1)) != 0 || pa > 0x80000000ULL - DMA_SIZE) {"
+          "line": 1802,
+          "code": "(allow_dma64 || pa + size <= 0x80000000ULL);"
         },
         {
-          "line": 1776,
+          "line": 1806,
+          "code": "check_dma_address(uint64_t raw_pa, uint64_t pa, bool allow_dma64)"
+        },
+        {
+          "line": 1808,
+          "code": "if (raw_pa == 0 || g_sagit_dwc3_dma == NULL ||"
+        },
+        {
+          "line": 1809,
+          "code": "!dma_addr_allowed(pa, DMA_SIZE, allow_dma64)) {"
+        },
+        {
+          "line": 1812,
           "code": "for (unsigned offset = 0; offset < DMA_SIZE; offset += DMA_PAGE) {"
         },
         {
-          "line": 1839,
-          "code": "if (!check_dma_address(raw_pa, pa)) {"
+          "line": 1877,
+          "code": "if (!check_dma_address(raw_pa, pa, allow_dma64 == 1)) {"
         },
         {
-          "line": 1840,
-          "code": "printf(\"sagit_dwc3: DMA arena must be contiguous, 64 KiB aligned and below 2 GiB\\n\");"
+          "line": 1878,
+          "code": "printf(\"sagit_dwc3: DMA arena must be nonzero, contiguous, %u KiB aligned and non-overflowing%s\\n\","
         }
       ]
     },
-    "narrowed_base": {
-      "finding": "Store the physical base in 32 bits after the low-address guard. Removing the guard alone would still lose upper address bits above 4 GiB.",
+    "dma64_opt_in": {
+      "finding": "Only sagit_dwc3_dma64=1 lifts the 2 GiB ceiling and accepts 16 KiB alignment. Allocation still targets 64 KiB alignment, and the SMMU checks still apply.",
+      "matches": [
+        {
+          "line": 1875,
+          "code": "int allow_dma64 = 0;"
+        },
+        {
+          "line": 1876,
+          "code": "(void)PE_parse_boot_argn(\"sagit_dwc3_dma64\", &allow_dma64, sizeof(allow_dma64));"
+        },
+        {
+          "line": 1877,
+          "code": "if (!check_dma_address(raw_pa, pa, allow_dma64 == 1)) {"
+        },
+        {
+          "line": 1879,
+          "code": "allow_dma64 == 1 ? DMA64_ALIGNMENT / 1024U : DMA_SIZE / 1024U,"
+        },
+        {
+          "line": 1880,
+          "code": "allow_dma64 == 1 ? \"\" : \"; below 2 GiB unless sagit_dwc3_dma64=1\");"
+        }
+      ]
+    },
+    "physical_base": {
+      "finding": "Store the validated physical base as uint64_t.",
       "matches": [
         {
           "line": 175,
-          "code": "uint32_t dma_pa;"
+          "code": "uint64_t dma_pa;"
         },
         {
-          "line": 1859,
-          "code": "usb.dma_pa = (uint32_t)pa;"
+          "line": 1899,
+          "code": "usb.dma_pa = pa;"
+        }
+      ]
+    },
+    "address_word_helpers": {
+      "finding": "The host C test compiles the driver's address split and guard for low, high 32-bit, and above-4-GiB addresses, plus invalid inputs.",
+      "matches": [
+        {
+          "line": 461,
+          "code": "dma_lo(uint64_t pa)"
+        },
+        {
+          "line": 463,
+          "code": "return (uint32_t)(pa & 0xffffffffU);"
+        },
+        {
+          "line": 467,
+          "code": "dma_hi(uint64_t pa)"
+        },
+        {
+          "line": 469,
+          "code": "return (uint32_t)(pa >> 32);"
         }
       ]
     },
     "transfer_addresses": {
-      "finding": "TRB payloads set buffer_low and implicitly zero buffer_high. STARTTRANSFER puts the TRB address in DEPCMDPAR1 with zero in DEPCMDPAR0.",
+      "finding": "TRBs encode both words of the payload address. Zero-length transfers set both to zero. STARTTRANSFER writes the TRB address low word to DEPCMDPAR1 and high word to DEPCMDPAR0.",
       "matches": [
         {
           "line": 146,
@@ -180,98 +238,134 @@
           "code": "uint32_t buffer_high;"
         },
         {
-          "line": 710,
+          "line": 733,
           "code": "reg_write(usb.core, DEPCMDPAR1 + bank, p1);"
         },
         {
-          "line": 711,
+          "line": 734,
           "code": "reg_write(usb.core, DEPCMDPAR0 + bank, p0);"
         },
         {
-          "line": 769,
-          "code": ".buffer_low = length == 0 ? 0 : usb.dma_pa + buffer_offset,"
+          "line": 791,
+          "code": "uint64_t buffer_pa = length == 0 ? 0 : usb.dma_pa + buffer_offset;"
         },
         {
-          "line": 774,
-          "code": "if (!endpoint_command(ep, DEP_START, 0, usb.dma_pa + offset, 0, &result)) {"
+          "line": 793,
+          "code": ".buffer_low = dma_lo(buffer_pa),"
+        },
+        {
+          "line": 794,
+          "code": ".buffer_high = dma_hi(buffer_pa),"
+        },
+        {
+          "line": 799,
+          "code": "uint64_t trb_pa = usb.dma_pa + offset;"
+        },
+        {
+          "line": 801,
+          "code": "if (!endpoint_command(ep, DEP_START, dma_hi(trb_pa), dma_lo(trb_pa), 0, &result)) {"
         }
       ]
     },
     "event_ring_address": {
-      "finding": "Setup programs only the low event-ring address and writes zero to GEVNTADRHI. Cleanup clears both registers.",
+      "finding": "Setup programs both event-ring address words. Cleanup clears both registers.",
       "matches": [
         {
-          "line": 1350,
+          "line": 1377,
           "code": "reg_write(usb.core, GEVNTADRLO + bank, 0);"
         },
         {
-          "line": 1351,
+          "line": 1378,
           "code": "reg_write(usb.core, GEVNTADRHI + bank, 0);"
         },
         {
-          "line": 1696,
-          "code": "reg_write(usb.core, GEVNTADRLO, usb.dma_pa + EVENT_OFFSET);"
+          "line": 1723,
+          "code": "uint64_t event_pa = usb.dma_pa + EVENT_OFFSET;"
         },
         {
-          "line": 1697,
-          "code": "reg_write(usb.core, GEVNTADRHI, 0);"
+          "line": 1724,
+          "code": "reg_write(usb.core, GEVNTADRLO, dma_lo(event_pa));"
+        },
+        {
+          "line": 1725,
+          "code": "reg_write(usb.core, GEVNTADRHI, dma_hi(event_pa));"
         }
       ]
     },
     "smmu_identity_addresses": {
-      "finding": "The identity context maps one aligned 2 MiB block and splits TTBR0 into both words. Its table and block addresses are derived from the already narrowed usb.dma_pa. IAS/OAS and identity mapping require separate validation for high DMA.",
+      "finding": "The identity context maps one aligned 2 MiB block using full physical addresses and splits TTBR0 into both words. It rejects a block outside the configured 32- or 36-bit IAS or the reported OAS before writing tables. An arena crossing a 2 MiB boundary also fails the identity check.",
       "matches": [
         {
-          "line": 480,
+          "line": 492,
           "code": "static const uint8_t pa_bits[] = { 32, 36, 40, 42, 44, 48 };"
         },
         {
-          "line": 483,
+          "line": 495,
           "code": "if (ias_enc > 1U || oas_enc > 5U || ((id2 >> 12) & 1U) == 0U) {"
         },
         {
-          "line": 487,
+          "line": 499,
           "code": "unsigned ias = pa_bits[ias_enc];"
         },
         {
-          "line": 489,
-          "code": "uint64_t dma_block = (uint64_t)usb.dma_pa & ~0x1fffffULL;"
+          "line": 500,
+          "code": "unsigned oas = pa_bits[oas_enc];"
         },
         {
-          "line": 490,
-          "code": "uint64_t l1_pa = (uint64_t)usb.dma_pa + SMMU_L1_OFFSET;"
+          "line": 502,
+          "code": "uint64_t dma_block = usb.dma_pa & ~0x1fffffULL;"
         },
         {
-          "line": 491,
-          "code": "uint64_t l2_pa = (uint64_t)usb.dma_pa + SMMU_L2_OFFSET;"
+          "line": 503,
+          "code": "if (usb.dma_pa - dma_block > 0x200000ULL - DMA_SIZE) {"
         },
         {
-          "line": 492,
+          "line": 504,
+          "code": "printf(\"sagit_dwc3: anoc1 DMA arena crosses the 2 MiB identity block\\n\");"
+        },
+        {
+          "line": 508,
+          "code": "if (dma_block >= (1ULL << ias) || dma_block >= (1ULL << oas)) {"
+        },
+        {
+          "line": 509,
+          "code": "printf(\"sagit_dwc3: anoc1 DMA block %#llx exceeds identity aperture (IAS=%u OAS=%u)\\n\","
+        },
+        {
+          "line": 513,
+          "code": "uint64_t l1_pa = usb.dma_pa + SMMU_L1_OFFSET;"
+        },
+        {
+          "line": 514,
+          "code": "uint64_t l2_pa = usb.dma_pa + SMMU_L2_OFFSET;"
+        },
+        {
+          "line": 515,
           "code": "uint64_t *l1 = (uint64_t *)&g_sagit_dwc3_dma[SMMU_L1_OFFSET];"
         },
         {
-          "line": 493,
+          "line": 516,
           "code": "uint64_t *l2 = (uint64_t *)&g_sagit_dwc3_dma[SMMU_L2_OFFSET];"
         },
         {
-          "line": 498,
+          "line": 521,
           "code": "l1[dma_block >> 30] = (l2_pa & 0x0000fffffffff000ULL) | 0x3ULL;"
         },
         {
-          "line": 499,
+          "line": 522,
           "code": "unsigned l2_idx = (unsigned)((dma_block >> 21) & 0x1ffU);"
         },
         {
-          "line": 500,
+          "line": 523,
           "code": "l2[l2_idx] = dma_block | (1ULL << 10) | (2ULL << 8) | 0x1ULL;"
         },
         {
-          "line": 578,
-          "code": "reg_write(usb.smmu1, cb + SMMU_CB_TTBR0, (uint32_t)l1_pa);"
+          "line": 601,
+          "code": "reg_write(usb.smmu1, cb + SMMU_CB_TTBR0, dma_lo(l1_pa));"
         },
         {
-          "line": 579,
-          "code": "reg_write(usb.smmu1, cb + SMMU_CB_TTBR0 + 4, (uint32_t)(l1_pa >> 32));"
+          "line": 602,
+          "code": "reg_write(usb.smmu1, cb + SMMU_CB_TTBR0 + 4, dma_hi(l1_pa));"
         }
       ]
     },
@@ -303,9 +397,6 @@
           "code": "return ((unsigned long long)high << 32) | low;"
         }
       ]
-    },
-    "address_word_helpers": {
-      "matches": []
     }
   },
   "memory": {
@@ -360,7 +451,7 @@
       "0x80000000"
     ],
     "size_alignment": "0x200000",
-    "hardware_prerequisite": "Keep opt-in artifacts offline until DWC3 DMA is decoupled from high kernel RAM and EDK2 provides a verified contiguous, hole-free window."
+    "hardware_prerequisite": "High-RAM artifacts remain offline pending hardware validation of high DWC3 DMA through the selected SMMU mode and a verified contiguous, hole-free EDK2 window."
   },
   "native_pan": {
     "target": "MSM8998 ARMv8.0",

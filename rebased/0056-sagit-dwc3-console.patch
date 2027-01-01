@@ -16,7 +16,7 @@ diff --git a/osfmk/arm64/sagit_dwc3_console.c b/osfmk/arm64/sagit_dwc3_console.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_dwc3_console.c
-@@ -0,0 +1,1867 @@
+@@ -0,0 +1,1907 @@
 +/*
 + * Polled MSM8998 USB2 device console for the Sagit XNU bring-up.
 + * Register and board data are from the Stage 2A hardware specification.
@@ -95,7 +95,7 @@ new file mode 100644
 +
 +enum {
 +	TX_SIZE = 0x40000, RX_SIZE = 0x1000,
-+	DMA_SIZE = 0x10000U, DMA_PAGE = 0x1000,
++	DMA_SIZE = 0x10000U, DMA_PAGE = 0x1000, DMA64_ALIGNMENT = 0x4000U,
 +	EVENT_OFFSET = 0x1000, EVENT_SIZE = 0x1000,
 +	TRB_OFFSET = 0x2000, TRB_STRIDE = 0x100,
 +	SETUP_OFFSET = 0x2500, CONTROL_OFFSET = 0x2600,
@@ -172,7 +172,7 @@ new file mode 100644
 +	volatile uint32_t *phy;
 +	volatile uint32_t *smmu1;
 +	volatile uint32_t *smmu2;
-+	uint32_t dma_pa;
++	uint64_t dma_pa;
 +	bool cb_installed;
 +	uint32_t smmu1_last_gfsr, smmu2_last_gfsr;
 +	unsigned event_buffers, event_pos;
@@ -457,6 +457,18 @@ new file mode 100644
 +	       mode == SMMU_UNMATCHED_BYPASS;
 +}
 +
++static inline uint32_t
++dma_lo(uint64_t pa)
++{
++	return (uint32_t)(pa & 0xffffffffU);
++}
++
++static inline uint32_t
++dma_hi(uint64_t pa)
++{
++	return (uint32_t)(pa >> 32);
++}
++
 +static bool
 +install_smmu_identity_cb(const struct smmu_info *info)
 +{
@@ -476,24 +488,35 @@ new file mode 100644
 +		return false;
 +	}
 +	uint32_t gr1 = page_sz;
-+	/* Verify 36-bit IAS/OAS or 32-bit? Use IAS/OAS from ID2 (bits[3:0]/[7:4]). */
++	/* The two-table layout uses a 32- or 36-bit IAS and 4 KiB pages. */
 +	static const uint8_t pa_bits[] = { 32, 36, 40, 42, 44, 48 };
 +	unsigned ias_enc = id2 & 0xfU;
 +	unsigned oas_enc = (id2 >> 4) & 0xfU;
 +	if (ias_enc > 1U || oas_enc > 5U || ((id2 >> 12) & 1U) == 0U) {
-+		printf("sagit_dwc3: anoc1 ID2=%#x missing 4 KiB v8 PTFS\n", id2);
++		printf("sagit_dwc3: anoc1 ID2=%#x unsupported for 32/36-bit IAS, 4 KiB identity CB\n", id2);
 +		return false;
 +	}
 +	unsigned ias = pa_bits[ias_enc];
++	unsigned oas = pa_bits[oas_enc];
 +	/* Map a 2 MiB window covering dma_pa (aligned down to 2 MiB) via L1->L2 4 KiB tables. */
-+	uint64_t dma_block = (uint64_t)usb.dma_pa & ~0x1fffffULL;
-+	uint64_t l1_pa = (uint64_t)usb.dma_pa + SMMU_L1_OFFSET;
-+	uint64_t l2_pa = (uint64_t)usb.dma_pa + SMMU_L2_OFFSET;
++	uint64_t dma_block = usb.dma_pa & ~0x1fffffULL;
++	if (usb.dma_pa - dma_block > 0x200000ULL - DMA_SIZE) {
++		printf("sagit_dwc3: anoc1 DMA arena crosses the 2 MiB identity block\n");
++		return false;
++	}
++	/* The aligned block and the table pages within it fit or fail together. */
++	if (dma_block >= (1ULL << ias) || dma_block >= (1ULL << oas)) {
++		printf("sagit_dwc3: anoc1 DMA block %#llx exceeds identity aperture (IAS=%u OAS=%u)\n",
++		    (unsigned long long)dma_block, ias, oas);
++		return false;
++	}
++	uint64_t l1_pa = usb.dma_pa + SMMU_L1_OFFSET;
++	uint64_t l2_pa = usb.dma_pa + SMMU_L2_OFFSET;
 +	uint64_t *l1 = (uint64_t *)&g_sagit_dwc3_dma[SMMU_L1_OFFSET];
 +	uint64_t *l2 = (uint64_t *)&g_sagit_dwc3_dma[SMMU_L2_OFFSET];
 +	memset(l1, 0, DMA_PAGE);
 +	memset(l2, 0, DMA_PAGE);
-+	/* 36-bit IAS (4-level or 3-level 4 KiB granule): L1[0]=table->L2 covers 0..1 GiB. */
++	/* Each L1 entry points to an L2 table covering 1 GiB. */
 +	/* L2 entry = 2 MiB block descriptor (AF=1, SH=OS=2, AttrIdx=0 NC normal, bits[1:0]=01). */
 +	l1[dma_block >> 30] = (l2_pa & 0x0000fffffffff000ULL) | 0x3ULL;
 +	unsigned l2_idx = (unsigned)((dma_block >> 21) & 0x1ffU);
@@ -575,8 +598,8 @@ new file mode 100644
 +	uint32_t tcr2 = (7U << 15) | oas_enc;
 +	reg_write(usb.smmu1, cb + SMMU_CB_TCR2, tcr2);
 +	reg_write(usb.smmu1, cb + SMMU_CB_TCR, tcr);
-+	reg_write(usb.smmu1, cb + SMMU_CB_TTBR0, (uint32_t)l1_pa);
-+	reg_write(usb.smmu1, cb + SMMU_CB_TTBR0 + 4, (uint32_t)(l1_pa >> 32));
++	reg_write(usb.smmu1, cb + SMMU_CB_TTBR0, dma_lo(l1_pa));
++	reg_write(usb.smmu1, cb + SMMU_CB_TTBR0 + 4, dma_hi(l1_pa));
 +	reg_write(usb.smmu1, cb + SMMU_CB_TTBR1, 0U);
 +	reg_write(usb.smmu1, cb + SMMU_CB_TTBR1 + 4, 0U);
 +	reg_write(usb.smmu1, cb + SMMU_CB_CONTEXTIDR, 0U);
@@ -765,13 +788,17 @@ new file mode 100644
 +	if (length != 0) {
 +		dma_cache(&g_sagit_dwc3_dma[buffer_offset], length, !(ep & 1));
 +	}
++	uint64_t buffer_pa = length == 0 ? 0 : usb.dma_pa + buffer_offset;
 +	*trb = (struct dwc3_trb){
-+		.buffer_low = length == 0 ? 0 : usb.dma_pa + buffer_offset,
++		.buffer_low = dma_lo(buffer_pa),
++		.buffer_high = dma_hi(buffer_pa),
 +		.size = length,
 +		.control = TRB_FLAGS | (type << 4),
 +	};
 +	dma_cache(trb, sizeof(*trb), false);
-+	if (!endpoint_command(ep, DEP_START, 0, usb.dma_pa + offset, 0, &result)) {
++	uint64_t trb_pa = usb.dma_pa + offset;
++	/* STARTTRANSFER takes the high word in DEPCMDPAR0 and low in DEPCMDPAR1. */
++	if (!endpoint_command(ep, DEP_START, dma_hi(trb_pa), dma_lo(trb_pa), 0, &result)) {
 +		return false;
 +	}
 +	usb.ep[ep] = (struct endpoint){
@@ -1693,8 +1720,9 @@ new file mode 100644
 +	}
 +	reg_write(usb.core, GEVNTSIZ, EVENT_MASK | EVENT_SIZE);
 +	reg_write(usb.core, GEVNTCOUNT, 0);
-+	reg_write(usb.core, GEVNTADRLO, usb.dma_pa + EVENT_OFFSET);
-+	reg_write(usb.core, GEVNTADRHI, 0);
++	uint64_t event_pa = usb.dma_pa + EVENT_OFFSET;
++	reg_write(usb.core, GEVNTADRLO, dma_lo(event_pa));
++	reg_write(usb.core, GEVNTADRHI, dma_hi(event_pa));
 +
 +	/* DWC3 DevSpd=0 selects High Speed; DevSpd=3 selects Full Speed. */
 +	reg_write(usb.core, DCFG, DCFG_HIGH_SPEED);
@@ -1766,11 +1794,19 @@ new file mode 100644
 +	return id;
 +}
 +
-+static bool
-+check_dma_address(uint64_t raw_pa, uint64_t pa)
++static inline bool
++dma_addr_allowed(uint64_t pa, size_t size, bool allow_dma64)
 +{
-+	if (raw_pa == 0 || g_sagit_dwc3_dma == NULL || pa == 0 ||
-+	    (pa & (DMA_SIZE - 1)) != 0 || pa > 0x80000000ULL - DMA_SIZE) {
++	uint64_t alignment = allow_dma64 ? DMA64_ALIGNMENT : DMA_SIZE;
++	return pa != 0 && pa + size > pa && (pa & (alignment - 1)) == 0 &&
++	       (allow_dma64 || pa + size <= 0x80000000ULL);
++}
++
++static bool
++check_dma_address(uint64_t raw_pa, uint64_t pa, bool allow_dma64)
++{
++	if (raw_pa == 0 || g_sagit_dwc3_dma == NULL ||
++	    !dma_addr_allowed(pa, DMA_SIZE, allow_dma64)) {
 +		return false;
 +	}
 +	for (unsigned offset = 0; offset < DMA_SIZE; offset += DMA_PAGE) {
@@ -1836,8 +1872,12 @@ new file mode 100644
 +	usb.smmu_mode = probe_smmu("anoc1", usb.smmu1, &anoc1_info);
 +	(void)probe_smmu("anoc2", usb.smmu2, &anoc2_info);
 +
-+	if (!check_dma_address(raw_pa, pa)) {
-+		printf("sagit_dwc3: DMA arena must be contiguous, 64 KiB aligned and below 2 GiB\n");
++	int allow_dma64 = 0;
++	(void)PE_parse_boot_argn("sagit_dwc3_dma64", &allow_dma64, sizeof(allow_dma64));
++	if (!check_dma_address(raw_pa, pa, allow_dma64 == 1)) {
++		printf("sagit_dwc3: DMA arena must be nonzero, contiguous, %u KiB aligned and non-overflowing%s\n",
++		    allow_dma64 == 1 ? DMA64_ALIGNMENT / 1024U : DMA_SIZE / 1024U,
++		    allow_dma64 == 1 ? "" : "; below 2 GiB unless sagit_dwc3_dma64=1");
 +		return;
 +	}
 +	if (gcc == NULL || usb.smmu1 == NULL || tcsr == NULL || scratch == NULL ||
@@ -1856,7 +1896,7 @@ new file mode 100644
 +		    id, usb.event_buffers);
 +		return;
 +	}
-+	usb.dma_pa = (uint32_t)pa;
++	usb.dma_pa = pa;
 +	int smmu_policy = 0;
 +	(void)PE_parse_boot_argn("sagit_dwc3_smmu", &smmu_policy, sizeof(smmu_policy));
 +	if (!allow_smmu_dma(smmu_policy, &anoc1_info)) {
