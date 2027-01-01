@@ -1,0 +1,103 @@
+{
+  "compile_flags": [
+    "-std=c++17",
+    "-Wall",
+    "-Wextra"
+  ],
+  "compiler": "clang++",
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/bus/QcomSMMU/RetainedPageTables.h": {
+      "sha256": "ac5056c6d9ebaa12a129afd5447d5113a1872a945e1db419fd8e7863ee02a76d",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/bus/QcomSPMI/PMICRTC.h": {
+      "sha256": "20b22e54cf7854326cf364f3c35efa4a484dbffc83ea8e3addd3a6c2d77c2af0",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoMMU.h": {
+      "sha256": "f4a67745bb4dc2785b06bb6adef3cb7448c1827aa594b79aa870a1538785ed40",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h": {
+      "sha256": "22f2c9a1d55cfe615ba73f307d69cfce41df2f573b2fff06a7a3c6eae29e85ce",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/input/QcomButtons/ButtonState.h": {
+      "sha256": "db8b469f08d1d29b9155a47f43110cbee1fbf80395ff1a81c4ee5a2239c5b2aa",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomPMIC/PMICInputs.h": {
+      "sha256": "33a25dcdd82498ffe0a661b9c5c73a6158e478bec7d13eb41caf3c4ea568fad2",
+      "verified": true
+    }
+  },
+  "suites": {
+    "adreno-mmu": {
+      "cases": {
+        "batched_boundary_and_verification": "PASS",
+        "handoff_contract_boundaries": "PASS",
+        "map_permissions_and_lifecycle": "PASS",
+        "mapping_bounds_and_collisions": "PASS",
+        "partial_failure_rolls_back_leaves": "PASS",
+        "retained_adoption_and_occupied_aperture": "PASS",
+        "table_restrictions_and_sync_failure": "PASS",
+        "translation_control_settles": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/bus/QcomSMMU/RetainedPageTables.h",
+        "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoMMU.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-adreno-mmu-host.cpp",
+      "test_count": 8,
+      "verdict": "PASS"
+    },
+    "pmic-inputs": {
+      "cases": {
+        "configure_and_own_irqs": "PASS",
+        "debounce_bounds_and_clock_regression": "PASS",
+        "debounce_press_and_release": "PASS",
+        "gpio6_active_low": "PASS",
+        "invalid_entries_and_boundaries": "PASS",
+        "pon_inputs": "PASS",
+        "sagit_button_irq_mapping": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/input/QcomButtons/ButtonState.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/power/QcomPMIC/PMICInputs.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-pmic-inputs-host.cpp",
+      "test_count": 7,
+      "verdict": "PASS"
+    },
+    "pmic-rtc": {
+      "cases": {
+        "calendar_bounds_preserve_outputs": "PASS",
+        "calendar_reanchors_and_carries": "PASS",
+        "coherent_counter": "PASS",
+        "invalid_address_and_disabled": "PASS",
+        "read_failure_propagation": "PASS",
+        "rollover_retry_and_exhaustion": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/bus/QcomSPMI/PMICRTC.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-pmic-rtc-host.cpp",
+      "test_count": 6,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 21,
+  "verdict": "PASS"
+}
