@@ -1,0 +1,55 @@
+{
+  "scope": "macOS read-only checks of the pinned 20H392 restore images",
+  "pinned_inputs": {
+    "OS.root_hash": {
+      "bytes": 229,
+      "sha384": "f9b14c06904122bea2e2a416937711ad642b33705ccf3118643de282c9772734a2806f20a5a3fdf5fb3e3b00749615a7"
+    },
+    "Cryptex1,SystemOS.root_hash": {
+      "bytes": 229,
+      "sha384": "60510d24f434332775587cab8b95a54075502fbb5859173fdbfe5720b040779da817fba097997e86ff4383f50f5cc0cc"
+    },
+    "OS.mtree": {
+      "bytes": 21908239,
+      "sha384": "2b346021017feac87a16545229f522c7ecd99a547ca6a8b34721145104e7ec08d25aa78aff63d9450402308953ade627"
+    }
+  },
+  "volumes": {
+    "OS": {
+      "uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE",
+      "writable": false,
+      "sealed": false,
+      "mounted_snapshot": false,
+      "snapshot_count": 0,
+      "checks": {
+        "volume_seal": {
+          "exit": 65,
+          "reason": "unsealed volume"
+        },
+        "supplied_root_hash": {
+          "exit": 65,
+          "reason": "unsealed volume"
+        }
+      }
+    },
+    "SystemOS": {
+      "uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550",
+      "writable": false,
+      "sealed": true,
+      "mounted_snapshot": false,
+      "snapshot_count": 0,
+      "checks": {
+        "volume_seal": {
+          "exit": 0,
+          "reason": "passed"
+        },
+        "supplied_root_hash": {
+          "exit": 65,
+          "reason": "failed to decode IMG4"
+        }
+      }
+    }
+  },
+  "all_checks_passed": false,
+  "guest_root_authentication_verified": false
+}

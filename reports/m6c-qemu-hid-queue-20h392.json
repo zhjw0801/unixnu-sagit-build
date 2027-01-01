@@ -1,0 +1,100 @@
+{
+  "scope": "QEMU source IOHIDEventServiceQueue and offline macOS IOKit dequeue of copied rings",
+  "build": "20H392",
+  "host_macos": "27.2.1",
+  "source_revision": "2365347f5147a1e2a46de21acd08d27fe0906e85",
+  "runs": [
+    {
+      "target": "storage",
+      "kernel_sha256": "65631f725ed6afa055112ef48347e07487de2fead33532d969e81dffa7afd8d5",
+      "event_archive_sha256": "e47cff6d6893ff9747772cb1ddf2b2b979294ec33da1da7097e6c2f70751fe62",
+      "emulator": "QEMU emulator version 9.2.4",
+      "component_count": 5,
+      "native_read_failures": 0,
+      "backend": {
+        "OS": {
+          "rd_operations": 3,
+          "rd_bytes": 8704,
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "read_only": true
+        },
+        "SystemOS": {
+          "rd_operations": 3,
+          "rd_bytes": 8704,
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "read_only": true
+        }
+      },
+      "input": "synthetic",
+      "frames": 10,
+      "max_contacts": 10,
+      "lifts": 12,
+      "shared_queue": {
+        "capacity": 4096,
+        "wraps": 1,
+        "final_cursor": 1176,
+        "payload_bytes": 4772,
+        "macos_iokit_collections": 7,
+        "macos_iokit_children": 37
+      },
+      "closed": true,
+      "full_report_sha256": "e4b2d1dddfe0ffcc7506f281956063b2da3bbaff4c130e79f1ef18a9dbd71496",
+      "prior_callback_report_sha256": "f95ef38a9c233a9f1008e9a85c56fca584e2ae8e2c82405821a70b4a398fa8b8",
+      "frame_semantics_sha256": "e67f968af4de5313a1786137b41239c35ca43f3ac2137706bc21e2b9ad928140",
+      "prior_frame_semantics_match": true
+    },
+    {
+      "target": "storage",
+      "kernel_sha256": "49e0c9183e3857412fdd6a66a84bd80e2a7922f4d641bdd4f8305bb37a06e395",
+      "event_archive_sha256": "4288be0ab533f1641b49b7044413d23a5ba31d96815fa7ab7d243b0dca1ca28b",
+      "touch_trace_sha256": "9fbbbd9c43538cb362a095892c58cc6759747fef29f234856080fc1f70494ef4",
+      "emulator": "QEMU emulator version 9.2.4",
+      "component_count": 5,
+      "native_read_failures": 0,
+      "backend": {
+        "OS": {
+          "rd_operations": 3,
+          "rd_bytes": 8704,
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "read_only": true
+        },
+        "SystemOS": {
+          "rd_operations": 3,
+          "rd_bytes": 8704,
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "read_only": true
+        }
+      },
+      "input": "replayed F12 log",
+      "frames": 241,
+      "max_contacts": 4,
+      "lifts": 34,
+      "shared_queue": {
+        "capacity": 4096,
+        "wraps": 9,
+        "final_cursor": 3984,
+        "payload_bytes": 38276,
+        "macos_iokit_collections": 119,
+        "macos_iokit_children": 217
+      },
+      "closed": true,
+      "full_report_sha256": "9f45da627b0887f699b26d3dc5c010c0395c9d5edc28cd2dc1356e96da6dd53d",
+      "prior_callback_report_sha256": "d03f2e02d9f11c6d59fd76d350234caee6b2a715f44da96f009dd80207919198",
+      "frame_semantics_sha256": "dd9175200de487f76ae7b92fd7d9f8adaf8a1098b0a422635f4af9d886418327",
+      "prior_frame_semantics_match": true
+    }
+  ],
+  "device_booted": false,
+  "physical_input_verified": false,
+  "user_client_consumption_verified": false,
+  "backboardd_consumption_verified": false,
+  "native_launchd_pid1_verified": false,
+  "notes": [
+    "The F12 replay reconstructs the last logged position for each active slot.",
+    "Frame semantics include frame number, active count, mask, centroid and children sorted by JSON keys. Timestamps vary across boots."
+  ]
+}

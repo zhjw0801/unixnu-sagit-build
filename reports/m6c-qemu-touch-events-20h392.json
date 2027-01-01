@@ -1,0 +1,571 @@
+{
+  "target": "storage",
+  "kernel_sha256": "f8abb3dc9f0628e8e70a509925af75a9134b285a8080e6ad997b7aeddc566f59",
+  "prelink_sha256": "3172506b2a8538c27f4ef01b62cb251f4eeb40af2cf40221168f2bf709e2b690",
+  "component_count": 5,
+  "virtio_archive_sha256": "4116f4b6451500c8c13778db22f9967a824820ba74015f5d17ae9e4399e5affb",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "emulator": "QEMU emulator version 9.2.4",
+  "stop": "two read-only whole media",
+  "checkpoints": [
+    "_mac_policy_initmach",
+    "_StartIOKitMatching",
+    "_IOKitBSDInit",
+    "_native_virtio_read_checkpoint",
+    "_native_virtio_read_checkpoint",
+    "_sagit_vm_media_checkpoint",
+    "_sagit_vm_media_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint",
+    "_sagit_vm_event_checkpoint"
+  ],
+  "gic_ready": true,
+  "touch_events": {
+    "input": "synthetic",
+    "registry_ids": {
+      "SagitDigitizer": 4294967707,
+      "IOHIDInterface": 4294967708,
+      "SagitTouchEventService": 4294967709,
+      "client": 4294967710
+    },
+    "callbacks": 7,
+    "frames": [
+      {
+        "frame": 1,
+        "active": 0
+      },
+      {
+        "frame": 2,
+        "active": 2,
+        "timestamp": 19582963,
+        "queue_sha256": "db46d59f6249ced809b1471ef0f9fb58b857e4e465f6bb19eb507e776e00fa23",
+        "centroid": [
+          30367,
+          32784
+        ],
+        "mask": 7,
+        "children": [
+          {
+            "slot": 2,
+            "down": true,
+            "xy": [
+              6072,
+              10928
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 8,
+            "down": true,
+            "xy": [
+              54663,
+              54641
+            ],
+            "mask": 7
+          }
+        ]
+      },
+      {
+        "frame": 3,
+        "active": 2,
+        "timestamp": 19660428,
+        "queue_sha256": "81b4a329d1434d8aacc54ba5b21a64231c1b9c0f7f9972b4adccbc77f580130f",
+        "centroid": [
+          33404,
+          38232
+        ],
+        "mask": 4,
+        "children": [
+          {
+            "slot": 2,
+            "down": true,
+            "xy": [
+              12146,
+              10928
+            ],
+            "mask": 4
+          },
+          {
+            "slot": 8,
+            "down": true,
+            "xy": [
+              54663,
+              65536
+            ],
+            "mask": 4
+          }
+        ]
+      },
+      {
+        "frame": 4,
+        "active": 1,
+        "timestamp": 19737946,
+        "queue_sha256": "92ff15aea37f06525cbb96586240fe76741d866eb208566a23d7d725b74c37ae",
+        "centroid": [
+          54663,
+          65536
+        ],
+        "mask": 3,
+        "children": [
+          {
+            "slot": 2,
+            "down": false,
+            "xy": [
+              12146,
+              10928
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 8,
+            "down": true,
+            "xy": [
+              54663,
+              65536
+            ],
+            "mask": 0
+          }
+        ]
+      },
+      {
+        "frame": 5,
+        "active": 0,
+        "timestamp": 19815335,
+        "queue_sha256": "98b1faffc0e21ff46c28bafd6c7ac460539a5138c16c6a59f6cfebadd8c6f6f3",
+        "centroid": [
+          54663,
+          65536
+        ],
+        "mask": 3,
+        "children": [
+          {
+            "slot": 8,
+            "down": false,
+            "xy": [
+              54663,
+              65536
+            ],
+            "mask": 3
+          }
+        ]
+      },
+      {
+        "frame": 6,
+        "active": 0
+      },
+      {
+        "frame": 7,
+        "active": 10,
+        "timestamp": 19967245,
+        "queue_sha256": "acf4f38c6615143294cb896958338e0e096ef83caf2367b7ba9493187c76c3cc",
+        "centroid": [
+          30337,
+          30735
+        ],
+        "mask": 7,
+        "children": [
+          {
+            "slot": 0,
+            "down": true,
+            "xy": [
+              0,
+              0
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 1,
+            "down": true,
+            "xy": [
+              6740,
+              6830
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 2,
+            "down": true,
+            "xy": [
+              13482,
+              13660
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 3,
+            "down": true,
+            "xy": [
+              20224,
+              20490
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 4,
+            "down": true,
+            "xy": [
+              26966,
+              27320
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 5,
+            "down": true,
+            "xy": [
+              33709,
+              34151
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 6,
+            "down": true,
+            "xy": [
+              40451,
+              40981
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 7,
+            "down": true,
+            "xy": [
+              47191,
+              47811
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 8,
+            "down": true,
+            "xy": [
+              53933,
+              54641
+            ],
+            "mask": 7
+          },
+          {
+            "slot": 9,
+            "down": true,
+            "xy": [
+              60675,
+              61471
+            ],
+            "mask": 7
+          }
+        ]
+      },
+      {
+        "frame": 8,
+        "active": 10,
+        "timestamp": 20046422,
+        "queue_sha256": "6109cd173678e2936cf99d5bf44e64bc692152fb6cf2591dd4742adc500b3909",
+        "centroid": [
+          30823,
+          30735
+        ],
+        "mask": 4,
+        "children": [
+          {
+            "slot": 0,
+            "down": true,
+            "xy": [
+              0,
+              0
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 1,
+            "down": true,
+            "xy": [
+              6740,
+              6830
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 2,
+            "down": true,
+            "xy": [
+              13482,
+              13660
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 3,
+            "down": true,
+            "xy": [
+              20224,
+              20490
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 4,
+            "down": true,
+            "xy": [
+              26966,
+              27320
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 5,
+            "down": true,
+            "xy": [
+              33709,
+              34151
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 6,
+            "down": true,
+            "xy": [
+              40451,
+              40981
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 7,
+            "down": true,
+            "xy": [
+              47191,
+              47811
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 8,
+            "down": true,
+            "xy": [
+              53933,
+              54641
+            ],
+            "mask": 0
+          },
+          {
+            "slot": 9,
+            "down": true,
+            "xy": [
+              65536,
+              61471
+            ],
+            "mask": 4
+          }
+        ]
+      },
+      {
+        "frame": 9,
+        "active": 0,
+        "timestamp": 20125413,
+        "queue_sha256": "3f2a71b06effa1fa20abbdad977fb17b82eaa87e1d6f59fb0153f3df9e77db46",
+        "centroid": [
+          30823,
+          30735
+        ],
+        "mask": 3,
+        "children": [
+          {
+            "slot": 0,
+            "down": false,
+            "xy": [
+              0,
+              0
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 1,
+            "down": false,
+            "xy": [
+              6740,
+              6830
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 2,
+            "down": false,
+            "xy": [
+              13482,
+              13660
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 3,
+            "down": false,
+            "xy": [
+              20224,
+              20490
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 4,
+            "down": false,
+            "xy": [
+              26966,
+              27320
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 5,
+            "down": false,
+            "xy": [
+              33709,
+              34151
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 6,
+            "down": false,
+            "xy": [
+              40451,
+              40981
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 7,
+            "down": false,
+            "xy": [
+              47191,
+              47811
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 8,
+            "down": false,
+            "xy": [
+              53933,
+              54641
+            ],
+            "mask": 3
+          },
+          {
+            "slot": 9,
+            "down": false,
+            "xy": [
+              65536,
+              61471
+            ],
+            "mask": 3
+          }
+        ]
+      },
+      {
+        "frame": 10,
+        "active": 0
+      }
+    ],
+    "closed": true,
+    "user_client_consumption_verified": false,
+    "physical_input_verified": false
+  },
+  "native_read_count": 6,
+  "native_read_failures": 0,
+  "media": {
+    "SystemOS": {
+      "name": "SystemOS",
+      "bsd_name": "disk0",
+      "registry_ids": {
+        "NativeVirtioBlock": 4294967635,
+        "IOBlockStorageDriver": 4294967697,
+        "IOMedia": 4294967698,
+        "IOMediaBSDClient": 4294967700
+      },
+      "size": 2743074816,
+      "preferred_block_size": 512,
+      "whole": true,
+      "active": true,
+      "writable": false,
+      "volume_uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550",
+      "media_reads": {
+        "NXSB": {
+          "offset": 0,
+          "sha256": "d98540897d98f6cfd696ae3668015255e5003c696082dca7fb85bc57bcd6f020"
+        },
+        "APSB": {
+          "offset": 14553088,
+          "sha256": "2b2cea647ef0a87cf63d744e4531fb3d6cd7d1e07b03b4b392d3fc01c7a90ee3"
+        }
+      },
+      "mmio": "0xa000200",
+      "sectors": 5357568,
+      "sector_sha256": "c0f7726383d9c02128b0b4add02b4c9be8f3d74d5eae5de4cdd1adb06d7f98ab"
+    },
+    "OS": {
+      "name": "OS",
+      "bsd_name": "disk1",
+      "registry_ids": {
+        "NativeVirtioBlock": 4294967633,
+        "IOBlockStorageDriver": 4294967702,
+        "IOMedia": 4294967703,
+        "IOMediaBSDClient": 4294967705
+      },
+      "size": 5488281088,
+      "preferred_block_size": 512,
+      "whole": true,
+      "active": true,
+      "writable": false,
+      "volume_uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE",
+      "media_reads": {
+        "NXSB": {
+          "offset": 17408,
+          "sha256": "bd526fa74ee01258a350265e5c02a26f6c3e0bc5d3d5cdcdeb49521e190afc0e"
+        },
+        "APSB": {
+          "offset": 87614464,
+          "sha256": "3ba64709a924bd3bcc288973118e47c0baa5a43f9dbc2d56da3e27f71105e59a"
+        }
+      },
+      "mmio": "0xa000000",
+      "sectors": 10719299,
+      "sector_sha256": "663176f2ffa9f764d94a869ce3b6a6e55cb2c6c342bca832bec241826347df0b"
+    }
+  },
+  "xnu_virtio_publication_verified": true,
+  "backend": {
+    "OS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    },
+    "SystemOS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    }
+  },
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering unchanged kernel"
+  ],
+  "event_archive_sha256": "b579cdb9433935fd822643f6b07bd1e83ac657dc77645e0f71f189b3e4e11732",
+  "xnu_root_mount_verified": false,
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}

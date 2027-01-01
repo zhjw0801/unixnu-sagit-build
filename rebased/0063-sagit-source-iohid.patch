@@ -1,0 +1,112 @@
+diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
+--- a/osfmk/arm64/sagit_input_probe.c
++++ b/osfmk/arm64/sagit_input_probe.c
+@@ -1654,24 +1654,11 @@
+ 	return true;
+ }
+ 
+-static void
+-sagit_hid_diagnostic_log(const char *event, const uint8_t *bytes,
+-    size_t length, void *context)
+-{
+-	(void)context;
+-	const uint8_t contact_count =
+-	    length >= SAGIT_HID_DIGITIZER_REPORT_BYTES
+-	        ? bytes[1U + SAGIT_HID_MAX_CONTACTS *
+-	            SAGIT_HID_DIGITIZER_CONTACT_BYTES]
+-	        : 0U;
+-	SAGIT_INPUT_PRINTF(
+-	    "sagit_input HID sink=diagnostic event=%s len=%zu contacts=%u\n",
+-	    event, length, contact_count);
+-}
+-
+-static struct sagit_hid_diagnostic_context g_hid_diagnostic = {
+-	.logger = sagit_hid_diagnostic_log,
+-};
++extern int sagit_digitizer_begin(void);
++extern bool sagit_digitizer_ready(void);
++extern int sagit_digitizer_submit(const uint8_t *, size_t, void *);
++extern void sagit_digitizer_end(void);
++
+ static struct sagit_hid_delivery_state g_hid_delivery;
+ 
+ static int
+@@ -1687,7 +1674,7 @@
+ 		    g_input.hid_reports + 1U, (unsigned)sample.tips,
+ 		    (unsigned)sample.x[0], (unsigned)sample.y[0], (unsigned)sample.scan_time);
+ 	}
+-	return sagit_hid_diagnostic_sink(bytes, length, context);
++	return sagit_digitizer_submit(bytes, length, context);
+ }
+ 
+ static void
+@@ -1700,14 +1687,14 @@
+ 	struct sagit_hid_digitizer_report report = {0};
+ 	int rc = sagit_hid_publish_touch_frame(frame,
+ 	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, xnu_now_us(NULL) * 1000ULL,
+-	    &g_hid_delivery, sagit_hid_consume, &g_hid_diagnostic,
++	    &g_hid_delivery, sagit_hid_consume, NULL,
+ 	    &report);
+ 	if (g_input.hid_reports < MAX_LOG_LINES) {
+ 		g_input.hid_reports++;
+ 		SAGIT_INPUT_PRINTF(
+-		    "sagit_input HID report[%u]: sink=diagnostic rc=%d len=%zu contacts=%u native_abi=%u\n",
++		    "sagit_input HID report[%u]: sink=IOHIDInterface rc=%d len=%zu contacts=%u source_ready=%u\n",
+ 		    g_input.hid_reports, rc, report.length, report.contact_count,
+-		    sagit_hid_native_abi_qualified() ? 1U : 0U);
++		    sagit_digitizer_ready() ? 1U : 0U);
+ 	}
+ }
+ 
+@@ -1721,13 +1708,13 @@
+ 	struct sagit_hid_digitizer_report report = {0};
+ 	int rc = sagit_hid_delivery_terminal_release(&g_hid_delivery,
+ 	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, xnu_now_us(NULL) * 1000ULL,
+-	    sagit_hid_consume, &g_hid_diagnostic, &report);
++	    sagit_hid_consume, NULL, &report);
+ 	if (g_input.hid_reports < MAX_LOG_LINES) {
+ 		g_input.hid_reports++;
+ 		SAGIT_INPUT_PRINTF(
+-		    "sagit_input HID terminal release: sink=diagnostic rc=%d len=%zu contacts=%u native_abi=%u\n",
++		    "sagit_input HID terminal release: sink=IOHIDInterface rc=%d len=%zu contacts=%u source_ready=%u\n",
+ 		    rc, report.length, report.contact_count,
+-		    sagit_hid_native_abi_qualified() ? 1U : 0U);
++		    sagit_digitizer_ready() ? 1U : 0U);
+ 	}
+ }
+ 
+@@ -1757,13 +1744,7 @@
+ 	(void)PE_parse_boot_argn("sagit_hid_publish", &hid_arg, sizeof(hid_arg));
+ 	g_input.hid_publish = (hid_arg == 1);
+ 	if (g_input.hid_publish) {
+-		g_hid_diagnostic.previous_contact_count = 0U;
+ 		sagit_hid_delivery_reset(&g_hid_delivery);
+-		sagit_hid_set_report_sink(sagit_hid_diagnostic_sink, &g_hid_diagnostic);
+-		SAGIT_INPUT_PRINTF("sagit_input: HID publication qualification enabled (native_abi=%u)\n",
+-		    sagit_hid_native_abi_qualified() ? 1U : 0U);
+-	} else {
+-		sagit_hid_set_report_sink(NULL, NULL);
+ 	}
+ 	dump_qup5_state(enable_arg == 1 ? "pre-enable" : "preflight",
+ 	    &gcc_ahb, &gcc_vote, &gcc_qup5);
+@@ -2148,7 +2129,11 @@
+ 
+ 	if (g_input.hid_publish && g_input.touch_active) {
+ 		int rc = sagit_hid_parser_open();
+-		SAGIT_INPUT_PRINTF("sagit_input descriptor parser: rc=%d native_abi=0\n", rc);
++		SAGIT_INPUT_PRINTF("sagit_input descriptor parser: rc=%d\n", rc);
++		if (rc == SAGIT_HID_OK) {
++			rc = sagit_digitizer_begin();
++		}
++		SAGIT_INPUT_PRINTF("sagit_iohid: begin rc=%d\n", rc);
+ 		if (rc != SAGIT_HID_OK) {
+ 			g_input.hid_publish = false;
+ 		}
+@@ -2209,6 +2194,7 @@
+ 	}
+ 
+ 	sagit_hid_terminal_epilogue();
++	sagit_digitizer_end();
+ 	sagit_hid_parser_close();
+ 	SAGIT_INPUT_PRINTF("sagit_input: polling stopped (ticks=%u logs=%u)\n",
+ 	    g_input.ticks, g_input.log_lines);

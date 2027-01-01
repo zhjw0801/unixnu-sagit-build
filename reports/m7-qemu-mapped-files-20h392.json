@@ -1,0 +1,474 @@
+{
+  "target": "dev-init",
+  "kernel_sha256": "5c73392199b03a4e4c5efe4c09271c7ab8e4c64fc1690e6797ff2e9282d4e20c",
+  "prelink_sha256": "601d0f21b56d9201875fe8b80ca81124675f1e9d6e4ca6dd518c1f3d204bb14a",
+  "component_count": 5,
+  "virtio_archive_sha256": "3aacbda0dbde0819456d76e5b0eeed1e1e6a1c565cbb30b53df0f3a186908836",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "emulator": "QEMU emulator version 9.2.4",
+  "stop": "two data volumes read and unmounted",
+  "checkpoints": [
+    "_vfs_mountroot",
+    "_hfs_mountfs",
+    "_load_init_program",
+    "_load_init_program_at_path",
+    "_exec_mach_imgact",
+    "_load_machfile",
+    "_unix_syscall",
+    "_getpid"
+  ],
+  "data_views": {
+    "reader_pid": 3,
+    "uid": 501,
+    "euid": 501,
+    "mappings": {
+      "files": 52,
+      "logical_bytes": 3333676326,
+      "paired_windows": 234,
+      "protection": "PROT_READ",
+      "flags": "MAP_PRIVATE",
+      "cpus": 1,
+      "secondary_cpu_range_empty": true,
+      "pageins": 50780,
+      "paged_bytes": 3333676326,
+      "zero_tail_bytes": 17114,
+      "pagein_errors": 0
+    },
+    "filesystem": "sagitapfs",
+    "logical_bytes": 3333676326,
+    "file_count": 52,
+    "boundary_preads": 51,
+    "disks": {
+      "OS": 1,
+      "SystemOS": 0
+    },
+    "write_open_errno": {
+      "OS": 30,
+      "SystemOS": 30
+    },
+    "unmounts": 2,
+    "files": {
+      "OS": {
+        "/System/Library/CoreServices/SpringBoard.app/SpringBoard": {
+          "bytes": 112960,
+          "sha256": "ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475",
+          "mmap_sha256": "ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475"
+        },
+        "/System/Library/xpc/launchd.plist": {
+          "bytes": 1455976,
+          "sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+          "mmap_sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a"
+        },
+        "/System/Library/xpc/launchd.plist.sig": {
+          "bytes": 19006,
+          "sha256": "e0493ef2eb7ddda73621bd07f0a233d6ba2c625952b1a79aafc9e125d08cb9a1",
+          "mmap_sha256": "e0493ef2eb7ddda73621bd07f0a233d6ba2c625952b1a79aafc9e125d08cb9a1"
+        },
+        "/sbin/launchd": {
+          "bytes": 541600,
+          "sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c",
+          "mmap_sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c"
+        },
+        "/usr/lib/dyld": {
+          "bytes": 922912,
+          "sha256": "5806834564fe6462ae981d0915d612b1eb2f6f168822b5d278bee56254933757",
+          "mmap_sha256": "5806834564fe6462ae981d0915d612b1eb2f6f168822b5d278bee56254933757"
+        },
+        "/usr/libexec/backboardd": {
+          "bytes": 1184848,
+          "sha256": "7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c",
+          "mmap_sha256": "7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c"
+        },
+        "/usr/libexec/launchd_cache_loader": {
+          "bytes": 72336,
+          "sha256": "e1f0b581b73222465a36778af0c3260d7f52ab0e24c374b9111c599830b1e00f",
+          "mmap_sha256": "e1f0b581b73222465a36778af0c3260d7f52ab0e24c374b9111c599830b1e00f"
+        },
+        "/usr/libexec/runningboardd": {
+          "bytes": 72352,
+          "sha256": "f10b5614d269c8a8d2b2fe50604998ee57a6f9a428aab543d0973af23f1f3a9f",
+          "mmap_sha256": "f10b5614d269c8a8d2b2fe50604998ee57a6f9a428aab543d0973af23f1f3a9f"
+        }
+      },
+      "SystemOS": {
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64": {
+          "bytes": 393216,
+          "sha256": "64d392d818ad12cc34bd9a79ba935c1831b0f29a11cda6a0c1a1c379220bb2c1",
+          "mmap_sha256": "64d392d818ad12cc34bd9a79ba935c1831b0f29a11cda6a0c1a1c379220bb2c1"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.01": {
+          "bytes": 114622464,
+          "sha256": "098f3eb0d44174fcaeefc6390f4b70c3ce3648b5d6fbfb51f951bf8adfd2c303",
+          "mmap_sha256": "098f3eb0d44174fcaeefc6390f4b70c3ce3648b5d6fbfb51f951bf8adfd2c303"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.02": {
+          "bytes": 98304,
+          "sha256": "cc75eae2f8c79dc33aa7b42f0fc3ec49086af8478f92ab381c1e310fdd1e2ec4",
+          "mmap_sha256": "cc75eae2f8c79dc33aa7b42f0fc3ec49086af8478f92ab381c1e310fdd1e2ec4"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.03": {
+          "bytes": 115769344,
+          "sha256": "a19049e502898a225f65a5ac9451bce9cd892e4e0befc3127ad5c5af6a927ba6",
+          "mmap_sha256": "a19049e502898a225f65a5ac9451bce9cd892e4e0befc3127ad5c5af6a927ba6"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.04": {
+          "bytes": 180224,
+          "sha256": "9a490247a3e67aaefe3c2b21f734ae6cc63593c1af79828a574f208c524a3e97",
+          "mmap_sha256": "9a490247a3e67aaefe3c2b21f734ae6cc63593c1af79828a574f208c524a3e97"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.05": {
+          "bytes": 114540544,
+          "sha256": "89051b739f6b7a47299697086e2a8c3a836368071ed44cc2ac049ddbdceb8c73",
+          "mmap_sha256": "89051b739f6b7a47299697086e2a8c3a836368071ed44cc2ac049ddbdceb8c73"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.06": {
+          "bytes": 376832,
+          "sha256": "4cadea1ab2fb8f330ac0967b53d949e1b880714d81666dc1eb4f893fda52e973",
+          "mmap_sha256": "4cadea1ab2fb8f330ac0967b53d949e1b880714d81666dc1eb4f893fda52e973"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07": {
+          "bytes": 115408896,
+          "sha256": "4086babaf98d16b463113e11c58153aa8f52a809722086be40b9161c004dc19b",
+          "mmap_sha256": "4086babaf98d16b463113e11c58153aa8f52a809722086be40b9161c004dc19b"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.08": {
+          "bytes": 278528,
+          "sha256": "225374e99ff783b30bc544a4a96165b454f121e88e678b383985f6c396858aff",
+          "mmap_sha256": "225374e99ff783b30bc544a4a96165b454f121e88e678b383985f6c396858aff"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.09": {
+          "bytes": 115752960,
+          "sha256": "918a58e09bf8ac15af7d7d7505ad61a15d414147494b11ecd4975a85a43855db",
+          "mmap_sha256": "918a58e09bf8ac15af7d7d7505ad61a15d414147494b11ecd4975a85a43855db"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.10": {
+          "bytes": 409600,
+          "sha256": "b3ef84ff18cec39f350ba25f0bf25a8563b1e7611d9893587f067f245b9ef8f3",
+          "mmap_sha256": "b3ef84ff18cec39f350ba25f0bf25a8563b1e7611d9893587f067f245b9ef8f3"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.11": {
+          "bytes": 115818496,
+          "sha256": "66feeb673a32eb5ea746911bc5b04a8755f774a0592106d01d4b9120c7d28ce8",
+          "mmap_sha256": "66feeb673a32eb5ea746911bc5b04a8755f774a0592106d01d4b9120c7d28ce8"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.12": {
+          "bytes": 393216,
+          "sha256": "433973d097cdab3610a6de8e74328c27076290818e3993d72896f1a20fa6c37a",
+          "mmap_sha256": "433973d097cdab3610a6de8e74328c27076290818e3993d72896f1a20fa6c37a"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.13": {
+          "bytes": 107970560,
+          "sha256": "15aa076b6efd8aefa867edd9318ba90cdb40b5241ee38a727937cc4ef30cb040",
+          "mmap_sha256": "15aa076b6efd8aefa867edd9318ba90cdb40b5241ee38a727937cc4ef30cb040"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.14": {
+          "bytes": 409600,
+          "sha256": "911db17150a8e9282b6020b521d57ae6506de3081224feba0d7479dea7d76d32",
+          "mmap_sha256": "911db17150a8e9282b6020b521d57ae6506de3081224feba0d7479dea7d76d32"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.15": {
+          "bytes": 115097600,
+          "sha256": "2249e3262633805b879242c0e6f2683ec0dac1a02b0e19e67adb1a27679ef70b",
+          "mmap_sha256": "2249e3262633805b879242c0e6f2683ec0dac1a02b0e19e67adb1a27679ef70b"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.16": {
+          "bytes": 458752,
+          "sha256": "7010161f3d94f28d2957940714ef1567fdb8f54cc1bc5d28800c64f87359a377",
+          "mmap_sha256": "7010161f3d94f28d2957940714ef1567fdb8f54cc1bc5d28800c64f87359a377"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.17": {
+          "bytes": 97419264,
+          "sha256": "dd9b3c77d79f56ba14f341a5442ccf4436b003e0f5e997812b7ebf90a557af06",
+          "mmap_sha256": "dd9b3c77d79f56ba14f341a5442ccf4436b003e0f5e997812b7ebf90a557af06"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.18": {
+          "bytes": 376832,
+          "sha256": "5d9adb6e3c0beac6eb9c099a3cd4df9b475748f848f557e048e5bb2cf3ff44d5",
+          "mmap_sha256": "5d9adb6e3c0beac6eb9c099a3cd4df9b475748f848f557e048e5bb2cf3ff44d5"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.19": {
+          "bytes": 107610112,
+          "sha256": "bfaeb14c53e4b0235cc32ccc67a4667187615ddb612619ce01ba2048f934070a",
+          "mmap_sha256": "bfaeb14c53e4b0235cc32ccc67a4667187615ddb612619ce01ba2048f934070a"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.20": {
+          "bytes": 262144,
+          "sha256": "93c2896f1d1d736ff1641b0949fd1057b51a712b03c4a89fd1f2cb20d54a317a",
+          "mmap_sha256": "93c2896f1d1d736ff1641b0949fd1057b51a712b03c4a89fd1f2cb20d54a317a"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.21": {
+          "bytes": 115130368,
+          "sha256": "9ef5c39922f1e1b35cee107aedd55f99b8873fc6950350e9d597b289d1672a8e",
+          "mmap_sha256": "9ef5c39922f1e1b35cee107aedd55f99b8873fc6950350e9d597b289d1672a8e"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.22": {
+          "bytes": 442368,
+          "sha256": "6ea065a93aea8dd6bf66e1e4c521903291f87516c2f4cc1c4847e03beb216e38",
+          "mmap_sha256": "6ea065a93aea8dd6bf66e1e4c521903291f87516c2f4cc1c4847e03beb216e38"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.23": {
+          "bytes": 115015680,
+          "sha256": "52d032331f203ed6824d9aefa0441c36c609f591c59f1d5a21d1ccbc851e4ad7",
+          "mmap_sha256": "52d032331f203ed6824d9aefa0441c36c609f591c59f1d5a21d1ccbc851e4ad7"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.24": {
+          "bytes": 507904,
+          "sha256": "8650723427a4bfe7280e97ed6797adaacf8b271a109d304c8b1f5cd9fc2df098",
+          "mmap_sha256": "8650723427a4bfe7280e97ed6797adaacf8b271a109d304c8b1f5cd9fc2df098"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.25": {
+          "bytes": 83607552,
+          "sha256": "32690a6d441435f3f687935d3cca046482da97d3a2e90c8bf40361c78543ce70",
+          "mmap_sha256": "32690a6d441435f3f687935d3cca046482da97d3a2e90c8bf40361c78543ce70"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.26": {
+          "bytes": 245760,
+          "sha256": "3b9c72a69fca24dcc894e78db4a236b87b83e4ade62a55923f76c1364a225aa0",
+          "mmap_sha256": "3b9c72a69fca24dcc894e78db4a236b87b83e4ade62a55923f76c1364a225aa0"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.27.dylddata": {
+          "bytes": 187105280,
+          "sha256": "75f3a6cd6e4e587bc27211cc775f0fcaff4bec63a6f5219751d2f8284cd2a2d7",
+          "mmap_sha256": "75f3a6cd6e4e587bc27211cc775f0fcaff4bec63a6f5219751d2f8284cd2a2d7"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.28.dyldlinkedit": {
+          "bytes": 19906560,
+          "sha256": "138224533df04a03d40e32fdb2de054451a0cb1c00a357f0383a27149a01a557",
+          "mmap_sha256": "138224533df04a03d40e32fdb2de054451a0cb1c00a357f0383a27149a01a557"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.29": {
+          "bytes": 115539968,
+          "sha256": "a87f32d1f8fcc28a74b72b11efc48cc91509feae8d4218a86aada3b072e13eb1",
+          "mmap_sha256": "a87f32d1f8fcc28a74b72b11efc48cc91509feae8d4218a86aada3b072e13eb1"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.30": {
+          "bytes": 507904,
+          "sha256": "f041263b23eb0d1df33257abc7a7d8b932e70a73e5d19ec8daffbdef64309c36",
+          "mmap_sha256": "f041263b23eb0d1df33257abc7a7d8b932e70a73e5d19ec8daffbdef64309c36"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.31": {
+          "bytes": 103038976,
+          "sha256": "d4f8dd0329c9ecc973ef0d50d4eca347515e8dcc632c3504fb74842e98815e29",
+          "mmap_sha256": "d4f8dd0329c9ecc973ef0d50d4eca347515e8dcc632c3504fb74842e98815e29"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.32": {
+          "bytes": 573440,
+          "sha256": "f4c8eff884a217c6935a10bc7fe976f03583cd422c843c78fdacee83966354d5",
+          "mmap_sha256": "f4c8eff884a217c6935a10bc7fe976f03583cd422c843c78fdacee83966354d5"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.33": {
+          "bytes": 115916800,
+          "sha256": "d7bb0e5936f9d697fcf8a0849d682300147278a9fa6c2dcf04873f6664a747ac",
+          "mmap_sha256": "d7bb0e5936f9d697fcf8a0849d682300147278a9fa6c2dcf04873f6664a747ac"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.34": {
+          "bytes": 638976,
+          "sha256": "33b988701995a88fedbb531dd100bc26cb42e260c3965b49077afff94ab210d8",
+          "mmap_sha256": "33b988701995a88fedbb531dd100bc26cb42e260c3965b49077afff94ab210d8"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.35": {
+          "bytes": 115671040,
+          "sha256": "9580ad5e88b013eca08cbfeb10903c735da9f2c1a2ff64f8594040c852791173",
+          "mmap_sha256": "9580ad5e88b013eca08cbfeb10903c735da9f2c1a2ff64f8594040c852791173"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.36": {
+          "bytes": 491520,
+          "sha256": "ca73451a9ebb0f4d1150e4f4781e9f105d5132a6e648d16e1ea3e85ad76ba2e7",
+          "mmap_sha256": "ca73451a9ebb0f4d1150e4f4781e9f105d5132a6e648d16e1ea3e85ad76ba2e7"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.37": {
+          "bytes": 114475008,
+          "sha256": "9e34ee2e4ce4798208016ad666e951390499b8847e070f46f7ba2f15b632897b",
+          "mmap_sha256": "9e34ee2e4ce4798208016ad666e951390499b8847e070f46f7ba2f15b632897b"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.38": {
+          "bytes": 573440,
+          "sha256": "7024376b8fcb2943048b63da72ea4191b5fc472c6807735b7ae22dc079291c41",
+          "mmap_sha256": "7024376b8fcb2943048b63da72ea4191b5fc472c6807735b7ae22dc079291c41"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.39": {
+          "bytes": 87343104,
+          "sha256": "65872ebfee8a97b8290d0004e98fcc715d2bdfdd5f6159ebdfe460481759b358",
+          "mmap_sha256": "65872ebfee8a97b8290d0004e98fcc715d2bdfdd5f6159ebdfe460481759b358"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.40": {
+          "bytes": 557056,
+          "sha256": "9c45901ac9a66a34c7b7a5b690308ae4c602ef7cf59b9cb28389ddb03f8ce56c",
+          "mmap_sha256": "9c45901ac9a66a34c7b7a5b690308ae4c602ef7cf59b9cb28389ddb03f8ce56c"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.41.dylddata": {
+          "bytes": 102432768,
+          "sha256": "8593eb67c280aeae9c602e59b0df3d8e36a79b4cd436bd8174afd60badc82609",
+          "mmap_sha256": "8593eb67c280aeae9c602e59b0df3d8e36a79b4cd436bd8174afd60badc82609"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.42.dyldlinkedit": {
+          "bytes": 333905920,
+          "sha256": "076f14dd5639880d585c39ab20e29514b95a657344664037a3aa6fa89fd189b5",
+          "mmap_sha256": "076f14dd5639880d585c39ab20e29514b95a657344664037a3aa6fa89fd189b5"
+        },
+        "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.symbols": {
+          "bytes": 592019456,
+          "sha256": "7b8b1835917552ccbd43278fdec8facc1612eb0a584521ef8c44d89768821a40",
+          "mmap_sha256": "7b8b1835917552ccbd43278fdec8facc1612eb0a584521ef8c44d89768821a40"
+        }
+      }
+    }
+  },
+  "root": "md0 HFS+ development RAM disk",
+  "root_sha256": "b5d5ac8ab2d323ed76cdb51514b33c7f2ff3154aa5d7543d379623b46b5889d4",
+  "xnu_root_mount_verified": true,
+  "apfs_root_mount_verified": false,
+  "development_init": {
+    "pid": 1,
+    "paths_attempted": [
+      "/usr/appleinternal/sbin/launchd.development",
+      "/sbin/launchd"
+    ],
+    "user_mode": "AArch64 EL0",
+    "syscalls": [
+      {
+        "syscall": 167,
+        "pc": "0x1000004c0",
+        "result": 0
+      },
+      {
+        "syscall": 5,
+        "pc": "0x1000004e0",
+        "result": 0,
+        "path": "/dev/console"
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000510",
+        "result": 55
+      },
+      {
+        "syscall": 20,
+        "pc": "0x10000052c",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000550",
+        "result": 10
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000005fc",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000628",
+        "result": 1
+      },
+      {
+        "syscall": 5,
+        "pc": "0x100000648",
+        "result": 1,
+        "path": "/sbin/launchd"
+      },
+      {
+        "syscall": 3,
+        "pc": "0x100000670",
+        "result": 4
+      },
+      {
+        "syscall": 6,
+        "pc": "0x100000690",
+        "result": 0
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000006b8",
+        "result": 20
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000764",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000790",
+        "result": 3
+      },
+      {
+        "syscall": 4,
+        "pc": "0x10000083c",
+        "result": 1
+      },
+      {
+        "syscall": 4,
+        "pc": "0x10000086c",
+        "result": 5
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000008ac",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000008e4",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x10000091c",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x100000958",
+        "result": 2
+      },
+      {
+        "syscall": 4,
+        "pc": "0x1000009d0",
+        "result": 1
+      },
+      {
+        "syscall": 244,
+        "pc": "0x100000a30",
+        "result": 0
+      }
+    ],
+    "console_writes": [
+      "hello from userspace on Xiaomi Mi 6 (XNU ramdisk root)",
+      "init: pid=1",
+      "init: vfs self-open=1 n=4 hdr=cffaedfe"
+    ],
+    "self_read_hex": "cffaedfe",
+    "first_spawn": "/sbin/hello"
+  },
+  "gic_ready": true,
+  "native_read_count": 42091,
+  "native_read_failures": 0,
+  "backend": {
+    "OS": {
+      "rd_operations": 106,
+      "rd_bytes": 2757120,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    },
+    "SystemOS": {
+      "rd_operations": 41985,
+      "rd_bytes": 2744160768,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    }
+  },
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering unchanged kernel"
+  ],
+  "pan_native_sha256": "cfcef8fa2fea268854800b9b8a857da72015aa4835112454b643385e15b23945",
+  "view_manifest_sha256": "e383ca17d3fde5fc114c93aa627b05c1a49b9a303032e271bb3fda9a652380a4",
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}

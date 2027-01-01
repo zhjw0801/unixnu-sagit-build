@@ -1,0 +1,7 @@
+{
+  "public_modulus_sha256": "de20c76073c400d090cc12cfe253e129518a0923819c2def4d9c512618d69b23",
+  "prestage_elf_sha256": "cd682da310fa44e35984cd785997c178421ea0acb7b6eac77393de32435f7d0c",
+  "signature_algorithm": "RSA-3072 PKCS#1 v1.5 SHA-384",
+  "owner_key_source": "MI6_OWNER_ROOT_KEY or ~/.config/mi6-owner-root/owner.pem",
+  "apple_personalization_claimed": false
+}
