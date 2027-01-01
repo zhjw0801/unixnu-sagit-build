@@ -881,5 +881,110 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
             0, 2, 10, 6, 6, 3, 0, 0, 15))
 
 
+class ButtonsIOHIDQemuTests(unittest.TestCase):
+    def setUp(self):
+        self.root = BUILD["ROOT"]
+        self.raw = (self.root / "reports/m8-pre-20h392-buttons-iohid-qemu.json").read_bytes()
+        self.report = json.loads(self.raw)
+
+    def test_report_schema_and_prestage_attestation(self):
+        report = self.report
+        self.assertEqual(self.raw, BUILD["report_bytes"](report))
+        self.assertEqual(set(report), {
+            "schema_version", "status", "owner_root_used", "apple_auth_override_used", "device_booted",
+            "qemu_tcg_tested", "checkpoints", "panic", "result", "result_hex", "serial_panic_seen",
+            "prestage", "components", "component_count", "slide", "early_security_initializers",
+            "iohid_source_revision", "source_sha256", "stock_wave2_link_map_sha256",
+            "buttons_archive_sha256", "emulator",
+        })
+        self.assertIs(type(report["schema_version"]), int)
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["status"], "passed", report["checkpoints"])
+        self.assertEqual(report["emulator"], "QEMU emulator version 9.2.4")
+        self.assertIs(report["qemu_tcg_tested"], True)
+        self.assertIsNone(report["panic"], report["panic"])
+        for field in ("owner_root_used", "apple_auth_override_used", "device_booted", "serial_panic_seen"):
+            self.assertIs(report[field], False, field)
+
+        pin = json.loads((self.root / "tools/qemu-20h392/owner_root.json").read_bytes())
+        self.assertEqual(report["prestage"], {
+            "verified": True,
+            "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
+            "apple_personalization_claimed": pin["apple_personalization_claimed"],
+            "signature_algorithm": pin["signature_algorithm"],
+            "manifest_magic": "SBMAN002", "manifest_version": 2,
+            "public_key_modulus_sha256": pin["public_modulus_sha256"],
+            "prestage_elf_sha256": pin["prestage_elf_sha256"],
+        })
+        self.assertIs(report["prestage"]["verified"], True)
+        self.assertIs(report["prestage"]["apple_personalization_claimed"], False)
+        profile = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(report["components"], sorted(profile["components"]))
+        self.assertEqual(report["component_count"], 27)
+        self.assertEqual(report["slide"], -0x1000000)
+        self.assertEqual(report["early_security_initializers"], WAVE3["EARLY_INIT"])
+        for field in ("stock_wave2_link_map_sha256", "buttons_archive_sha256"):
+            self.assertRegex(report[field], r"\A[0-9a-f]{64}\Z")
+
+    def test_source_sha256s(self):
+        self.assertEqual(self.report["iohid_source_revision"], "2365347f5147a1e2a46de21acd08d27fe0906e85")
+        sources = (
+            "drivers/SagitButtons.cpp", "drivers/SagitButtons.h",
+            "drivers/SagitButtonsDevice.cpp", "drivers/SagitButtonsDevice.h",
+            "drivers/SagitButtonEventService.cpp", "drivers/SagitButtonEventService.h",
+            "drivers/SagitHIDKeys.h", "scripts/sagit_iohid.py",
+            "tools/run-m8-pre-buttons-iohid-qemu.py", "tools/sagit-m8-pre-buttons-qemu-probe.cpp",
+        )
+        feed = self.root.parent / "artifacts/local-mac-inputs"
+        family = "IOHIDFamily-1915.140.3"
+        event_sources = (
+            "IOHIDFamily/IOHIDEvent.cpp", "IOHIDFamily/IOHIDEventService.cpp",
+            "IOHIDFamily/IOHIDEventServiceQueue.cpp", "IOHIDFamily/IOHIDEventServiceUserClient.cpp",
+            "HIDDriverKit/IOHIDDevice.iig", "HIDDriverKit/IOHIDInterface.iig",
+            "HIDDriverKit/IOHIDEventService.iig",
+        )
+        expected = {name: BUILD["sha"](self.root / name) for name in sources}
+        expected.update({f"{family}/{name}": BUILD["sha"](feed / family / name) for name in event_sources})
+        self.assertEqual(self.report["source_sha256"], expected)
+
+    def test_live_buttons_checkpoint_and_result(self):
+        report = self.report
+        first = ["_StartIOKitMatching", "_IOKitBSDInit"]
+        checkpoint = "_sagit_m8_pre_buttons_checkpoint"
+        self.assertIn(report["checkpoints"], [
+            [*first, checkpoint],
+            [*first, "_vfs_mountroot", checkpoint],
+        ])
+        result = report["result"]
+        expected_fields = {
+            "magic": 0x4d384254, "version": 1, "status": 0,
+            "device_started": 1, "interface_found": 1, "service_started": 1,
+            "elements_count": result["elements_count"], "registry_matched": 1, "wrong_usage_rejected": 1,
+            "client_opened": 1, "client_closed": 1, "registry_cleaned": 1,
+            "events_received": 8, "events_enqueued": 8, "payload_bytes_ok": 8,
+            "update_calls_ok": 1, "force_release_ok": 1,
+        }
+        events = [
+            [0x0c, 0x30, 1], [0x0c, 0xea, 1], [0x0c, 0xe9, 1], [0x0c, 0xea, 0],
+            [0x0c, 0xe9, 0], [0x0c, 0x40, 1], [0x0c, 0x30, 0], [0x0c, 0x40, 0],
+        ]
+        self.assertEqual(result, {**expected_fields, "events": events})
+        self.assertGreaterEqual(result["elements_count"], 1)
+        for field in expected_fields:
+            self.assertIs(type(result[field]), int, field)
+
+        packet = struct.Struct("<17I16H16H16B")
+        raw = bytes.fromhex(report["result_hex"])
+        self.assertEqual(report["result_hex"], raw.hex())
+        self.assertEqual(len(raw), packet.size)
+        decoded = packet.unpack(raw)
+        self.assertEqual(decoded[:17], tuple(expected_fields.values()))
+        self.assertEqual([list(event) for event in zip(decoded[17:25], decoded[33:41], decoded[49:57])], events)
+        padding = (0,) * 8
+        pages, usages, downs = zip(*events)
+        self.assertEqual(raw, packet.pack(
+            *expected_fields.values(), *pages, *padding, *usages, *padding, *downs, *padding))
+
+
 if __name__ == "__main__":
     unittest.main()
