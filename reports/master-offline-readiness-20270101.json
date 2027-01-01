@@ -339,6 +339,10 @@
       "bytes": 6478,
       "sha256": "52964074ad92fd6d7d8991f71bb8f4603afa901b2c1aca0e16a327a7b767a639"
     },
+    "reports/m7d-20h392-service-triage.json": {
+      "bytes": 43878,
+      "sha256": "2282e0ed8d43441782c7309ebb49713a90b5e565d811af040d630aceaa809999"
+    },
     "reports/m8-pre-20h392-buttons-iohid-qemu.json": {
       "bytes": 5576,
       "sha256": "1996f3520e2aa1e289d50bfa0db08661f13fe6e3003f4cbdba0ac3770b94d587"
@@ -346,6 +350,10 @@
     "reports/m8-pre-20h392-fb-selectors.json": {
       "bytes": 188526,
       "sha256": "72abe8cdcdfeed1f36b3a9d662804630409ab6249fa046aca0eb6a5100d7068d"
+    },
+    "reports/m8-pre-20h392-fb-slot-signatures.json": {
+      "bytes": 859604,
+      "sha256": "ce597dad5112cb6c1ec47fd7dc5263c9cb67e76b4f50e5dcb644631cf6621d14"
     },
     "reports/m8-pre-20h392-legacy-vtable-map.json": {
       "bytes": 474358,
@@ -378,6 +386,26 @@
     "reports/m8-pre-20h392-unified-qemu.json": {
       "bytes": 8366,
       "sha256": "3b303ef6c9052e81898b499b532558dd461284dd66cfb240d9f5fbd4a425fadf"
+    },
+    "reports/m9-sagit-hardware-gaps-20270101.json": {
+      "bytes": 18528,
+      "sha256": "7444e40045daac3e95f1376a21bb80f2f056acb4d283e04dc5130a4aeb7b2957"
+    },
+    "tools/audit-20h392-fb-slot-signatures.py": {
+      "bytes": 30828,
+      "sha256": "299d9e3465511f9ab3079dd5500397ab42e14e219b3aec2b69cbaebb023e271a"
+    },
+    "tools/test-20h392-fb-slot-signatures.py": {
+      "bytes": 14883,
+      "sha256": "56ae6205d629e76840264f5fec14a2865e73712f4a582a1f05a6e8593892f823"
+    },
+    "tools/test-20h392-m7d-triage.py": {
+      "bytes": 9695,
+      "sha256": "f402b258bc719b7f20daa20a3801d5fd29af27c49ec4266e383b33a69d73712d"
+    },
+    "tools/triage-20h392-m7d-services.py": {
+      "bytes": 14876,
+      "sha256": "b0f29d17aad844ef71cba1987ae51c8ba57f190d140a4bea8355303104b09491"
     }
   },
   "partition_writes_authorized": false,
@@ -499,6 +527,23 @@
   "schema_version": 1,
   "status": "offline-evidence-verified-device-gates-pending",
   "tracks": {
+    "13": {
+      "commit": "8b9bb90",
+      "milestone": "M7d",
+      "native_launchd_pid1_verified": false,
+      "ordinary_arm64_cdhash_members": 520,
+      "programs_present": 520,
+      "report": "reports/m7d-20h392-service-triage.json",
+      "runtime_verified": false,
+      "scripts": [
+        "tools/triage-20h392-m7d-services.py",
+        "tools/test-20h392-m7d-triage.py"
+      ],
+      "stage1_critical_blockers": [],
+      "total_jobs": 532,
+      "unique_program_paths": 524,
+      "wave": 21
+    },
     "16": {
       "backup_manifest": "/Volumes/BACKUP_A/mi6-backup/20270101/backup-manifest.json",
       "backups": [
@@ -633,9 +678,24 @@
       "read_only_plan": true,
       "report": "../worktree-ag-m7g-storage/reports/m7g-backup-and-plan-20270101.json"
     },
+    "18": {
+      "commit": "994cfe2",
+      "component_count": 20,
+      "milestone": "M9",
+      "real_device_verified": false,
+      "report": "reports/m9-sagit-hardware-gaps-20270101.json",
+      "status_counts": {
+        "hardware_platform_limited": 1,
+        "missing_driver": 9,
+        "partial_source_only": 7,
+        "planned_not_executed": 1,
+        "qemu_verified_only": 2
+      },
+      "wave": 23
+    },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "6a6bc5c",
+      "baseline_commit": "994cfe2",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -665,6 +725,49 @@
         ]
       },
       "milestone": "M8-pre",
+      "wave_24_fb_slot_signatures": {
+        "commit": "994cfe2",
+        "device_tested": false,
+        "report": "reports/m8-pre-20h392-fb-slot-signatures.json",
+        "runtime_verified": false,
+        "scripts": [
+          "tools/audit-20h392-fb-slot-signatures.py",
+          "tools/test-20h392-fb-slot-signatures.py"
+        ],
+        "static_analysis_only": true,
+        "stock_base_vtable": {
+          "vtable_sha256": "3bcd7a5b1fcdfc498b7b163f53dca290babd78b13fa25c0c8410f42a6ccf96f1"
+        },
+        "summary": {
+          "distinct_family_slots_hit": 66,
+          "family_slot_count": 84,
+          "next_implementation_candidate_count": 49,
+          "sagit_implemented_slots_hit": [
+            246
+          ],
+          "sagit_slot_status_counts": {
+            "implemented": 3,
+            "unclassified_stub": 81
+          },
+          "selector_classification_counts": {
+            "indirect_or_multi_hop": 0,
+            "no_provider_vtable_call_seen": 15,
+            "null_handler": 9,
+            "proven_direct_vtable_slot": 63
+          },
+          "selector_count": 87,
+          "stock_base_classification_counts": {
+            "pure_virtual_or_panic": 77,
+            "returns_constant": 5,
+            "stack_only_return": 2
+          },
+          "unique_non_null_handlers": 65,
+          "variable_check_selectors": [
+            86
+          ]
+        },
+        "wave": 24
+      },
       "waves_10_11_display_selftest_history": [
         {
           "commit": "625d793",
@@ -885,5 +988,5 @@
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 20
+  "wave": 25
 }

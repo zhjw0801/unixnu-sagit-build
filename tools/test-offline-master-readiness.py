@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate or verify the Mi 6 415f884 offline readiness snapshot."""
 
+from collections import Counter
 import hashlib
 import json
 import os
@@ -71,10 +72,13 @@ class Evidence:
                 f"{name}: inconsistent evidence fingerprints")
         return name
 
-    def source_report(self, path, sha256):
+    def source_report(self, path, sha256, size=None):
         data = path.read_bytes()
         actual = fingerprint(data)
         require(actual["sha256"] == sha256, f"{path}: unexpected SHA-256 {actual['sha256']}")
+        if size is not None:
+            require(actual["bytes"] == size,
+                    f"{path}: expected {size} bytes, got {actual['bytes']}")
         self.record(path, sha256, actual["bytes"])
         return json.loads(data), actual
 
@@ -89,6 +93,29 @@ class Evidence:
             path = ROOT / name
             if (VOLUME in path.parents) == mounted:
                 verify_file(path, expected)
+
+
+def collect_m7d(evidence):
+    path = ROOT / "reports/m7d-20h392-service-triage.json"
+    source, _ = evidence.source_report(
+        path, "2282e0ed8d43441782c7309ebb49713a90b5e565d811af040d630aceaa809999", 43878)
+    require(source["stage1_critical_blockers"] == [], "M7d has Stage 1 critical blockers")
+    return {
+        "milestone": "M7d", "wave": 21, "commit": "8b9bb90", "report": display_path(path),
+        "scripts": [
+            evidence.record(ROOT / "tools/triage-20h392-m7d-services.py",
+                            "b0f29d17aad844ef71cba1987ae51c8ba57f190d140a4bea8355303104b09491", 14876),
+            evidence.record(ROOT / "tools/test-20h392-m7d-triage.py",
+                            "f402b258bc719b7f20daa20a3801d5fd29af27c49ec4266e383b33a69d73712d", 9695),
+        ],
+        "total_jobs": source["total_jobs"],
+        "unique_program_paths": source["unique_program_paths"],
+        "programs_present": source["programs_present"],
+        "ordinary_arm64_cdhash_members": source["ordinary_arm64_cdhash_members"],
+        "stage1_critical_blockers": source["stage1_critical_blockers"],
+        "runtime_verified": source["runtime_verified"],
+        "native_launchd_pid1_verified": source["native_launchd_pid1_verified"],
+    }
 
 
 def collect_m7f(evidence):
@@ -255,6 +282,28 @@ def collect_m8_envelope(evidence, variant, commit, report_sha256, transport_sha2
     }
 
 
+def collect_m8_slot_signatures(evidence):
+    path = ROOT / "reports/m8-pre-20h392-fb-slot-signatures.json"
+    source, _ = evidence.source_report(
+        path, "ce597dad5112cb6c1ec47fd7dc5263c9cb67e76b4f50e5dcb644631cf6621d14", 859604)
+    require(source["static_analysis_only"] is True and source["runtime_verified"] is False
+            and source["device_tested"] is False, "M8-pre slot signatures must be static-only")
+    return {
+        "wave": 24, "commit": "994cfe2", "report": display_path(path),
+        "scripts": [
+            evidence.record(ROOT / "tools/audit-20h392-fb-slot-signatures.py",
+                            "299d9e3465511f9ab3079dd5500397ab42e14e219b3aec2b69cbaebb023e271a", 30828),
+            evidence.record(ROOT / "tools/test-20h392-fb-slot-signatures.py",
+                            "56ae6205d629e76840264f5fec14a2865e73712f4a582a1f05a6e8593892f823", 14883),
+        ],
+        "summary": source["summary"],
+        "static_analysis_only": source["static_analysis_only"],
+        "runtime_verified": source["runtime_verified"],
+        "device_tested": source["device_tested"],
+        "stock_base_vtable": {"vtable_sha256": source["stock_base_vtable"]["vtable_sha256"]},
+    }
+
+
 def collect_m8(evidence):
     link_path, link, _ = m8_report(
         evidence, "mobile-display-link",
@@ -343,7 +392,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "6a6bc5c",
+        "baseline_commit": "994cfe2",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -356,6 +405,21 @@ def collect_m8(evidence):
         "waves_10_11_display_selftest_history": history,
         "waves_12_to_16": waves,
         "waves_18_to_19": {"18": quad_qemu, "19": quad_envelope},
+        "wave_24_fb_slot_signatures": collect_m8_slot_signatures(evidence),
+    }
+
+
+def collect_m9(evidence):
+    path = ROOT / "reports/m9-sagit-hardware-gaps-20270101.json"
+    source, _ = evidence.source_report(
+        path, "7444e40045daac3e95f1376a21bb80f2f056acb4d283e04dc5130a4aeb7b2957", 18528)
+    require(source["real_device_verified"] is False, "M9 audit must be offline-only")
+    components = source["hardware_components"]
+    return {
+        "milestone": "M9", "wave": 23, "commit": "994cfe2", "report": display_path(path),
+        "component_count": len(components),
+        "status_counts": dict(Counter(component["status"] for component in components)),
+        "real_device_verified": source["real_device_verified"],
     }
 
 
@@ -419,14 +483,16 @@ def remaining_gates(ladder):
 
 def build_report():
     evidence = Evidence()
+    m7d = collect_m7d(evidence)
     m7f, backups = collect_m7f(evidence)
     m7g = collect_m7g(evidence, backups)
     m8 = collect_m8(evidence)
+    m9 = collect_m9(evidence)
     evidence.verify(mounted=False)
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 20,
+        "wave": 25,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
@@ -434,7 +500,7 @@ def build_report():
         "real_device_verified": False,
         "unified_envelope_bootable": False,
         "quad_envelope_bootable": False,
-        "tracks": {"16": m7f, "17": m7g, "19": m8},
+        "tracks": {"13": m7d, "16": m7f, "17": m7g, "18": m9, "19": m8},
         "remaining_device_gates": remaining_gates(m7f["ram_only_ladder"]),
         "file_evidence": evidence.files,
     }, evidence
