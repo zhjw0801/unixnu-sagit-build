@@ -1,0 +1,422 @@
+{
+  "battery_tests": [
+    {
+      "attempts": [
+        {
+          "argv": [
+            "clang++",
+            "-std=c++17",
+            "-Wall",
+            "-Wextra",
+            "-I",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/charger_test.cpp",
+            "-o",
+            "host-test"
+          ],
+          "exit_code": 0
+        }
+      ],
+      "run": {
+        "argv": [
+          "./host-test"
+        ],
+        "exit_code": 0,
+        "stdout": "PMI8998 charger policy, write faults and coherent telemetry passed"
+      },
+      "source": "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/charger_test.cpp",
+      "verdict": "passed"
+    },
+    {
+      "attempts": [
+        {
+          "argv": [
+            "clang++",
+            "-std=c++17",
+            "-Wall",
+            "-Wextra",
+            "-I",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/runtime_test.cpp",
+            "-o",
+            "host-test"
+          ],
+          "exit_code": 1,
+          "missing_header": "KernelShim.h"
+        },
+        {
+          "argv": [
+            "clang++",
+            "-std=c++17",
+            "-Wall",
+            "-Wextra",
+            "-I",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim",
+            "-I",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery",
+            "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/runtime_test.cpp",
+            "-o",
+            "host-test"
+          ],
+          "exit_code": 0
+        }
+      ],
+      "required_include": "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim",
+      "run": {
+        "argv": [
+          "./host-test"
+        ],
+        "exit_code": 0,
+        "stdout": "Production IOKit battery adapter: privileges, votes, notifications, PM, faults and rollback passed"
+      },
+      "source": "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/runtime_test.cpp",
+      "standalone_without_shim": false,
+      "verdict": "passed_with_reference_shim"
+    }
+  ],
+  "device_booted": false,
+  "driver_test_discovery": [
+    {
+      "directory": "../ref-mc-xiaoxiao/drivers/display/PMI8998WLED",
+      "discovery": "no_standalone_tests_found",
+      "tests": [],
+      "translation_units_scanned": 1
+    },
+    {
+      "directory": "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU",
+      "discovery": "no_standalone_tests_found",
+      "tests": [],
+      "translation_units_scanned": 9
+    },
+    {
+      "directory": "../ref-mc-xiaoxiao/drivers/audio/QcomAudio",
+      "discovery": "no_standalone_tests_found",
+      "tests": [],
+      "translation_units_scanned": 2
+    }
+  ],
+  "host_tests_passed": true,
+  "our_os_target": "20H392-d20ap",
+  "real_device_verified_in_20h392": false,
+  "reference_os_target": "22H374-j171ap",
+  "reference_repo": "ref-mc-xiaoxiao",
+  "schema_version": 1,
+  "source_integrity": {
+    "../docs/mi6-device-inventory.txt": {
+      "sha256": "fcaf3f4d011f7685f828f9e6930f76ddd8a608ef1411ee8b81afaf58a94ca7b9",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/README.md": {
+      "sha256": "da63b53b6d0a9db3c91bfc4ee53b6a7463c402db23d29241eb4e608bbdb8b358",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/boards/xiaomi/sagit/board.dts": {
+      "sha256": "e0bffa58a9756d211e37ff254528ffd1b83cbf93e522c03bec9a1c8adcf12002",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/boards/xiaomi/sagit/board.toml": {
+      "sha256": "50b068be64cd6b5c74e571289d47d2a4458acb3c50186db84d5823b934987703",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/boards/xiaomi/sagit/gpu-firmware.json": {
+      "sha256": "2f4cd66664add5aa6bddd18d46f42f3b77556606011f393b228e3b0c37dcfd03",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/boards/xiaomi/sagit/handoff/display.json": {
+      "sha256": "d2680921fca2a30307fc3a95c743e66388ba6e68f8877ee40b1e43e2f16f8113",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/boards/xiaomi/sagit/handoff/gpu.json": {
+      "sha256": "43f61502cecdd1c7394cde7ad984dce2777116a4ef0397d29043e653a1804774",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/boards/xiaomi/sagit/handoff/touch.json": {
+      "sha256": "b8d5dad827a69352771193cfc750cb67c5d8be762cdea269ff40dd41d413abb0",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPProtocol.h": {
+      "sha256": "c74740badc5b46a64c714e26434e0e8821d402433dedb88fd77654445550c972",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/Info.plist": {
+      "sha256": "fe5328cbb371e52038f727a1201107200c965179f4bc6ef2ef30de89ea35bab3",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/QcomADSP.cpp": {
+      "sha256": "2574154f7fca9df26bf1a1a58bec0ebeae8ed20ed4990cc2fb9c7189d19ff0d1",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/QcomAudio.cpp": {
+      "sha256": "28c6780279bc3c703fecda07558de3a3e0cb1696ebd2f25587f1b8a824ee0c17",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/bus/QcomSPMI/QcomPMICRTC.cpp": {
+      "sha256": "44f8e8e60dbd66e7b573f1f248c576110b6f297f850b3a9831e75782beb038df",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomGCC/GCCRegisters.h": {
+      "sha256": "360eff78e650570fae88c483286e27c5c15dc32a898868c0d9c5d902d29291aa",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomGCC/Info.plist": {
+      "sha256": "c4994a9851f5d9441ebcb9ac77142556aa05b95ac5b657b8249e2c97358789a9",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomGPUCC/ClockTables.h": {
+      "sha256": "38bc0c77d4c295c84f23e93f9b60933b5d83701e0809198109abfc04785897c5",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomGPUCC/Info.plist": {
+      "sha256": "86752044078abc2a68ac19d1943aef635b02479a16e33883bcb43d1e9ed8f586",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomMMCC/ClockTables.h": {
+      "sha256": "ad9682b6bb8dd6da1a22894edbd77a9d7d9d8339f84afda8d5b95d7935b06838",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomMMCC/Info.plist": {
+      "sha256": "076571b647253c0bc81ba6e83a0980c2f959658e335ba6c3a8abfdc69d5c7336",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomOSM/Info.plist": {
+      "sha256": "6542b75d30009fac39d85023a4ef7a0eae1f183f9c9ad075d27e94f86c6a0c14",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/clock/QcomOSM/QcomOSM.cpp": {
+      "sha256": "241cd5e00aee5725be6c5b71af2bef017453d0ff7dc69a513a84f74690a29817",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/display/PMI8998WLED/PMI8998WLED.cpp": {
+      "sha256": "fbe25f23823046b34a2448c2871b4c6e19a920cdb57741a96fd523b07f041dd4",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/display/PMI8998WLED/PMI8998WLEDHardware.h": {
+      "sha256": "6f9edc373183e1f5a1e60cee7e34fbf37063ce89b08290c6c9ae28dbeb32af9e",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoFirmware.h": {
+      "sha256": "6645894c51836452ee8aa92e90244fabbe4e972ba81fa8152c7865e01e126a1a",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoStartup.h": {
+      "sha256": "ac94d77fb84d4a1a6eee3e73b46369cfdf10ef3263cdae30ddedf584d3909d5a",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/Info.plist": {
+      "sha256": "864c001af84c19830332a29bea58e7ae0e670a75a0eba42872988bc775e0cd36",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/Info.plist": {
+      "sha256": "dbdf36a05e90c3cc1245346b43137d38f8de2c1bc92b1709a6ddb0f3fdeb41aa",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/PMI8998Battery.h": {
+      "sha256": "b4ba48465a12b0776a0f06d156fc93ce0d9df9b624ff2802fb0ec51bf49dae5c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/PMI8998Charger.h": {
+      "sha256": "8337c48e702a8a56371920f969399c0e1c03453ac1775742243dc0b03576a775",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/PMI8998Input.h": {
+      "sha256": "359f0a8a887c33bd2688f74f4b002c417a8050015fec46d971204f5b553a43ee",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/QcomBattery.cpp": {
+      "sha256": "9366499f5fa7d4f106449512ac2c92c00594939a75d8f03d047e1491e186671c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/charger_test.cpp": {
+      "sha256": "6cc0df776cfd5e3f50e463cd95064b37d6cd4864ee4a8f53337107daa7232415",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/runtime_test.cpp": {
+      "sha256": "1f01c2103c817a6ed2fa52348d9225fd4dc6be50f64dbccdd1df2ce11cae4ca2",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/IOKit/IOLib.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/IOKit/IOTimerEventSource.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/IOKit/IOUserClient.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/IOKit/pwr_mgt/IOPM.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/IOKit/pwr_mgt/IOPMPowerSource.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/KernelShim.h": {
+      "sha256": "f9827961f8df6cec00018d11d667c78bd95d658a6a5da61b3b1d01142c32d965",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/QcomSPMI.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/kern/clock.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/libkern/c++/OSBoolean.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomBattery/tests/shim/libkern/c++/OSNumber.h": {
+      "sha256": "4175c671e0c924a487e1046784ec5520c95283b3e3c2677bac4b144f772be7ca",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/Info.plist": {
+      "sha256": "e29511374c73d4bd2964918befbb049927b6790514741a86c5fafe7446daa705",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMClockHandoff.h": {
+      "sha256": "c26c23c59e8b73b42f2b5932ea460a05a8aead56a56ea53f19855d3d530b9a2c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMInterconnect.h": {
+      "sha256": "0af34679e8409169f3aa2d01044442cf3569c6c37d8adb40e0bf8cc8c869015c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMRegulators.h": {
+      "sha256": "e1e546ab5d922d90e344c11656e2e7d6eb073d1b5ef081b4f1f5d8b81e9f7eae",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMResourceHandoff.h": {
+      "sha256": "51f2e8c9a22720962caf3941bc1829f77c09e90e2de174d6f409ac2166ac9cf4",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/apple-audio2-abi.json": {
+      "sha256": "37136bae85b127104c4ea1afbcc872565ade0cbce936d19a1c23fe5f6b509633",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/apple-gpu-abi.json": {
+      "sha256": "980e88ee6d496ba46ce8bad61c42ac166a4635b909140b8781678340ed05c652",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/apple-iomapper-abi.json": {
+      "sha256": "c672830c7108cb2a9906eb127ff79b297040b2175ebf714e542ae0db9c81e663",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/apple-mobile-graphics-abi.json": {
+      "sha256": "81e70dc16902b6b3f59f0a741dbfb678355f12e95cf6b92c1d41b1676b4d0ec2",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/apple-networking-abi.json": {
+      "sha256": "10489a41970aab9edfcdda8837ecc799bcc77311d90b4b4448e6d79a34356d02",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/driverkit-abi.json": {
+      "sha256": "81386c75acc961665979560355f5281a9bad7b96603f3909d19e67d342904ed8",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/abi/metal-plugin-abi.json": {
+      "sha256": "e6219ea57f56dcccd9e082f37ed80e399a9191685168d01969cbeff594a55b59",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/drivers.json": {
+      "sha256": "cef67fcf5b3c07a8695e2030e7ca2e42aba1489259db613da8d7aefb70c9f565",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/firmware.toml": {
+      "sha256": "b11f2b7510580b05209a1914c53aafb59ab5f6da90e196c2b86fb6d61f327b6e",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/firmware/ios/22H374-j171ap/models/bluetooth.json": {
+      "sha256": "ec62ea2a515c54ad77a74cccb5c2eb483f22abefb858c181bf41322f5d4106e7",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/platforms/qcom/msm8998/handoff.py": {
+      "sha256": "d734eea9cf2360b8b78bfd104b26fee71c282d9ff37ad1756877dca8a47f41ec",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/platforms/qcom/msm8998/soc.dtsi": {
+      "sha256": "3826486691858d483f76d77c9824fe1fb688ac10f682ab4996953dc228e0061c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/tools/dependencies.json": {
+      "sha256": "18ffcdd53b3b348cc2c07bc663927fbd38ea9281a0b0b314de853a24fd9c1c5f",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/tools/project/build/bridge.py": {
+      "sha256": "7b174ce254dcc116bd781e680e18ff703cd2c483bfa91012b7d5cf77660107a4",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/tools/project/build/drivers.py": {
+      "sha256": "846b2a8801d822768ed622b2cfca47b61b9303a3841579441a99e1692d261766",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/tools/project/build/gpu.py": {
+      "sha256": "673617ff2f657331c689a00fbc2b1758a0958d8c80d0c8d738fc042a4e5c10c8",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/tools/project/tests/test_battery_control.py": {
+      "sha256": "92d1371aedc21865243c32c6e8b5af7af9407cbd1be4200de22d8b845514651b",
+      "verified": true
+    },
+    "../unixnu-src/docs/devices/gts7xlwifi.md": {
+      "sha256": "cc1d9d3bbb12b506e8273b30c0429d5ff9df8c4ac758a1dfff3a4e87ea68b602",
+      "verified": true
+    },
+    "../unixnu-src/drivers/Adreno740/NativeAdrenoGmuConfig.cpp": {
+      "sha256": "b9ba364145169828cf4c743ea8807f536213878f655ae1351334681e35ddf458",
+      "verified": true
+    },
+    "../unixnu-src/drivers/Adreno740/README.md": {
+      "sha256": "9b2550cc695bdea751e70f65c868980b42d83c0b6fc7907cbe03305e64f2be61",
+      "verified": true
+    },
+    "../unixnu-src/drivers/AdrenoMetal/README.md": {
+      "sha256": "10493032904f4ed6b22adad64daeb1c4f08082b5d9c84289764234104cbd389c",
+      "verified": true
+    },
+    "README.md": {
+      "sha256": "e6c691492fbeae803ba42bdb7c04a7543faf239bd87b98d74b2f912bb96eb0fa",
+      "verified": true
+    },
+    "docs/m7-20h392-offline-merge-plan.md": {
+      "sha256": "42738a087b2a4304cfffbf4143aa40d0bb106e0d920948e18912f1f185f5f214",
+      "verified": true
+    },
+    "reports/m6c-iohid-device-abi-recovery-20H392.json": {
+      "sha256": "9d741d9bc06acc5523aedafccedea22844f7b78c2c99a6985eb47f8c79595b10",
+      "verified": true
+    },
+    "reports/m8-pre-20h392-buttons-iohid-qemu.json": {
+      "sha256": "1996f3520e2aa1e289d50bfa0db08661f13fe6e3003f4cbdba0ac3770b94d587",
+      "verified": true
+    },
+    "reports/m8-pre-20h392-fb-slot-prototypes.json": {
+      "sha256": "3fa79943d80f0ff5024a39cc02ef9270e5cfdcfcce90d9a1b0bfd9dbb88364c8",
+      "verified": true
+    },
+    "reports/m8-pre-20h392-mobile-display-abi.json": {
+      "sha256": "ee6d9e1420bf99af5de0eff93189ba61deb5c6a9c6b4a90329c3bcf915ac8b89",
+      "verified": true
+    },
+    "reports/m8-pre-20h392-mobile-display-qemu-selftest.json": {
+      "sha256": "23d09a9dc875f185cfd14940eabe2ccd7c11aa432e3dba7351c874879860ff62",
+      "verified": true
+    },
+    "reports/m8-pre-20h392-wave3-display-kexts.json": {
+      "sha256": "4056f9ed1f33d46585956d301ff962d7de116155cac32ee5b777b1e5d678151a",
+      "verified": true
+    },
+    "reports/m8-pre-20h392-wave3-prelink.json": {
+      "sha256": "9d48d49d641e16a1a9bb8a698bbefd4aff5d84e709913e329d96b0d3af42a682",
+      "verified": true
+    },
+    "reports/m9-sagit-hardware-gaps-20270101.json": {
+      "sha256": "7444e40045daac3e95f1376a21bb80f2f056acb4d283e04dc5130a4aeb7b2957",
+      "verified": true
+    }
+  }
+}
