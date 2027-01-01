@@ -95,6 +95,58 @@ class Evidence:
                 verify_file(path, expected)
 
 
+def collect_m7b(evidence):
+    cryptex_path = ROOT / "reports/m7b-20h392-cryptex-view-audit.json"
+    cryptex, _ = evidence.source_report(
+        cryptex_path, "f364e12769a520795674703a125f7ab8b82d2e280f3532b8ddcb943d546f689f", 6798)
+    cryptex_flags = {name: cryptex[name] for name in (
+        "cryptex_runtime_mount_verified", "negative_qemu_fault_injection_executed",
+        "amfi_authorization_verified", "native_launchd_pid1_verified", "device_booted",
+    )}
+    require(all(value is False for value in cryptex_flags.values()),
+            "M7b Cryptex view audit must be offline-only")
+
+    host_path = ROOT / "reports/m7b-20h392-apfs-reader-host.json"
+    host, _ = evidence.source_report(
+        host_path, "15bcd78bb946a5b5cd7ebdd4be5e8a8c04abc604b2fa62b0e9b01c24540359ee", 12778)
+    tests = host["tests"]
+    failed_ids = [test["id"] for test in tests if test["passed"] is False]
+    require(failed_ids == ["os_window_minus_4096"] and host["passed"] == 17 and len(tests) == 18,
+            "M7b APFS host test results differ from the recorded Wave 29 outcome")
+    require(any(test["id"] == "os_apfs_container_minus_4096" and test["passed"] is True
+                for test in tests), "M7b APFS container truncation test must pass")
+    trailing_bytes = host["image"]["windows"]["OS"]["bytes_after_apfs_container"]
+    return {
+        "milestone": "M7b",
+        "wave_28_cryptex_view_audit": {
+            "wave": 28, "commit": "4de7d49", "report": display_path(cryptex_path),
+            "scripts": [evidence.record(
+                ROOT / "tools/test-20h392-m7b-cryptex-view.py",
+                "a93f3f5949f19c9ad70e830f8104140465702a28fe79cd1389b2bcb556a38f40", 23605)],
+            **cryptex_flags,
+        },
+        "wave_29_apfs_reader_host": {
+            "wave": 29, "commit": "c3f385c", "report": display_path(host_path),
+            "sources": [
+                evidence.record(ROOT / "tools/test-20h392-apfs-reader-host.cpp",
+                                "b18ec63e361e12cb5dd4c8cb241497eb66f706042fd223e06a69490863a34c5b", 13027),
+                evidence.record(ROOT / "tools/run-m7b-apfs-reader-host-tests.py",
+                                "05510f45b03f08f63c4ff4086ec594b5b769372ff8b7d619d47e458fde5fa2df", 9004),
+            ],
+            "host_compiled_cpp_executed": host["host_compiled_cpp_executed"],
+            "disk_image_opened_rdonly": host["disk_image_opened_rdonly"],
+            "qemu_executed": host["qemu_executed"],
+            "cryptex_runtime_mount_verified": host["cryptex_runtime_mount_verified"],
+            "device_booted": host["device_booted"],
+            "passed_count": host["passed"],
+            "total_count": len(tests),
+            "failed_id": failed_ids[0],
+            "note": f"The OS window had {trailing_bytes:,} B of trailing padding after the APFS "
+                    "container. os_apfs_container_minus_4096 passed.",
+        },
+    }
+
+
 def collect_m7d(evidence):
     path = ROOT / "reports/m7d-20h392-service-triage.json"
     source, _ = evidence.source_report(
@@ -304,6 +356,27 @@ def collect_m8_slot_signatures(evidence):
     }
 
 
+def collect_m8_slot_prototypes(evidence):
+    path = ROOT / "reports/m8-pre-20h392-fb-slot-prototypes.json"
+    source, _ = evidence.source_report(
+        path, "3fa79943d80f0ff5024a39cc02ef9270e5cfdcfcce90d9a1b0bfd9dbb88364c8", 217419)
+    require(source["static_analysis_only"] is True and source["runtime_verified"] is False
+            and source["device_tested"] is False, "M8-pre slot prototypes must be static-only")
+    return {
+        "wave": 26, "commit": "58801ee", "report": display_path(path),
+        "scripts": [
+            evidence.record(ROOT / "tools/audit-20h392-fb-slot-prototypes.py",
+                            "999e09c70da2603d77eec48b56184cb7574cf184e62bfca8dc28da962cd19c73", 30309),
+            evidence.record(ROOT / "tools/test-20h392-fb-slot-prototypes.py",
+                            "9c36c6e0ffa99c98480defd360f1507de2a2d0b93c256eee94dfa62c6ba16e3c", 15328),
+        ],
+        "summary": source["summary"],
+        "static_analysis_only": source["static_analysis_only"],
+        "runtime_verified": source["runtime_verified"],
+        "device_tested": source["device_tested"],
+    }
+
+
 def collect_m8(evidence):
     link_path, link, _ = m8_report(
         evidence, "mobile-display-link",
@@ -392,7 +465,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "994cfe2",
+        "baseline_commit": "c3f385c",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -406,6 +479,7 @@ def collect_m8(evidence):
         "waves_12_to_16": waves,
         "waves_18_to_19": {"18": quad_qemu, "19": quad_envelope},
         "wave_24_fb_slot_signatures": collect_m8_slot_signatures(evidence),
+        "wave_26_fb_slot_prototypes": collect_m8_slot_prototypes(evidence),
     }
 
 
@@ -483,6 +557,7 @@ def remaining_gates(ladder):
 
 def build_report():
     evidence = Evidence()
+    m7b = collect_m7b(evidence)
     m7d = collect_m7d(evidence)
     m7f, backups = collect_m7f(evidence)
     m7g = collect_m7g(evidence, backups)
@@ -492,7 +567,7 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 25,
+        "wave": 30,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
@@ -500,7 +575,18 @@ def build_report():
         "real_device_verified": False,
         "unified_envelope_bootable": False,
         "quad_envelope_bootable": False,
-        "tracks": {"13": m7d, "16": m7f, "17": m7g, "18": m9, "19": m8},
+        "tracks": {
+            "11": m7b,
+            "13": m7d,
+            "14": {
+                "milestone": "M7e",
+                "wave_27_post_init_probe_status": "declined_by_local_executor_no_files_created_qemu_not_started",
+            },
+            "16": m7f,
+            "17": m7g,
+            "18": m9,
+            "19": m8,
+        },
         "remaining_device_gates": remaining_gates(m7f["ram_only_ladder"]),
         "file_evidence": evidence.files,
     }, evidence

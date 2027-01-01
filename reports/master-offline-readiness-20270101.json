@@ -339,6 +339,14 @@
       "bytes": 6478,
       "sha256": "52964074ad92fd6d7d8991f71bb8f4603afa901b2c1aca0e16a327a7b767a639"
     },
+    "reports/m7b-20h392-apfs-reader-host.json": {
+      "bytes": 12778,
+      "sha256": "15bcd78bb946a5b5cd7ebdd4be5e8a8c04abc604b2fa62b0e9b01c24540359ee"
+    },
+    "reports/m7b-20h392-cryptex-view-audit.json": {
+      "bytes": 6798,
+      "sha256": "f364e12769a520795674703a125f7ab8b82d2e280f3532b8ddcb943d546f689f"
+    },
     "reports/m7d-20h392-service-triage.json": {
       "bytes": 43878,
       "sha256": "2282e0ed8d43441782c7309ebb49713a90b5e565d811af040d630aceaa809999"
@@ -350,6 +358,10 @@
     "reports/m8-pre-20h392-fb-selectors.json": {
       "bytes": 188526,
       "sha256": "72abe8cdcdfeed1f36b3a9d662804630409ab6249fa046aca0eb6a5100d7068d"
+    },
+    "reports/m8-pre-20h392-fb-slot-prototypes.json": {
+      "bytes": 217419,
+      "sha256": "3fa79943d80f0ff5024a39cc02ef9270e5cfdcfcce90d9a1b0bfd9dbb88364c8"
     },
     "reports/m8-pre-20h392-fb-slot-signatures.json": {
       "bytes": 859604,
@@ -391,13 +403,33 @@
       "bytes": 18528,
       "sha256": "7444e40045daac3e95f1376a21bb80f2f056acb4d283e04dc5130a4aeb7b2957"
     },
+    "tools/audit-20h392-fb-slot-prototypes.py": {
+      "bytes": 30309,
+      "sha256": "999e09c70da2603d77eec48b56184cb7574cf184e62bfca8dc28da962cd19c73"
+    },
     "tools/audit-20h392-fb-slot-signatures.py": {
       "bytes": 30828,
       "sha256": "299d9e3465511f9ab3079dd5500397ab42e14e219b3aec2b69cbaebb023e271a"
     },
+    "tools/run-m7b-apfs-reader-host-tests.py": {
+      "bytes": 9004,
+      "sha256": "05510f45b03f08f63c4ff4086ec594b5b769372ff8b7d619d47e458fde5fa2df"
+    },
+    "tools/test-20h392-apfs-reader-host.cpp": {
+      "bytes": 13027,
+      "sha256": "b18ec63e361e12cb5dd4c8cb241497eb66f706042fd223e06a69490863a34c5b"
+    },
+    "tools/test-20h392-fb-slot-prototypes.py": {
+      "bytes": 15328,
+      "sha256": "9c36c6e0ffa99c98480defd360f1507de2a2d0b93c256eee94dfa62c6ba16e3c"
+    },
     "tools/test-20h392-fb-slot-signatures.py": {
       "bytes": 14883,
       "sha256": "56ae6205d629e76840264f5fec14a2865e73712f4a582a1f05a6e8593892f823"
+    },
+    "tools/test-20h392-m7b-cryptex-view.py": {
+      "bytes": 23605,
+      "sha256": "a93f3f5949f19c9ad70e830f8104140465702a28fe79cd1389b2bcb556a38f40"
     },
     "tools/test-20h392-m7d-triage.py": {
       "bytes": 9695,
@@ -527,6 +559,40 @@
   "schema_version": 1,
   "status": "offline-evidence-verified-device-gates-pending",
   "tracks": {
+    "11": {
+      "milestone": "M7b",
+      "wave_28_cryptex_view_audit": {
+        "amfi_authorization_verified": false,
+        "commit": "4de7d49",
+        "cryptex_runtime_mount_verified": false,
+        "device_booted": false,
+        "native_launchd_pid1_verified": false,
+        "negative_qemu_fault_injection_executed": false,
+        "report": "reports/m7b-20h392-cryptex-view-audit.json",
+        "scripts": [
+          "tools/test-20h392-m7b-cryptex-view.py"
+        ],
+        "wave": 28
+      },
+      "wave_29_apfs_reader_host": {
+        "commit": "c3f385c",
+        "cryptex_runtime_mount_verified": false,
+        "device_booted": false,
+        "disk_image_opened_rdonly": true,
+        "failed_id": "os_window_minus_4096",
+        "host_compiled_cpp_executed": true,
+        "note": "The OS window had 16,896 B of trailing padding after the APFS container. os_apfs_container_minus_4096 passed.",
+        "passed_count": 17,
+        "qemu_executed": false,
+        "report": "reports/m7b-20h392-apfs-reader-host.json",
+        "sources": [
+          "tools/test-20h392-apfs-reader-host.cpp",
+          "tools/run-m7b-apfs-reader-host-tests.py"
+        ],
+        "total_count": 18,
+        "wave": 29
+      }
+    },
     "13": {
       "commit": "8b9bb90",
       "milestone": "M7d",
@@ -543,6 +609,10 @@
       "total_jobs": 532,
       "unique_program_paths": 524,
       "wave": 21
+    },
+    "14": {
+      "milestone": "M7e",
+      "wave_27_post_init_probe_status": "declined_by_local_executor_no_files_created_qemu_not_started"
     },
     "16": {
       "backup_manifest": "/Volumes/BACKUP_A/mi6-backup/20270101/backup-manifest.json",
@@ -695,7 +765,7 @@
     },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "994cfe2",
+      "baseline_commit": "c3f385c",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -767,6 +837,39 @@
           ]
         },
         "wave": 24
+      },
+      "wave_26_fb_slot_prototypes": {
+        "commit": "58801ee",
+        "device_tested": false,
+        "report": "reports/m8-pre-20h392-fb-slot-prototypes.json",
+        "runtime_verified": false,
+        "scripts": [
+          "tools/audit-20h392-fb-slot-prototypes.py",
+          "tools/test-20h392-fb-slot-prototypes.py"
+        ],
+        "static_analysis_only": true,
+        "summary": {
+          "callsite_count": 70,
+          "client_type_gate_selector_count": 1,
+          "entitlement_selector_count": 5,
+          "literal_reference_count": 36,
+          "provider_slot_count": 66,
+          "return_use_counts": {
+            "ignored_or_overwritten": 7,
+            "stored_or_returned_w32": 37,
+            "stored_or_returned_x64": 1,
+            "tested_bool_tbz_tbnz": 1,
+            "unknown": 24
+          },
+          "selector_count": 87,
+          "selector_provenance_counts": {
+            "literal_string_evidenced": 9,
+            "null_handler": 9,
+            "reserved_unsupported": 15,
+            "signature_only": 54
+          }
+        },
+        "wave": 26
       },
       "waves_10_11_display_selftest_history": [
         {
@@ -988,5 +1091,5 @@
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 25
+  "wave": 30
 }
