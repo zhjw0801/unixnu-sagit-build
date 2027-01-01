@@ -468,6 +468,13 @@ class Wave3QemuRuntimeTests(unittest.TestCase):
             "machine": "virt,gic-version=3,secure=off,virtualization=off,highmem=off",
             "map_sha256": "41186bf68527c8b5ecdcecc96dca9d22a72df5d57388e3aadd74cb5527cbc4eb",
             "native_launchd_pid1_verified": False,
+            "negative_control": {
+                "integrity_failures": 1,
+                "owner_root_authorized": False,
+                "panic_format": "Failed to mount root device @%s:%d",
+                "stop": "_panic",
+                "tampered_block_refused": True,
+            },
             "owned_bytes": 1073741824,
             "owner_root": {
                 "native_owner_root_accepted": 1,
@@ -525,6 +532,11 @@ class Wave3QemuRuntimeTests(unittest.TestCase):
         self.assertEqual(owner_root["native_virtio_verified_devices"], 2)
         self.assertGreater(owner_root["native_virtio_verified_blocks"], 0)
         self.assertEqual(owner_root["native_verified_block_wrong_uuid_refused"], 1)
+        negative = self.report["negative_control"]
+        self.assertIs(negative["tampered_block_refused"], True)
+        self.assertIs(negative["owner_root_authorized"], False)
+        self.assertEqual(negative["integrity_failures"], 1)
+        self.assertEqual(negative["stop"], "_panic")
 
     @unittest.skipUnless(WAVE3_QEMU_DIR.is_dir(), f"local artifacts unavailable at {WAVE3_QEMU_DIR}")
     def test_local_qemu_artifacts(self):

@@ -56,6 +56,13 @@
   "machine": "virt,gic-version=3,secure=off,virtualization=off,highmem=off",
   "map_sha256": "41186bf68527c8b5ecdcecc96dca9d22a72df5d57388e3aadd74cb5527cbc4eb",
   "native_launchd_pid1_verified": false,
+  "negative_control": {
+    "integrity_failures": 1,
+    "owner_root_authorized": false,
+    "panic_format": "Failed to mount root device @%s:%d",
+    "stop": "_panic",
+    "tampered_block_refused": true
+  },
   "owned_bytes": 1073741824,
   "owner_root": {
     "native_owner_root_accepted": 1,
