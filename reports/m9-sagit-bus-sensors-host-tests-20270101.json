@@ -1,0 +1,107 @@
+{
+  "compile_flags": [
+    "-std=c++17",
+    "-Wall",
+    "-Wextra",
+    "-MMD",
+    "-MF",
+    "host-test.d",
+    "-MT",
+    "host-test"
+  ],
+  "compiler": "clang++",
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/bus/QcomSPMI/SPMIArbiter.h": {
+      "sha256": "362c3826d4cc99bc66923ebdc8d1a88e22b85d3c5a42eb809006dc0089bc9a14",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/HapticsProtocol.h": {
+      "sha256": "206cf72db1ebe3ce2301d11a285d43fa287f52864d3fd984f8b1e989e15c93b6",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h": {
+      "sha256": "22f2c9a1d55cfe615ba73f307d69cfce41df2f573b2fff06a7a3c6eae29e85ce",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/input/PMI8998Haptics/PMI8998HapticsHardware.h": {
+      "sha256": "d7255376acbab2ac8373895334e31cc59710954c66ea0249e1139216124a699f",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/input/SPIGyro/GyroSensor.h": {
+      "sha256": "cf686d9330abfc3140439d89145502d85b86ab0d51502a31bf5d2da56140f396",
+      "verified": true
+    }
+  },
+  "suites": {
+    "gyro": {
+      "cases": {
+        "configure_and_disable_fifo": "PASS",
+        "direct_samples_at_limits": "PASS",
+        "initialization_rollback_and_retry": "PASS",
+        "invalid_model_and_identity": "PASS",
+        "missing_data_and_unrelated_status": "PASS",
+        "reject_changed_sample_configuration": "PASS",
+        "reject_hardware_configuration": "PASS",
+        "scaling_and_mount_bounds": "PASS",
+        "transport_timeout_does_not_publish": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/input/SPIGyro/GyroSensor.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-gyro-host.cpp",
+      "test_count": 9,
+      "verdict": "PASS"
+    },
+    "haptics": {
+      "cases": {
+        "config_and_ownership": "PASS",
+        "failed_output_cut": "PASS",
+        "identity_and_busy_bind": "PASS",
+        "lra_configuration": "PASS",
+        "natural_deadline_and_resonance": "PASS",
+        "pulse_bounds": "PASS",
+        "short_circuit_and_latched_fault": "PASS",
+        "stop_and_blank": "PASS",
+        "suspend_and_timer_failures": "PASS",
+        "voltage_ceiling_and_quantization": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/HapticsProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/input/PMI8998Haptics/PMI8998HapticsHardware.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-haptics-host.cpp",
+      "test_count": 10,
+      "verdict": "PASS"
+    },
+    "spmi-arbiter": {
+      "cases": {
+        "channels_and_irqs": "PASS",
+        "error_statuses": "PASS",
+        "initialization": "PASS",
+        "invalid_transfers": "PASS",
+        "ownership": "PASS",
+        "read_transactions": "PASS",
+        "timeout_and_stale": "PASS",
+        "write_transactions": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/bus/QcomSPMI/SPMIArbiter.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-spmi-arbiter-host.cpp",
+      "test_count": 8,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 27,
+  "verdict": "PASS"
+}
