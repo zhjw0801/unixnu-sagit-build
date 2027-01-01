@@ -398,6 +398,38 @@ def collect_m8_slot_prototypes(evidence):
     }
 
 
+def collect_splash_region(evidence):
+    path = ROOT / "reports/sagit-reserved-memory-audit-20270101.json"
+    source, _ = evidence.source_report(
+        path, "b71cd2a2f0a0868871cbb9070f56dc88a1396da59ca9ec9a3ff3927b21f8a3f4", 15862)
+    splash, other_splash = (
+        dts["comparison"]["splash_discrepancy"] for dts in source["dts_sources"].values()
+    )
+    require(splash == other_splash and splash["dts_base_minus_real_bytes"] == 2 * 1024 * 1024,
+            "Expected both sagit DTS sources to have 2 MiB of splash_region base drift")
+    return {
+        "audit": {
+            "wave": 33, "commit": "3bdf485", "report": display_path(path),
+            "scripts": [
+                evidence.record(ROOT / "tools/audit-sagit-reserved-memory.py",
+                                "2addbcf96425589fcbf805a7aa916b481f7363cfd7750b8dd3fb403860030fb3", 12481),
+                evidence.record(ROOT / "tools/test-sagit-reserved-memory.py",
+                                "6cbb6d32346cdfc10842ae6ad5a5f5b32c7a55682a988d78b6aef9ea8f51f1b3", 6773),
+            ],
+        },
+        "dts_base_minus_real_bytes": splash["dts_base_minus_real_bytes"],
+        "dts": splash["dts"],
+        "real": splash["real"],
+        "patch": {
+            "wave": 34, "commit": "c958e01",
+            "path": evidence.record(ROOT / "docs/sagit-splash-region-9d400000.patch",
+                                    "9d3d33da3153653069239475796d475a77e2c3fc90b47ffe05e6792e000b503d", 497),
+            "applied": False,
+            "device_tested_with_fix": source["device_tested_with_fix"],
+        },
+    }
+
+
 def collect_m8(evidence):
     link_path, link, _ = m8_report(
         evidence, "mobile-display-link",
@@ -486,7 +518,7 @@ def collect_m8(evidence):
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "2383632",
+        "baseline_commit": "e2bc8fc",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -501,7 +533,17 @@ def collect_m8(evidence):
         "waves_18_to_19": {"18": quad_qemu, "19": quad_envelope},
         "wave_24_fb_slot_signatures": collect_m8_slot_signatures(evidence),
         "wave_26_fb_slot_prototypes": collect_m8_slot_prototypes(evidence),
+        "waves_33_34_splash_region": collect_splash_region(evidence),
     }
+
+
+def m9_host_counts(source, expected_count):
+    cases = Counter(verdict for suite in source["suites"].values()
+                    for verdict in suite["cases"].values())
+    require(source["host_compiled_cpp_executed"] is True and source["verdict"] == "PASS"
+            and source["test_count"] == expected_count and cases == {"PASS": expected_count},
+            f"M9 expected all {expected_count} host tests to pass")
+    return {"passed_count": cases["PASS"], "total_count": source["test_count"]}
 
 
 def collect_m9(evidence):
@@ -510,11 +552,70 @@ def collect_m9(evidence):
         path, "7444e40045daac3e95f1376a21bb80f2f056acb4d283e04dc5130a4aeb7b2957", 18528)
     require(source["real_device_verified"] is False, "M9 audit must be offline-only")
     components = source["hardware_components"]
+
+    blueprint_path = ROOT / "reports/m9-sagit-driver-blueprint-20270101.json"
+    blueprint, _ = evidence.source_report(
+        blueprint_path, "5e2d5227048b50fb56e82f665352cbc35238019a36629a4c8f221bf1c545bb4d", 17256)
+    protocol_path = ROOT / "reports/m9-sagit-protocol-host-tests-20270101.json"
+    protocol, _ = evidence.source_report(
+        protocol_path, "92e4e106a09e35de858b95d7ffe3ee8bccc6a44fb5025102baea56486e3bed28", 6709)
+    startup_path = ROOT / "reports/m9-sagit-startup-audio-rpm-host-tests-20270101.json"
+    startup, _ = evidence.source_report(
+        startup_path, "a3cb576d2976fd0f52f68006c24fecc082a82c0d993dc17089d610037aa842e2", 10165)
+    for flag in ("real_device_verified_in_20h392", "device_booted"):
+        require(all(report[flag] is False for report in (blueprint, protocol, startup)),
+                f"M9 blueprint and standalone host tests must report {flag}=false")
+    require(blueprint["host_tests_passed"] is True, "M9 blueprint reference host tests must pass")
+    protocol_counts = m9_host_counts(protocol, 73)
+    startup_counts = m9_host_counts(startup, 45)
+
     return {
         "milestone": "M9", "wave": 23, "commit": "994cfe2", "report": display_path(path),
         "component_count": len(components),
         "status_counts": dict(Counter(component["status"] for component in components)),
         "real_device_verified": source["real_device_verified"],
+        "wave_35_driver_blueprint": {
+            "wave": 35, "commit": "057fca8", "report": display_path(blueprint_path),
+            "blueprint": evidence.record(ROOT / "docs/m9-sagit-driver-blueprint-20h392.md",
+                                         "0f04ac62b08773c7817b7c7e4e30eb92d29c10c86b6cf7aab965b8630693c914", 26230),
+            "runner": evidence.record(ROOT / "tools/run-m9-reference-host-tests.py",
+                                      "e0b95ab9c2cba0414702dbbcbea9253515c497afd061c952a4a5ff300e4b4a49", 16990),
+            "host_tests_passed": blueprint["host_tests_passed"],
+        },
+        "wave_36_protocol_host_tests": {
+            "wave": 36, "commit": "cce12cc", "report": display_path(protocol_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-protocol-host-tests.py",
+                                      "afd25ca7cb8750b0e29dc3aa5674c29b89c186d4873b96672d90ad8ce7d68ffb", 7106),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-wled-host.cpp",
+                                "88af4cc08d2f26252b9d6a9cbce36d1e46ea76e3e994c9b3eb25c168f4fb8302", 9598),
+                evidence.record(ROOT / "tools/test-m9-adreno-fw-host.cpp",
+                                "f6d09b183010f914f69831615d8e7d1d6b0c3808ec82d465f4c1aedaa8ff6685", 10019),
+                evidence.record(ROOT / "tools/test-m9-adsp-apr-host.cpp",
+                                "9313d0f08a5d5bb2400c370ebf4cddd6b64effb1e4086ccab637daef242dc0c8", 8382),
+            ],
+            **protocol_counts,
+        },
+        "wave_37_startup_audio_rpm_host_tests": {
+            "wave": 37, "commit": "e2bc8fc", "report": display_path(startup_path),
+            "runner": evidence.record(ROOT / "tools/run-m9-startup-audio-rpm-tests.py",
+                                      "3ec69ca989ca13ea4e394b9c82d331161a1452fde8f6a46cb0a7025a36faf870", 10346),
+            "sources": [
+                evidence.record(ROOT / "tools/test-m9-adreno-startup-host.cpp",
+                                "56f2b5e4613986469b67a0c1973219895b67ee0b9f1d1e9538dd3a8477d9275c", 10365),
+                evidence.record(ROOT / "tools/test-m9-adsp-output-host.cpp",
+                                "0509875c87c6e1aad9f1c7aebb4ff9b2695726101bd8e0db1ed6f4d29b0bf42b", 12072),
+                evidence.record(ROOT / "tools/test-m9-rpm-handoff-host.cpp",
+                                "fd0cf1695bb49f96b81c1096f13a3e5c59af8f900f36f8305382e0e6acf6bd8a", 13394),
+            ],
+            **startup_counts,
+        },
+        "standalone_host_tests": {
+            "passed_count": protocol_counts["passed_count"] + startup_counts["passed_count"],
+            "total_count": protocol_counts["total_count"] + startup_counts["total_count"],
+        },
+        "real_device_verified_in_20h392": False,
+        "device_booted": False,
     }
 
 
@@ -589,7 +690,7 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 32,
+        "wave": 38,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,

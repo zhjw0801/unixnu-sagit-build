@@ -331,6 +331,14 @@
       "bytes": 8366,
       "sha256": "3b303ef6c9052e81898b499b532558dd461284dd66cfb240d9f5fbd4a425fadf"
     },
+    "docs/m9-sagit-driver-blueprint-20h392.md": {
+      "bytes": 26230,
+      "sha256": "0f04ac62b08773c7817b7c7e4e30eb92d29c10c86b6cf7aab965b8630693c914"
+    },
+    "docs/sagit-splash-region-9d400000.patch": {
+      "bytes": 497,
+      "sha256": "9d3d33da3153653069239475796d475a77e2c3fc90b47ffe05e6792e000b503d"
+    },
     "drivers/OriginalMobileFramebufferABI_20H392.h": {
       "bytes": 6615,
       "sha256": "c65b31337a504ee09317cd38952a37715b04250bcbaf75737d9a7879bb04a9de"
@@ -403,9 +411,25 @@
       "bytes": 8366,
       "sha256": "3b303ef6c9052e81898b499b532558dd461284dd66cfb240d9f5fbd4a425fadf"
     },
+    "reports/m9-sagit-driver-blueprint-20270101.json": {
+      "bytes": 17256,
+      "sha256": "5e2d5227048b50fb56e82f665352cbc35238019a36629a4c8f221bf1c545bb4d"
+    },
     "reports/m9-sagit-hardware-gaps-20270101.json": {
       "bytes": 18528,
       "sha256": "7444e40045daac3e95f1376a21bb80f2f056acb4d283e04dc5130a4aeb7b2957"
+    },
+    "reports/m9-sagit-protocol-host-tests-20270101.json": {
+      "bytes": 6709,
+      "sha256": "92e4e106a09e35de858b95d7ffe3ee8bccc6a44fb5025102baea56486e3bed28"
+    },
+    "reports/m9-sagit-startup-audio-rpm-host-tests-20270101.json": {
+      "bytes": 10165,
+      "sha256": "a3cb576d2976fd0f52f68006c24fecc082a82c0d993dc17089d610037aa842e2"
+    },
+    "reports/sagit-reserved-memory-audit-20270101.json": {
+      "bytes": 15862,
+      "sha256": "b71cd2a2f0a0868871cbb9070f56dc88a1396da59ca9ec9a3ff3927b21f8a3f4"
     },
     "tools/audit-20h392-fb-slot-prototypes.py": {
       "bytes": 30309,
@@ -415,9 +439,25 @@
       "bytes": 30828,
       "sha256": "299d9e3465511f9ab3079dd5500397ab42e14e219b3aec2b69cbaebb023e271a"
     },
+    "tools/audit-sagit-reserved-memory.py": {
+      "bytes": 12481,
+      "sha256": "2addbcf96425589fcbf805a7aa916b481f7363cfd7750b8dd3fb403860030fb3"
+    },
     "tools/run-m7b-apfs-reader-host-tests.py": {
       "bytes": 9004,
       "sha256": "05510f45b03f08f63c4ff4086ec594b5b769372ff8b7d619d47e458fde5fa2df"
+    },
+    "tools/run-m9-protocol-host-tests.py": {
+      "bytes": 7106,
+      "sha256": "afd25ca7cb8750b0e29dc3aa5674c29b89c186d4873b96672d90ad8ce7d68ffb"
+    },
+    "tools/run-m9-reference-host-tests.py": {
+      "bytes": 16990,
+      "sha256": "e0b95ab9c2cba0414702dbbcbea9253515c497afd061c952a4a5ff300e4b4a49"
+    },
+    "tools/run-m9-startup-audio-rpm-tests.py": {
+      "bytes": 10346,
+      "sha256": "3ec69ca989ca13ea4e394b9c82d331161a1452fde8f6a46cb0a7025a36faf870"
     },
     "tools/test-20h392-apfs-reader-host.cpp": {
       "bytes": 13027,
@@ -442,6 +482,34 @@
     "tools/test-20h392-m7d-triage.py": {
       "bytes": 9695,
       "sha256": "f402b258bc719b7f20daa20a3801d5fd29af27c49ec4266e383b33a69d73712d"
+    },
+    "tools/test-m9-adreno-fw-host.cpp": {
+      "bytes": 10019,
+      "sha256": "f6d09b183010f914f69831615d8e7d1d6b0c3808ec82d465f4c1aedaa8ff6685"
+    },
+    "tools/test-m9-adreno-startup-host.cpp": {
+      "bytes": 10365,
+      "sha256": "56f2b5e4613986469b67a0c1973219895b67ee0b9f1d1e9538dd3a8477d9275c"
+    },
+    "tools/test-m9-adsp-apr-host.cpp": {
+      "bytes": 8382,
+      "sha256": "9313d0f08a5d5bb2400c370ebf4cddd6b64effb1e4086ccab637daef242dc0c8"
+    },
+    "tools/test-m9-adsp-output-host.cpp": {
+      "bytes": 12072,
+      "sha256": "0509875c87c6e1aad9f1c7aebb4ff9b2695726101bd8e0db1ed6f4d29b0bf42b"
+    },
+    "tools/test-m9-rpm-handoff-host.cpp": {
+      "bytes": 13394,
+      "sha256": "fd0cf1695bb49f96b81c1096f13a3e5c59af8f900f36f8305382e0e6acf6bd8a"
+    },
+    "tools/test-m9-wled-host.cpp": {
+      "bytes": 9598,
+      "sha256": "88af4cc08d2f26252b9d6a9cbce36d1e46ea76e3e994c9b3eb25c168f4fb8302"
+    },
+    "tools/test-sagit-reserved-memory.py": {
+      "bytes": 6773,
+      "sha256": "6cbb6d32346cdfc10842ae6ad5a5f5b32c7a55682a988d78b6aef9ea8f51f1b3"
     },
     "tools/triage-20h392-m7d-services.py": {
       "bytes": 14876,
@@ -778,9 +846,15 @@
     "18": {
       "commit": "994cfe2",
       "component_count": 20,
+      "device_booted": false,
       "milestone": "M9",
       "real_device_verified": false,
+      "real_device_verified_in_20h392": false,
       "report": "reports/m9-sagit-hardware-gaps-20270101.json",
+      "standalone_host_tests": {
+        "passed_count": 118,
+        "total_count": 118
+      },
       "status_counts": {
         "hardware_platform_limited": 1,
         "missing_driver": 9,
@@ -788,11 +862,45 @@
         "planned_not_executed": 1,
         "qemu_verified_only": 2
       },
-      "wave": 23
+      "wave": 23,
+      "wave_35_driver_blueprint": {
+        "blueprint": "docs/m9-sagit-driver-blueprint-20h392.md",
+        "commit": "057fca8",
+        "host_tests_passed": true,
+        "report": "reports/m9-sagit-driver-blueprint-20270101.json",
+        "runner": "tools/run-m9-reference-host-tests.py",
+        "wave": 35
+      },
+      "wave_36_protocol_host_tests": {
+        "commit": "cce12cc",
+        "passed_count": 73,
+        "report": "reports/m9-sagit-protocol-host-tests-20270101.json",
+        "runner": "tools/run-m9-protocol-host-tests.py",
+        "sources": [
+          "tools/test-m9-wled-host.cpp",
+          "tools/test-m9-adreno-fw-host.cpp",
+          "tools/test-m9-adsp-apr-host.cpp"
+        ],
+        "total_count": 73,
+        "wave": 36
+      },
+      "wave_37_startup_audio_rpm_host_tests": {
+        "commit": "e2bc8fc",
+        "passed_count": 45,
+        "report": "reports/m9-sagit-startup-audio-rpm-host-tests-20270101.json",
+        "runner": "tools/run-m9-startup-audio-rpm-tests.py",
+        "sources": [
+          "tools/test-m9-adreno-startup-host.cpp",
+          "tools/test-m9-adsp-output-host.cpp",
+          "tools/test-m9-rpm-handoff-host.cpp"
+        ],
+        "total_count": 45,
+        "wave": 37
+      }
     },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "2383632",
+      "baseline_commit": "e2bc8fc",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -1114,9 +1222,38 @@
           "transport_image": "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/boot-sagit-m8-pre-smp8-wave3-quad-transport-test.pad64k.img",
           "valid_trust_caches": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/ValidTrustCaches.bin"
         }
+      },
+      "waves_33_34_splash_region": {
+        "audit": {
+          "commit": "3bdf485",
+          "report": "reports/sagit-reserved-memory-audit-20270101.json",
+          "scripts": [
+            "tools/audit-sagit-reserved-memory.py",
+            "tools/test-sagit-reserved-memory.py"
+          ],
+          "wave": 33
+        },
+        "dts": {
+          "base": "0x9d600000",
+          "end_exclusive": "0x9fa00000",
+          "size_bytes": 37748736
+        },
+        "dts_base_minus_real_bytes": 2097152,
+        "patch": {
+          "applied": false,
+          "commit": "c958e01",
+          "device_tested_with_fix": false,
+          "path": "docs/sagit-splash-region-9d400000.patch",
+          "wave": 34
+        },
+        "real": {
+          "base": "0x9d400000",
+          "end_exclusive": "0x9f800000",
+          "size_bytes": 37748736
+        }
       }
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 32
+  "wave": 38
 }
