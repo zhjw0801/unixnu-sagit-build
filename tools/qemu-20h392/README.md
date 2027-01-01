@@ -113,19 +113,31 @@ policy executes later, after authenticated volume selection.
 The `--prestage` option adds a freestanding EL1 verifier between the QEMU
 ELF entry and the original Wave 2 XNU. It embeds an RSA-3072 public modulus,
 checks a PKCS#1 v1.5 SHA-384 signature over a fixed owner manifest, and
-binds the final staged kernel region, boot arguments, device tree and
-TrustCache. The device tree is signed with a reserved 48-byte zero
+binds the final staged kernel region, boot arguments, device tree,
+RAMDisk address/size/contents and TrustCache. The device tree is signed
+with a reserved 48-byte zero
 `/chosen/boot-manifest-hash` slot. Only after every digest and range check
 passes does the verifier write SHA-384 of the complete signed manifest into
 that slot and branch to the original XNU entry.
 
-The QEMU host generates a fresh development key and builds the verifier
-for each run. The captured hashes identify that run. The temporary ELF,
-public key and signed envelope expire with the staging directory, so the
-report alone cannot reproduce the signature verification. The signed
-region excludes the RAM disk contents. The evidence covers consistency
-under the test host. Apple personalization, an independent trust anchor
-and authentication of a hardware boot remain unverified.
+Manifest format v2 (`SBMAN002`, body 360 bytes, total 744 bytes) also binds
+`boot_args_pa`, `ramdisk_pa` and `ramdisk_size`. The verifier rejects a
+TrustCache or RAMDisk that overlaps the kernel region, boot arguments or
+device tree (codes 30 and 31) before it hashes either region. The RAMDisk
+digest failure is code 28. The serial line prints the code in two-digit
+hexadecimal, so codes 28 and 31 appear as `1c` and `1f`.
+
+The owner key is persistent and lives outside the repository at
+`~/.config/mi6-owner-root/owner.pem` (override with `MI6_OWNER_ROOT_KEY`).
+Only the public modulus (`owner_root_modulus.hex`) and the expected
+pre-stage ELF digest (`owner_root.json`) are committed. The runner checks
+the private key's modulus and the freshly compiled verifier against both
+pins before it signs a manifest, so every run verifies with the same key
+and the same verifier bytes. The QEMU host, loader and emulated RAM remain part of the
+trusted computing base for this fixture. The pin proves stability of the
+owner verifier across runs, not that a hardware root of trust measured it.
+Apple personalization, an Apple-anchored trust chain and authentication of
+a hardware boot remain unverified.
 
 The [captured run](../../reports/m7-qemu-prestage-20h392.json) records
 `manifest_lookup.object_found = true`, reaches `_img4_interface_register`,
@@ -136,9 +148,13 @@ and `_vfs_mountroot`. It then stops at
 entries and the presence of a property. Root authentication and execution
 of the original launchd remain unverified.
 
-The host test checks exact input lengths and rejects trailing bytes. The
-QEMU negative test checks the serial rejection and refusal messages during
-a timeout. It does not measure the guest program counter.
+The host test checks exact input lengths, rejects trailing bytes, verifies
+the manifest magic/version and rejects signed manifests with zeroed
+`boot_args_pa`, `ramdisk_pa` or `ramdisk_size`. The QEMU negative test
+checks three serial rejection paths during a timeout: a tampered manifest
+signature (code 05), a tampered RAMDisk byte (code 28) and a re-signed
+manifest whose RAMDisk overlaps the TrustCache (code 31). It does not
+measure the guest program counter.
 
 ```sh
 python3 -B tools/test-20h392-prestage.py

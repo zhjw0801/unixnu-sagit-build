@@ -3,8 +3,9 @@
 
 #include <stdint.h>
 
-#define SBM_MAGIC "SBMAN001"
-#define SBM_BODY_BYTES 288u
+#define SBM_MAGIC "SBMAN002"
+#define SBM_VERSION 2u
+#define SBM_BODY_BYTES 360u
 #define SBM_SIGNATURE_BYTES 384u
 #define SBM_MANIFEST_BYTES (SBM_BODY_BYTES + SBM_SIGNATURE_BYTES)
 #define SBM_MODULUS_BYTES 384u
@@ -17,10 +18,14 @@ struct boot_manifest_info {
     uint64_t trust_size;
     uint64_t boot_args_size;
     uint64_t kernel_entry;
+    uint64_t boot_args_pa;
+    uint64_t ramdisk_pa;
+    uint64_t ramdisk_size;
     uint8_t kernel_sha384[SBM_SHA384_BYTES];
     uint8_t tree_sha384[SBM_SHA384_BYTES];
     uint8_t trust_sha384[SBM_SHA384_BYTES];
     uint8_t boot_args_sha384[SBM_SHA384_BYTES];
+    uint8_t ramdisk_sha384[SBM_SHA384_BYTES];
     uint8_t manifest_sha384[SBM_SHA384_BYTES];
 };
 

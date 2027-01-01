@@ -2,7 +2,7 @@
 
 This is a development trust domain, not an Apple IM4M or a personalization
 statement. The signed body binds the staged kernel region, boot arguments,
-device tree and TrustCache. The pre-stage embeds the matching RSA-3072 public
+device tree, RAMDisk and TrustCache. The pre-stage embeds the matching RSA-3072 public
 modulus and publishes SHA-384 of the complete signed envelope only after all
 checks pass.
 """
@@ -11,18 +11,24 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
+import os
 from pathlib import Path
 import struct
 
 
-BODY_BYTES = 288
+VERSION = 2
+BODY_BYTES = 360
 SIGNATURE_BYTES = 384
 MANIFEST_BYTES = BODY_BYTES + SIGNATURE_BYTES
 MODULUS_BYTES = 384
 BOOT_ARGS_BYTES = 0x480
-MAGIC = b"SBMAN001"
-BODY = struct.Struct("<8sIIIIQQQQQ48s48s48s48s32s")
+MAGIC = b"SBMAN002"
+BODY = struct.Struct("<8sIIIIQQQQQQQQ48s48s48s48s48s32s")
 assert BODY.size == BODY_BYTES
+OWNER_MODULUS_FILE = Path(__file__).with_name("owner_root_modulus.hex")
+OWNER_ROOT_PIN_FILE = Path(__file__).with_name("owner_root.json")
+DEFAULT_OWNER_KEY = Path.home() / ".config/mi6-owner-root/owner.pem"
 
 
 def _cryptography():
@@ -42,6 +48,34 @@ def generate_key():
     if len(modulus) != MODULUS_BYTES or not modulus[0] & 0x80 or not modulus[-1] & 1:
         raise RuntimeError("unexpected RSA-3072 modulus encoding")
     return private_key, modulus
+
+
+def pinned_owner_modulus() -> bytes:
+    modulus = bytes.fromhex(OWNER_MODULUS_FILE.read_text().strip())
+    if len(modulus) != MODULUS_BYTES or not modulus[0] & 0x80 or not modulus[-1] & 1:
+        raise RuntimeError("pinned owner modulus is not a valid RSA-3072 modulus")
+    return modulus
+
+
+def load_owner_root_pin() -> dict:
+    return json.loads(OWNER_ROOT_PIN_FILE.read_text())
+
+
+def load_owner_key(path=None):
+    """Load the persistent owner key and require it to match the pinned anchor."""
+    _, serialization, _, _ = _cryptography()
+    key_path = Path(path or os.environ.get("MI6_OWNER_ROOT_KEY") or DEFAULT_OWNER_KEY).expanduser()
+    if not key_path.is_file():
+        raise RuntimeError(
+            f"owner root key is missing at {key_path}; set MI6_OWNER_ROOT_KEY "
+            "to the off-image private key"
+        )
+    private_key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+    modulus = private_key.public_key().public_numbers().n.to_bytes(MODULUS_BYTES, "big")
+    pinned = pinned_owner_modulus()
+    if modulus != pinned:
+        raise RuntimeError("owner root key does not match tools/qemu-20h392/owner_root_modulus.hex")
+    return private_key, pinned
 
 
 def public_key_pem(private_key) -> bytes:
@@ -73,18 +107,23 @@ def build_manifest(
     tree_sha384: bytes,
     trust_sha384: bytes,
     boot_args_sha384: bytes,
+    ramdisk_sha384: bytes,
     kernel_size: int,
     tree_length: int,
     trust_size: int,
     kernel_entry: int,
+    boot_args_pa: int,
+    ramdisk_pa: int,
+    ramdisk_size: int,
     private_key,
 ) -> bytes:
-    digests = (kernel_sha384, tree_sha384, trust_sha384, boot_args_sha384)
+    digests = (kernel_sha384, tree_sha384, trust_sha384, boot_args_sha384, ramdisk_sha384)
     if any(len(item) != 48 for item in digests):
         raise ValueError("manifest digests must be SHA-384")
     body = BODY.pack(
-        MAGIC, 1, BODY_BYTES, 1, 1,
+        MAGIC, VERSION, BODY_BYTES, 1, 1,
         kernel_size, tree_length, trust_size, BOOT_ARGS_BYTES, kernel_entry,
+        boot_args_pa, ramdisk_pa, ramdisk_size,
         *digests, bytes(32),
     )
     hashes, _, padding, _ = _cryptography()
@@ -102,6 +141,8 @@ def manifest_summary(manifest: bytes, modulus: bytes) -> dict:
         "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
         "apple_personalization_claimed": False,
         "signature_algorithm": "RSA-3072 PKCS#1 v1.5 SHA-384",
+        "manifest_magic": MAGIC.decode("ascii"),
+        "manifest_version": VERSION,
         "public_key_modulus_sha256": hashlib.sha256(modulus).hexdigest(),
         "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
         "manifest_sha384": hashlib.sha384(manifest).hexdigest(),
@@ -111,10 +152,14 @@ def manifest_summary(manifest: bytes, modulus: bytes) -> dict:
         "trust_size": fields[7],
         "boot_args_size": fields[8],
         "kernel_entry": hex(fields[9]),
-        "kernel_sha384": fields[10].hex(),
-        "tree_sha384": fields[11].hex(),
-        "trust_sha384": fields[12].hex(),
-        "boot_args_sha384": fields[13].hex(),
+        "boot_args_pa": hex(fields[10]),
+        "ramdisk_pa": hex(fields[11]),
+        "ramdisk_size": fields[12],
+        "kernel_sha384": fields[13].hex(),
+        "tree_sha384": fields[14].hex(),
+        "trust_sha384": fields[15].hex(),
+        "boot_args_sha384": fields[16].hex(),
+        "ramdisk_sha384": fields[17].hex(),
     }
 
 

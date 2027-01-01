@@ -169,18 +169,17 @@ def compile_probe(unixnu, temp, args_pa, entry_pa, *, storage_test=False):
                     "-o", temp / "probe.elf"], check=True)
 
 
-def compile_prestage(unixnu, temp, args_pa, entry_pa, manifest_pa):
+def compile_prestage(unixnu, temp, manifest_pa):
     entry = unixnu / "scripts/qemu-entry"
     cc = ["clang", "-target", "aarch64-none-elf", "-c"]
     cflags = [
         "-std=c11", "-ffreestanding", "-fno-builtin", "-mgeneral-regs-only",
-        "-fno-stack-protector", "-O2", "-Wall", "-Wextra", "-Werror",
+        "-mstrict-align", "-fno-stack-protector", "-O2",
+        "-Wall", "-Wextra", "-Werror",
         "-I", str(HERE),
     ]
     subprocess.run([
         *cc, HERE / "prestage-entry.S", "-o", temp / "prestage-entry.o",
-        f"-DBOOT_ARGS_PA={args_pa:#x}",
-        f"-DKERNEL_ENTRY_PA={entry_pa:#x}",
         f"-DMANIFEST_PA={manifest_pa:#x}",
     ], check=True)
     for source, output in (
@@ -201,8 +200,16 @@ def compile_prestage(unixnu, temp, args_pa, entry_pa, manifest_pa):
 def prepare_prestage(unixnu, temp, kernel, tree, data, trust):
     """Stage, sign and compile the owner pre-stage for the final QEMU layout."""
     boot_manifest.add_manifest_placeholder(tree)
-    private_key, modulus = boot_manifest.generate_key()
+    private_key, modulus = boot_manifest.load_owner_key()
+    pin = boot_manifest.load_owner_root_pin()
+    check(hashlib.sha256(modulus).hexdigest() == pin["public_modulus_sha256"],
+          "owner modulus does not match the pinned owner root")
     boot_manifest.write_modulus_assembly(temp / "prestage_key.S", modulus)
+    # The verifier embeds only the pinned modulus and the fixed manifest
+    # address, so compile and pin it before the manifest is signed.
+    compile_prestage(unixnu, temp, MANIFEST_PA)
+    check(sha(temp / "probe.elf") == pin["prestage_elf_sha256"],
+          "pre-stage ELF does not match the pinned owner root")
     physical, args_pa, entry_pa = stage_memory(temp, kernel, tree, data, trust)
     kernel_size = args_pa - physical
     memory = (temp / "memory.bin").read_bytes()
@@ -210,22 +217,30 @@ def prepare_prestage(unixnu, temp, kernel, tree, data, trust):
     boot_args_bytes = memory[args_pa - physical:args_pa - physical + boot_manifest.BOOT_ARGS_BYTES]
     tree_bytes = tree.to_bytes()
     check(len(boot_args_bytes) == boot_manifest.BOOT_ARGS_BYTES, "short staged boot_args")
+    chosen, = tree.find_children("chosen")
+    memory_map, = chosen.find_children("memory-map")
+    ramdisk_property, = memory_map.find_props("RAMDisk")
+    ramdisk_pa, ramdisk_size = struct.unpack("<QQ", ramdisk_property.data)
+    check(ramdisk_size == len(data), "RAMDisk size differs from staged data")
     manifest = boot_manifest.build_manifest(
         kernel_sha384=hashlib.sha384(kernel_bytes).digest(),
         tree_sha384=hashlib.sha384(tree_bytes).digest(),
         trust_sha384=hashlib.sha384(trust).digest(),
         boot_args_sha384=hashlib.sha384(boot_args_bytes).digest(),
+        ramdisk_sha384=hashlib.sha384(data).digest(),
         kernel_size=kernel_size,
         tree_length=len(tree_bytes),
         trust_size=len(trust),
         kernel_entry=entry_pa,
+        boot_args_pa=args_pa,
+        ramdisk_pa=ramdisk_pa,
+        ramdisk_size=ramdisk_size,
         private_key=private_key,
     )
     manifest_hash = hashlib.sha384(manifest).digest()
     post_tree = boot_manifest.tree_with_manifest_hash(tree, manifest_hash).to_bytes()
     check(len(post_tree) == len(tree_bytes), "pre-stage changed device-tree length")
     (temp / "prestage-manifest.bin").write_bytes(manifest)
-    compile_prestage(unixnu, temp, args_pa, entry_pa, MANIFEST_PA)
     report = boot_manifest.manifest_summary(manifest, modulus)
     report.update({
         "prestage_elf_sha256": sha(temp / "probe.elf"),
@@ -605,7 +620,8 @@ def main():
             json.dump(result, stream, indent=2)
             stream.write("\n")
         print("XNU stopped at", result["stop"], result.get("panic", {}))
-    except (KeyError, ValueError, OSError, subprocess.SubprocessError, struct.error) as error:
+    except (KeyError, ValueError, OSError, RuntimeError,
+            subprocess.SubprocessError, struct.error) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
     return 3
 

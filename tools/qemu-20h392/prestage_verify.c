@@ -397,13 +397,13 @@ int boot_manifest_verify(const uint8_t *manifest, uint64_t length,
     if (!equal_bytes(manifest, (const uint8_t *)SBM_MAGIC, 8)) {
         return 2;
     }
-    if (rd32le(manifest + 8) != 1 ||
+    if (rd32le(manifest + 8) != SBM_VERSION ||
         rd32le(manifest + 12) != SBM_BODY_BYTES ||
         rd32le(manifest + 16) != 1 ||
         rd32le(manifest + 20) != 1) {
         return 3;
     }
-    for (unsigned i = 256; i < SBM_BODY_BYTES; ++i) {
+    for (unsigned i = 328; i < SBM_BODY_BYTES; ++i) {
         if (manifest[i] != 0) {
             return 4;
         }
@@ -419,14 +419,19 @@ int boot_manifest_verify(const uint8_t *manifest, uint64_t length,
     info->trust_size = rd64le(manifest + 40);
     info->boot_args_size = rd64le(manifest + 48);
     info->kernel_entry = rd64le(manifest + 56);
+    info->boot_args_pa = rd64le(manifest + 64);
+    info->ramdisk_pa = rd64le(manifest + 72);
+    info->ramdisk_size = rd64le(manifest + 80);
     if (!info->kernel_size || !info->tree_length || !info->trust_size ||
-        info->boot_args_size != SBM_BOOT_ARGS_BYTES) {
+        info->boot_args_size != SBM_BOOT_ARGS_BYTES ||
+        !info->boot_args_pa || !info->ramdisk_pa || !info->ramdisk_size) {
         return 6;
     }
-    copy_bytes(info->kernel_sha384, manifest + 64, 48);
-    copy_bytes(info->tree_sha384, manifest + 112, 48);
-    copy_bytes(info->trust_sha384, manifest + 160, 48);
-    copy_bytes(info->boot_args_sha384, manifest + 208, 48);
+    copy_bytes(info->kernel_sha384, manifest + 88, 48);
+    copy_bytes(info->tree_sha384, manifest + 136, 48);
+    copy_bytes(info->trust_sha384, manifest + 184, 48);
+    copy_bytes(info->boot_args_sha384, manifest + 232, 48);
+    copy_bytes(info->ramdisk_sha384, manifest + 280, 48);
     sha384_hash(manifest, SBM_MANIFEST_BYTES, info->manifest_sha384);
     return 0;
 }

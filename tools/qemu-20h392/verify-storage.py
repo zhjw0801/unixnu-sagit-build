@@ -394,7 +394,8 @@ def main():
             json.dump(report, stream, indent=2)
             stream.write("\n")
         print(report["stop"], report.get("panic", ""))
-    except (KeyError, ValueError, OSError, subprocess.SubprocessError, struct.error) as error:
+    except (KeyError, ValueError, OSError, RuntimeError,
+            subprocess.SubprocessError, struct.error) as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
     return 3 if args.target == "wave2" else 0
 

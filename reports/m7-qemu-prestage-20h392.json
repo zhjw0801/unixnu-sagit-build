@@ -96,14 +96,14 @@
       "lr": "0xfffffff007a09bac"
     },
     {
-      "name": "_IOKitBSDInit",
-      "pc": "0xfffffff00792c178",
-      "lr": "0xfffffff0076b8268"
-    },
-    {
       "name": "_native_virtio_read_checkpoint",
       "pc": "0xfffffff0079f3800",
       "lr": "0xfffffff0079f43ec"
+    },
+    {
+      "name": "_IOKitBSDInit",
+      "pc": "0xfffffff00792c178",
+      "lr": "0xfffffff0076b8268"
     },
     {
       "name": "_vfs_mountroot",
@@ -121,7 +121,7 @@
     "address": "0xfffffff008421000",
     "physical_address": "0x48821000",
     "length": 17712,
-    "sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538",
+    "sha256": "59a98a8cb3f171360f2cca4876e2bc9cff16a6629f85faed6bc4dd49c0a3d555",
     "entry_matches_generated": false,
     "entry_matches_expected": true,
     "secure_dt_init": {
@@ -129,7 +129,7 @@
       "matches_entry": true,
       "address": "0xfffffff008421000",
       "length": 17712,
-      "sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538"
+      "sha256": "59a98a8cb3f171360f2cca4876e2bc9cff16a6629f85faed6bc4dd49c0a3d555"
     },
     "boot_manifest_hash": {
       "present": true,
@@ -143,13 +143,13 @@
       "sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
       "matches_staged": true
     },
-    "pre_handoff_sha256": "1b602f4d1200907659f40caa18fe1761155adc12b5fb98f283053d9677361a12",
-    "post_handoff_sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538",
+    "pre_handoff_sha256": "bfcc90d06bb2da5aeb4a643ee98cab93cce2709f511376262de755aef62d5531",
+    "post_handoff_sha256": "59a98a8cb3f171360f2cca4876e2bc9cff16a6629f85faed6bc4dd49c0a3d555",
     "prestage_manifest": {
       "address": "0x43000000",
-      "length": 672,
+      "length": 744,
       "guest_matches_staged": true,
-      "manifest_sha384": "d029ea6b61298ebd5744d405eb0f6a24e28bbbf29a78db4f3cbf092d3e0c671895ba08070f8c026d3c01734e4e3be4d3",
+      "manifest_sha384": "2493701574db277e05027c835d19b4f1d0502cfba9c142aaa9c7d34b44d228c2efbd6382baaeb4e463eddaaffbd2e598",
       "boot_property_matches_manifest": true
     }
   },
@@ -179,28 +179,34 @@
     "ENTRY-PROBE: MMFR0=0x0000022200101122",
     "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
     "ENTRY-PROBE: entering pre-stage",
-    "PRESTAGE: accepted manifest d029ea6b61298ebd"
+    "PRESTAGE: accepted manifest 2493701574db277e"
   ],
   "prestage": {
     "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
     "apple_personalization_claimed": false,
     "signature_algorithm": "RSA-3072 PKCS#1 v1.5 SHA-384",
-    "public_key_modulus_sha256": "fe97ece2e87085aaaae8a972c564e0744cbf70211638b68af00a237ad02f0545",
-    "manifest_sha256": "3fe6f274767bb1279de27cc0d0ceb955494c5ca7d39e3ead8c502c5ba2e8ce3b",
-    "manifest_sha384": "d029ea6b61298ebd5744d405eb0f6a24e28bbbf29a78db4f3cbf092d3e0c671895ba08070f8c026d3c01734e4e3be4d3",
-    "manifest_size": 672,
+    "manifest_magic": "SBMAN002",
+    "manifest_version": 2,
+    "public_key_modulus_sha256": "de20c76073c400d090cc12cfe253e129518a0923819c2def4d9c512618d69b23",
+    "manifest_sha256": "dc272c18506ec4f86074da05965f496492d6c07eeb436b22b83563126bb59855",
+    "manifest_sha384": "2493701574db277e05027c835d19b4f1d0502cfba9c142aaa9c7d34b44d228c2efbd6382baaeb4e463eddaaffbd2e598",
+    "manifest_size": 744,
     "kernel_size": 73842688,
     "tree_length": 17712,
     "trust_size": 68368,
     "boot_args_size": 1152,
     "kernel_entry": "0x47807488",
+    "boot_args_pa": "0x48820000",
+    "ramdisk_pa": "0x48826000",
+    "ramdisk_size": 33554432,
     "kernel_sha384": "7fdd98621f8bfae3a39bcbd3a7f17a64822bb163f413bcd898642de554bf8d39cab4c8dfbb60f89ebc7cd3a4f294f621",
-    "tree_sha384": "b5d7aa8e59cce768f7676ebd2ecef1b25239db76e4369de034b9e5daa0d363f0ac64fe3a39083a4a212be3ca7bbf7b7d",
+    "tree_sha384": "260729c6183c1517d3c1d7e19921af0eb104c6f84ee2db45f8ae5e68310533209a4bf5b647005cda65df6a211dd367ad",
     "trust_sha384": "fb7b9afe5fc8cd21c7d1db33d2ce8832b465ccf45fd07998769c7ee689f450b485c474e5a1390750200c4b29851728dd",
     "boot_args_sha384": "d18c33d3a6f36a105c4a031e6781c0cd5a91ed4b33f723014211fa39e866a9b10ad0df226bdbad7af1751a39e4d8c762",
-    "prestage_elf_sha256": "3fe907d5403de41d840319792ab67d2bcb3f8e1b156f55a8ed1e272127686a6b",
-    "pre_handoff_tree_sha256": "1b602f4d1200907659f40caa18fe1761155adc12b5fb98f283053d9677361a12",
-    "post_handoff_tree_sha256": "e59f3edf40ba1cc4ae6032267f73de0d4e76e38713e4f70b1938f5e7934cd538",
+    "ramdisk_sha384": "c06b9905cbea677949efad69fce8ce7c3ac3d74a63915a3feb1c3b7625a5133764701ed45319da1914c9c674ef1790d1",
+    "prestage_elf_sha256": "cd682da310fa44e35984cd785997c178421ea0acb7b6eac77393de32435f7d0c",
+    "pre_handoff_tree_sha256": "bfcc90d06bb2da5aeb4a643ee98cab93cce2709f511376262de755aef62d5531",
+    "post_handoff_tree_sha256": "59a98a8cb3f171360f2cca4876e2bc9cff16a6629f85faed6bc4dd49c0a3d555",
     "boot_manifest_property": {
       "length": 48,
       "replaced_after_verification": true

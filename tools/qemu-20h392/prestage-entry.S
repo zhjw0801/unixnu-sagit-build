@@ -29,15 +29,14 @@ _start:
   bl probe_volumes
   cbnz w0, volume_failed
 
-  ldr x0, =BOOT_ARGS_PA
-  ldr x1, =MANIFEST_PA
-  ldr x2, =KERNEL_ENTRY_PA
+  ldr x0, =MANIFEST_PA
   bl prestage_main
   cbnz w0, pre_stage_failed
   dsb sy
   isb
-  ldr x0, =BOOT_ARGS_PA
-  ldr x1, =KERNEL_ENTRY_PA
+  ldr x8, =prestage_result
+  ldr x0, [x8]
+  ldr x1, [x8, #8]
   br x1
 
 volume_failed:

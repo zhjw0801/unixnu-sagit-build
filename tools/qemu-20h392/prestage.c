@@ -11,6 +11,13 @@ extern const uint8_t prestage_modulus[384];
 
 #define UART0 ((volatile uint32_t *)0x09000000u)
 
+struct prestage_result {
+    uint64_t boot_args_pa;
+    uint64_t kernel_entry;
+};
+
+struct prestage_result prestage_result;
+
 static uint16_t rd16le(const uint8_t *p)
 {
     return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
@@ -57,6 +64,18 @@ static int same_bytes(const uint8_t *a, const uint8_t *b, uint64_t n)
         diff |= a[i] ^ b[i];
     }
     return diff == 0;
+}
+
+static int ranges_overlap(uint64_t a, uint64_t a_size,
+                          uint64_t b, uint64_t b_size)
+{
+    if (!a_size || !b_size) {
+        return 0;
+    }
+    if (a > ~(uint64_t)0 - a_size || b > ~(uint64_t)0 - b_size) {
+        return 1;
+    }
+    return a < b + b_size && b < a + a_size;
 }
 
 static void copy_bytes(uint8_t *dst, const uint8_t *src, uint64_t n)
@@ -246,9 +265,9 @@ static int find_child_unique(const uint8_t *base, uint64_t size,
     return 1;
 }
 
-static int verify_and_publish(uint64_t args_pa, uint64_t kernel_entry_pa,
-                              const struct boot_manifest_info *info)
+static int verify_and_publish(const struct boot_manifest_info *info)
 {
+    uint64_t args_pa = info->boot_args_pa;
     const uint8_t *args = (const uint8_t *)(uintptr_t)args_pa;
     if (rd16le(args) != 2 || rd16le(args + 2) != 2) {
         return 10;
@@ -285,7 +304,7 @@ static int verify_and_publish(uint64_t args_pa, uint64_t kernel_entry_pa,
         tree_length > top - tree_pa) {
         return 17;
     }
-    if (info->kernel_entry != kernel_entry_pa) {
+    if (info->kernel_entry < phys_base || info->kernel_entry >= args_pa) {
         return 18;
     }
 
@@ -308,6 +327,7 @@ static int verify_and_publish(uint64_t args_pa, uint64_t kernel_entry_pa,
     uint64_t chosen_at, memory_map_at;
     uint32_t manifest_at, manifest_length;
     uint32_t trust_at, trust_length;
+    uint32_t ramdisk_at, ramdisk_length;
     if (!node_view(tree, tree_length, 0, &root) ||
         !find_child_unique(tree, tree_length, &root, "chosen", &chosen_at) ||
         !node_view(tree, tree_length, chosen_at, &chosen) ||
@@ -327,7 +347,10 @@ static int verify_and_publish(uint64_t args_pa, uint64_t kernel_entry_pa,
         !node_view(tree, tree_length, memory_map_at, &memory_map) ||
         !find_property_unique(tree, tree_length, &memory_map,
                               "TrustCache", &trust_at, &trust_length) ||
-        trust_length != 16) {
+        trust_length != 16 ||
+        !find_property_unique(tree, tree_length, &memory_map,
+                              "RAMDisk", &ramdisk_at, &ramdisk_length) ||
+        ramdisk_length != 16) {
         return 24;
     }
     uint64_t trust_address = rd64le(tree + trust_at);
@@ -337,10 +360,40 @@ static int verify_and_publish(uint64_t args_pa, uint64_t kernel_entry_pa,
         trust_size > top - trust_address) {
         return 25;
     }
+    if (ranges_overlap(trust_address, trust_size,
+                       phys_base, args_pa - phys_base) ||
+        ranges_overlap(trust_address, trust_size,
+                       args_pa, SBM_BOOT_ARGS_BYTES) ||
+        ranges_overlap(trust_address, trust_size, tree_pa, tree_length)) {
+        return 30;
+    }
     sha384_hash((const uint8_t *)(uintptr_t)trust_address,
                 trust_size, digest);
     if (!same_bytes(digest, info->trust_sha384, 48)) {
         return 26;
+    }
+    uint64_t ramdisk_address = rd64le(tree + ramdisk_at);
+    uint64_t ramdisk_size = rd64le(tree + ramdisk_at + 8);
+    if (ramdisk_address != info->ramdisk_pa ||
+        ramdisk_size != info->ramdisk_size ||
+        ramdisk_address < phys_base || ramdisk_address > top ||
+        ramdisk_size > top - ramdisk_address) {
+        return 27;
+    }
+    if (ranges_overlap(ramdisk_address, ramdisk_size,
+                       phys_base, args_pa - phys_base) ||
+        ranges_overlap(ramdisk_address, ramdisk_size,
+                       args_pa, SBM_BOOT_ARGS_BYTES) ||
+        ranges_overlap(ramdisk_address, ramdisk_size,
+                       tree_pa, tree_length) ||
+        ranges_overlap(ramdisk_address, ramdisk_size,
+                       trust_address, trust_size)) {
+        return 31;
+    }
+    sha384_hash((const uint8_t *)(uintptr_t)ramdisk_address,
+                ramdisk_size, digest);
+    if (!same_bytes(digest, info->ramdisk_sha384, 48)) {
+        return 28;
     }
 
     uint8_t *slot = (uint8_t *)(uintptr_t)(tree_pa + manifest_at);
@@ -348,13 +401,12 @@ static int verify_and_publish(uint64_t args_pa, uint64_t kernel_entry_pa,
     __asm__ volatile("dsb sy" ::: "memory");
     __asm__ volatile("isb");
     if (!same_bytes(slot, info->manifest_sha384, 48)) {
-        return 27;
+        return 29;
     }
     return 0;
 }
 
-int prestage_main(uint64_t args_pa, uint64_t manifest_pa,
-                  uint64_t kernel_entry_pa)
+int prestage_main(uint64_t manifest_pa)
 {
     struct boot_manifest_info info;
     const uint8_t *manifest = (const uint8_t *)(uintptr_t)manifest_pa;
@@ -366,13 +418,15 @@ int prestage_main(uint64_t args_pa, uint64_t manifest_pa,
         uart_puts("\r\n");
         return result;
     }
-    result = verify_and_publish(args_pa, kernel_entry_pa, &info);
+    result = verify_and_publish(&info);
     if (result) {
         uart_puts("PRESTAGE: staged memory rejected code ");
         uart_hex((uint64_t)result, 2);
         uart_puts("\r\n");
         return result;
     }
+    prestage_result.boot_args_pa = info.boot_args_pa;
+    prestage_result.kernel_entry = info.kernel_entry;
     uart_puts("PRESTAGE: accepted manifest ");
     for (unsigned i = 0; i < 8; ++i) {
         uart_hex(info.manifest_sha384[i], 2);
