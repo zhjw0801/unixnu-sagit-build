@@ -5,10 +5,10 @@ Clean-room pure-stdlib helper matching unixnu-src/scripts/unixnu/devicetree.py:3
 - Property name: "darwinboot-memory-size" (under /chosen)
 - Encoding: uint64 little-endian ("<Q", 8 bytes)
 - Alignment: 2 MiB (0x200000) steps
-- Phase 2B-1 safety cap: [0x10000000, 0x3c000000] (256 MiB .. 960 MiB) so the
-  single contiguous low-RAM window (~0x43404000 .. 0x83300000) never spills
-  past PcdFdtStoreAddress (0x83300000) into high RAM (>= 0xe0600000), keeping
-  0056 DWC3 DMA strictly below 0x80000000.
+- Default Phase 2B-1 bounds: [0x10000000, 0x3c000000] (256 MiB .. 960 MiB),
+  sized for the low-RAM bank. 0056 checks the actual DWC3 DMA placement.
+- Explicit --allow-high-ram permits larger sizes through 0x80000000 (2 GiB)
+  for offline use only.
 """
 
 from __future__ import annotations
@@ -20,14 +20,15 @@ import struct
 import sys
 
 LOW_RAM_MIN = 0x10000000   # 256 MiB (DarwinBoot default)
-LOW_RAM_MAX = 0x3C000000   # 960 MiB (safe ceiling below 0x80000000 / 0x83300000)
+LOW_RAM_MAX = 0x3C000000   # 960 MiB (default low-RAM size ceiling)
+HIGH_RAM_MAX = 0x80000000  # 2 GiB (offline opt-in size ceiling)
 ALIGN_STEP = 0x200000      # 2 MiB (devicetree.py & DarwinBoot AdtNode requirement)
 PROP_NAME = "darwinboot-memory-size"
 PROP_FLAG_BIT = 0x80000000 # ADT length high bit (template/substitution flag)
 
 
 class AdtError(ValueError):
-    """Raised when an ADT binary is malformed or violates Phase 2B-1 constraints."""
+    """Raised when an ADT binary is malformed or violates the size constraints."""
 
 
 @dataclass
@@ -121,15 +122,20 @@ def serialize_adt(root: AdtNode) -> bytes:
     return bytes(out)
 
 
-def validate_owned_memory_size(raw: str) -> int:
+def validate_owned_memory_size(raw: str, *, allow_high_ram: bool = False) -> int:
     try:
         size = int(raw, 0)
     except ValueError as exc:
         raise AdtError(f"Invalid owned memory size {raw!r}: expected integer/hex") from exc
-    if size < LOW_RAM_MIN or size > LOW_RAM_MAX:
+    if size < LOW_RAM_MIN or (size > LOW_RAM_MAX and not allow_high_ram):
         raise AdtError(
             f"owned-memory-size 0x{size:x} outside Phase 2B-1 safe low-RAM bounds "
             f"[0x{LOW_RAM_MIN:x}, 0x{LOW_RAM_MAX:x}] (must not spill past 0x80000000 / 0x83300000)"
+        )
+    if size > HIGH_RAM_MAX:
+        raise AdtError(
+            f"owned-memory-size 0x{size:x} outside offline opt-in bounds "
+            f"(maximum 0x{HIGH_RAM_MAX:x})"
         )
     if size % ALIGN_STEP != 0:
         raise AdtError(
@@ -201,18 +207,35 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, help="Input ADT path")
     parser.add_argument("--output", type=Path, help="Output ADT path (defaults to --input when mutating)")
-    parser.add_argument("--owned-memory-size", metavar="HEX", help="Target /chosen/darwinboot-memory-size (0x10000000..0x3c000000, 2 MiB aligned)")
-    parser.add_argument("--validate-size", metavar="HEX", help="Validate HEX size against Phase 2B-1 bounds and print canonical 0x... value")
+    parser.add_argument("--owned-memory-size", metavar="HEX",
+                        help="Target /chosen/darwinboot-memory-size (2 MiB aligned)")
+    parser.add_argument("--validate-size", metavar="HEX", help="Validate HEX size and print canonical 0x... value")
+    parser.add_argument("--allow-high-ram", action="store_true",
+                        help="Offline only: allow 2 MiB-aligned sizes above 0x3c000000 through 0x80000000")
     parser.add_argument("--inspect", action="store_true", help="Print current /chosen memory properties")
     parser.add_argument("--rebuild-against", type=Path,
                         help="Offline comparison only: replay the original candidate's random input")
-    args = parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else argv
+    args = parser.parse_args(arguments)
+    if args.allow_high_ram and "--allow-high-ram" not in arguments:
+        parser.error("high RAM opt-in requires the full --allow-high-ram flag")
+
+    def validate_cli_size(raw: str) -> int:
+        size = validate_owned_memory_size(raw, allow_high_ram=args.allow_high_ram)
+        if size > LOW_RAM_MAX:
+            print(
+                f"warning: high RAM size 0x{size:x} is for offline use only; "
+                "do not boot on hardware until DWC3 low-address DMA is decoupled "
+                "from high kernel RAM and EDK2 provides a verified hole-free RAM window.",
+                file=sys.stderr,
+            )
+        return size
 
     try:
         if args.rebuild_against and args.owned_memory_size is None:
             raise AdtError("--rebuild-against requires --owned-memory-size")
         if args.validate_size is not None:
-            size = validate_owned_memory_size(args.validate_size)
+            size = validate_cli_size(args.validate_size)
             print(f"0x{size:x}")
             return 0
         if args.input is None:
@@ -232,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.owned_memory_size is not None:
-            size = validate_owned_memory_size(args.owned_memory_size)
+            size = validate_cli_size(args.owned_memory_size)
             set_owned_memory_size(root, size)
             if args.rebuild_against:
                 match_rebuild_input(root, args.rebuild_against.read_bytes())
