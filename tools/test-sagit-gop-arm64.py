@@ -1133,6 +1133,95 @@ class UnifiedM8PreQemuTests(unittest.TestCase):
         ))
 
 
+class QuadM8PreQemuTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = BUILD["ROOT"]
+        cls.raw = (cls.root / "reports/m8-pre-20h392-quad-qemu.json").read_bytes()
+        cls.report = json.loads(cls.raw)
+        cls.result = cls.report["result"]
+
+    def test_authenticated_27_component_boot_and_clean_checkpoint(self):
+        report = self.report
+        self.assertEqual(report["status"], "passed", report["validation_failures"])
+        self.assertEqual(report["validation_failures"], [])
+        self.assertEqual(report["emulator"], "QEMU emulator version 9.2.4")
+        self.assertIs(report["qemu_tcg_tested"], True)
+        self.assertIsNone(report["panic"])
+        for field in ("serial_panic_seen", "device_booted", "owner_root_used", "apple_auth_override_used"):
+            self.assertIs(report[field], False, field)
+        pin = json.loads((self.root / "tools/qemu-20h392/owner_root.json").read_bytes())
+        self.assertEqual(report["prestage"], {
+            "verified": True, "handoff_el": 1, "cntfrq_hz": 1000000000,
+            "manifest_magic": "SBMAN002", "manifest_version": 2,
+            "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
+            "signature_algorithm": pin["signature_algorithm"],
+            "public_key_modulus_sha256": pin["public_modulus_sha256"],
+            "prestage_elf_sha256": pin["prestage_elf_sha256"],
+            "apple_personalization_claimed": False,
+        })
+        profile = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(report["components"], sorted(profile["components"]))
+        self.assertEqual(report["component_count"], 27)
+        self.assertEqual(report["early_security_initializers"], WAVE3["EARLY_INIT"])
+        self.assertEqual(report["undefined_symbol_counts"], {"kernel.native": 0, "kernel.macho": 0})
+        checkpoints = report["checkpoints"]
+        self.assertLessEqual(checkpoints.count("_vfs_mountroot"), 1)
+        self.assertEqual(checkpoints[-1], "_sagit_m8_pre_quad_checkpoint")
+        self.assertEqual([name for name in checkpoints if name != "_vfs_mountroot"], [
+            "_StartIOKitMatching", "_IOKitBSDInit", "IOMobileFramebuffer::C2",
+            "IOMobileFramebufferUserClient::start", "IOMobileFramebufferUserClient::externalMethod",
+            "IOMobileFramebufferUserClient::stop", "__ZN19IOMobileFramebufferD2Ev",
+            "_sagit_m8_pre_quad_checkpoint",
+        ])
+
+    def test_stock_clients_buttons_and_teardown(self):
+        unified = json.loads((self.root / "reports/m8-pre-20h392-unified-qemu.json").read_bytes())
+        for key, expected in unified["result"].items():
+            if key not in ("magic", "metaclasses"):
+                self.assertEqual(self.result[key], expected, key)
+        metas = self.result["metaclasses"]
+        self.assertEqual(metas.keys(), unified["result"]["metaclasses"].keys())
+        self.assertEqual(len(set(metas.values())), 7)
+        for pointer in metas.values():
+            self.assertRegex(pointer, r"\A0xfffffff0[0-9a-f]{8}\Z")
+        self.assertEqual(metas["IOMobileFramebuffer"], "0xfffffff006a41358")
+        for field in ("surf_registry_coexisted", "surf_uc_terminated", "surf_registry_cleaned",
+                      "fb_uc_terminated", "btn_device_registry_cleaned"):
+            self.assertEqual(self.result[field], 1, field)
+
+    def test_touch_registry_isolation_and_queue_delivery(self):
+        expected = {
+            "coexisted_all_four": 1, "hid_services_distinct": 1, "btn_registry_matched": 1,
+            "touch_begin_rc": "0x00000000", "touch_digitizer_ready": 1, "touch_interface_found": 1,
+            "touch_service_started": 1, "touch_provider_match": 1, "touch_registry_matched": 1,
+            "touch_wrong_usage_rejected": 1, "touch_client_opened": 1, "touch_client_closed": 1,
+            "touch_submit_rc": "0x00000000", "touch_frames_submitted": 5,
+            "touch_events_received": 4, "touch_events_enqueued": 4, "touch_payload_bytes_ok": 4,
+            "touch_event_types": [11, 11, 11, 11], "touch_child_counts": [2, 2, 2, 1],
+            "touch_active_flags": [1, 1, 1, 0], "touch_registry_cleaned": 1,
+            "touch_digitizer_stopped": 1, "touch_device_registry_cleaned": 1,
+            "touch_interface_registry_cleaned": 1,
+        }
+        self.assertEqual({field: self.result[field] for field in expected}, expected)
+
+    def test_packed_result_and_source_provenance(self):
+        runner = runpy.run_path(str(self.root / "tools/run-m8-pre-quad-qemu.py"))
+        packet = struct.Struct("<5I7Q64I16H16H16B4B4B4B")
+        raw_result = bytes.fromhex(self.report["result_hex"])
+        self.assertEqual(self.raw, BUILD["report_bytes"](self.report))
+        self.assertEqual(len(raw_result), 424)
+        self.assertEqual(packet.unpack(raw_result)[-12:], (11, 11, 11, 11, 2, 2, 2, 1, 1, 1, 1, 0))
+        self.assertEqual(runner["decode_result"](raw_result), self.result)
+        self.assertEqual(runner["encode_result"](self.result), raw_result)
+        self.assertEqual(runner["result_failures"](self.result, raw_result), [])
+        bad = {**self.result, "touch_child_counts": [2, 2, 1, 1]}
+        self.assertTrue(runner["result_failures"](bad, runner["encode_result"](bad)))
+        self.assertEqual(self.report["source_sha256"], runner["source_hashes"]())
+        self.assertEqual(self.report["digitizer_symbol_provider"], "libSagitIOHID.a(SagitDigitizer.o)")
+        self.assertEqual(self.report["iohid_source_revision"], "2365347f5147a1e2a46de21acd08d27fe0906e85")
+
+
 class Wave3UnifiedEnvelopeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
