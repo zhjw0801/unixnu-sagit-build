@@ -1,0 +1,76 @@
+{
+  "archives_in_link_map": {
+    "libHfsSource.a": true,
+    "libRamBlock.a": true,
+    "libSagitHIDParser.a": true,
+    "libSagitIOHID.a": true,
+    "libSagitStorageBindings.a": true,
+    "libSourceStorage.a": false
+  },
+  "authorization_qualified": false,
+  "bootable": false,
+  "build_config": {
+    "armcpu_gic": true,
+    "dwc3_dma64_patch": true,
+    "owned_memory_size": "0x38000000",
+    "sagit_source_iohid": true,
+    "smp_cpus": 8
+  },
+  "candidate_sha256": "0fbfc881578f9050f4b6cdacdb71d40031bb5c32dc450e943fae521cf53cec17",
+  "component_count": 17,
+  "components": [
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.kec.Libm",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.AppleMatch",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.sandbox"
+  ],
+  "device_tested": false,
+  "dma64_boot_arg_marker_in_native": true,
+  "duplicate_storage_class_check": {
+    "binding_got_references": {
+      "object": "libSagitStorageBindings.a(original-bindings.o)",
+      "object_index": 1007,
+      "symbols": [
+        "__ZN20IOBlockStorageDevice10gMetaClassE.got",
+        "__ZTV20IOBlockStorageDevice.got"
+      ]
+    },
+    "dups_in_kernel": 0
+  },
+  "early_security_initializers": {
+    "com.apple.driver.AppleMobileFileIntegrity": "0xfffffff0046f8320"
+  },
+  "kernel_macho_bytes": 47960064,
+  "kernel_stripped_bytes": 40476672,
+  "kernel_stripped_lzma_bytes": 5104208,
+  "kernel_stripped_sha256": "f713f24bf1cf1765c56571855b6ca2660c59b9e3953ca76142bedadd3f978745",
+  "kernelcache_sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71",
+  "native_bytes": 19500008,
+  "native_sha256": "c2cdddae59c39ff6b158bb35c36e3e3ca46b5fa86b5d90a199eba6178dc5c606",
+  "plan_sha256": "7c376ca3e12aa5abdb9000863153aa938430841c747913e49c18a12b6841cbdc",
+  "ramdisk_limit_bytes": 37748736,
+  "runtime_qualified": false,
+  "status": "static-prelink-complete",
+  "storage_glue_byte_identical": true,
+  "storage_glue_original_bindings_sha256": "d549d065ad136176c1cfc5b2868a9beb91c1fcd8870ee1a859085e5d6760b390",
+  "symbols": {
+    "_load_static_trust_cache": true,
+    "_sagit_dwc3_console_start": true,
+    "_sagit_gic_diag_snapshot": true,
+    "_trust_cache_runtime_init": true
+  },
+  "within_ramdisk_limit": true
+}

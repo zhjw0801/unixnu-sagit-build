@@ -109,10 +109,13 @@ def link_native(tree: Path, record: Path, startup: Path, bindings: Path, output:
     for name in ("libSourceStorage.a", "libRamBlock.a", "libSagitIOHID.a", "libSagitHIDParser.a"):
         need(names.count(name) == 1, f"original link must contain one {name}")
     maps = [i for i, item in enumerate(archives) if item.startswith("-Wl,-map,")]
-    need(len(maps) == 1, "original link must contain one -map")
+    need(len(maps) <= 1, "original link must contain at most one -map")
     archives[names.index("libSourceStorage.a")] = f"-Wl,-force_load,{bindings}"
     map_path = output.parent / "kernel-link.map"
-    archives[maps[0]] = f"-Wl,-map,{map_path}"
+    if maps:
+        archives[maps[0]] = f"-Wl,-map,{map_path}"
+    else:
+        archives.append(f"-Wl,-map,{map_path}")
     names = [archive_name(item) for item in archives]
     need(names.count("libSourceStorage.a") == 0 and names.count("libSagitStorageBindings.a") == 1,
          "libSourceStorage.a replacement is not exact")
