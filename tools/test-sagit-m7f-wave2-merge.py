@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the M7f Wave 2 static merge report and offline relink behavior."""
+"""Check the M7f Wave 2 and Wave 3 reports and Wave 2 offline relink behavior."""
 
 import hashlib
 import importlib.util
@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools/build-20h392-wave2-offline.py"
 REPORT = ROOT / "reports/m7f-smp8-wave2-merge-20270101.json"
 STATIC_DIR = Path("/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static")
+WAVE3_REPORT = ROOT / "reports/m7f-smp8-wave3-convergence-20270101.json"
+WAVE3_STATIC_DIR = Path("/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave3-static")
 
 EXPECTED_REPORT = {
     "archives_in_link_map": {
@@ -296,6 +298,129 @@ class LocalArtifactTests(unittest.TestCase):
         self.assertCountEqual(got_references, [
             (bindings["object_index"], str(bindings_path), symbol) for symbol in bindings["symbols"]
         ])
+
+
+class Wave3ConvergenceTests(unittest.TestCase):
+    DISPLAY_KEXTS = [
+        "com.apple.driver.AppleAudioClockLibs",
+        "com.apple.driver.AppleIISController",
+        "com.apple.driver.AppleM2ScalerCSCDriver",
+        "com.apple.driver.IODARTFamily",
+        "com.apple.iokit.IOAVFamily",
+        "com.apple.iokit.IOAudio2Family",
+        "com.apple.iokit.IOCECFamily",
+        "com.apple.iokit.IOHDCPFamily",
+        "com.apple.iokit.IOMobileGraphicsFamily",
+        "com.apple.iokit.IOSurface",
+    ]
+
+    def setUp(self):
+        self.raw = WAVE3_REPORT.read_bytes()
+        self.report = json.loads(self.raw)
+
+    def test_canonical_json(self):
+        expected = json.dumps(self.report, indent=2, sort_keys=True) + "\n"
+        self.assertEqual(self.raw, expected.encode("utf-8"))
+
+    def test_exact_report_schema_and_values(self):
+        expected = {
+            "aes_bindings_count": 22,
+            "bootable": False,
+            "component_count": 27,
+            "components": sorted(EXPECTED_REPORT["components"] + self.DISPLAY_KEXTS),
+            "device_tested": False,
+            "dups_in_kernel": 0,
+            "early_security_initializers": {
+                "com.apple.driver.AppleMobileFileIntegrity": "0xfffffff0046f8320",
+            },
+            "fat16_limit_bytes": 67108864,
+            "kernel_macho_bytes": 48132096,
+            "kernel_macho_sha256": "de82fef384e9761d3d624d5dad183e6540180246fe985f8ce6012ff8395ecccb",
+            "kernel_stripped_bytes": 40648704,
+            "kernel_stripped_lzma_bytes": 5608224,
+            "kernel_stripped_sha256": "36fbb00793f88456782b15af057aea6c65255db406d279fa951951cc16e21408",
+            "note": (
+                "Offline static prelink and transport envelope verification for 27 Wave 1, Wave 2, "
+                "and Wave 3 components with hardened SMP8, DMA64, SourceIOHID, and ValidTrustCaches.bin. "
+                "This artifact provides no bootable device image or real-device pass."
+            ),
+            "payload_lzma_bytes": 5748736,
+            "payload_lzma_sha256": "5e7cf934a84c4c3180461a03fc22461af7bddb9a00f2d69bd02a46d667952a13",
+            "payload_raw_bytes": 58720256,
+            "payload_raw_sha256": "a136580ea419212e79667d7748bd8f03e4c0977dfb05ca49437c24e366191d0b",
+            "plan_sha256": "964b48f5756e6db50db455a5473ff2dbe4b8dd8d2698238ebbdb1fbe8b80fb6e",
+            "real_device_ladder_member": False,
+            "runtime_qualified": False,
+            "status": "static-prelink-and-transport-envelope-complete",
+            "storage_glue_byte_identical_with_wave2": True,
+            "storage_glue_original_bindings_sha256": EXPECTED_REPORT["storage_glue_original_bindings_sha256"],
+            "transport_envelope_verified": True,
+            "transport_image_bytes": 16908288,
+            "transport_image_sha256": "e40a04b3d09ac2d3838d39aad01adf7e1f17b467c081c1ae51fc145383472597",
+            "unxlzma1_limit_bytes": 37748736,
+            "valid_trust_caches_bytes": 67620,
+            "valid_trust_caches_included_in_fat": True,
+            "valid_trust_caches_sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537",
+            "within_transport_limits": True,
+        }
+        self.assertMultiLineEqual(
+            json.dumps(self.report, indent=2, sort_keys=True),
+            json.dumps(expected, indent=2, sort_keys=True),
+        )
+
+    def test_components_strictly_extend_wave2(self):
+        wave2_components = set(json.loads(REPORT.read_bytes())["components"])
+        components = self.report["components"]
+        self.assertEqual(len(wave2_components), 17)
+        self.assertEqual(len(components), 27)
+        self.assertEqual(self.report["component_count"], len(components))
+        self.assertGreater(set(components), wave2_components)
+        self.assertEqual(set(components) - wave2_components, set(self.DISPLAY_KEXTS))
+
+    def test_storage_glue_matches_wave2(self):
+        wave2 = json.loads(REPORT.read_bytes())
+        key = "storage_glue_original_bindings_sha256"
+        self.assertEqual(self.report[key], wave2[key])
+        self.assertEqual(self.report["dups_in_kernel"], 0)
+        self.assertIs(self.report["storage_glue_byte_identical_with_wave2"], True)
+
+    def test_transport_limits_and_qualification(self):
+        self.assertLessEqual(self.report["payload_raw_bytes"], self.report["fat16_limit_bytes"])
+        self.assertLess(self.report["payload_lzma_bytes"], self.report["unxlzma1_limit_bytes"])
+        self.assertIs(self.report["within_transport_limits"], True)
+        self.assertIs(self.report["valid_trust_caches_included_in_fat"], True)
+        self.assertIs(self.report["transport_envelope_verified"], True)
+        self.assertIs(self.report["runtime_qualified"], False)
+        self.assertIs(self.report["bootable"], False)
+        self.assertIs(self.report["device_tested"], False)
+        self.assertIs(self.report["real_device_ladder_member"], False)
+
+    @unittest.skipUnless(WAVE3_STATIC_DIR.is_dir(), f"local artifacts unavailable at {WAVE3_STATIC_DIR}")
+    def test_local_artifact_hashes_and_verification(self):
+        for filename, hash_key, size_key in (
+            ("kernel.macho", "kernel_macho_sha256", "kernel_macho_bytes"),
+            ("kernel.stripped.macho", "kernel_stripped_sha256", "kernel_stripped_bytes"),
+            ("kernel.json", "plan_sha256", None),
+            ("payload.img", "payload_raw_sha256", "payload_raw_bytes"),
+            ("payload.img.lzma", "payload_lzma_sha256", "payload_lzma_bytes"),
+            ("boot-sagit-m7f-smp8-wave3-transport-test.pad64k.img", "transport_image_sha256", "transport_image_bytes"),
+            ("final-glue/original-bindings.S", "storage_glue_original_bindings_sha256", None),
+        ):
+            with self.subTest(filename=filename):
+                path = WAVE3_STATIC_DIR / filename
+                with path.open("rb") as stream:
+                    self.assertEqual(hashlib.file_digest(stream, "sha256").hexdigest(), self.report[hash_key])
+                if size_key is not None:
+                    self.assertEqual(path.stat().st_size, self.report[size_key])
+
+        manifest = json.loads((WAVE3_STATIC_DIR / "final-glue/storage-glue-manifest.json").read_bytes())
+        self.assertEqual(manifest["candidate_sha256"], self.report["kernel_macho_sha256"])
+        self.assertEqual(len(manifest["lib_source_storage_duplicates"]), self.report["dups_in_kernel"])
+        aes = json.loads((WAVE3_STATIC_DIR / "aes-bindings.json").read_bytes())
+        self.assertEqual(aes["candidate_sha256"], self.report["kernel_macho_sha256"])
+        self.assertEqual(len(aes["bindings"]), self.report["aes_bindings_count"])
+        verification = (WAVE3_STATIC_DIR / "verify-image.txt").read_text(encoding="utf-8")
+        self.assertEqual(verification.splitlines()[-1], "Image verification: PASS")
 
 
 if __name__ == "__main__":
