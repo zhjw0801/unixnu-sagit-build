@@ -1,7 +1,7 @@
 diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 --- a/osfmk/kern/printf.c
 +++ b/osfmk/kern/printf.c
-@@ -843,2 +843,250 @@
+@@ -843,2 +843,256 @@
  extern int disableConsoleOutput;
 +
 +#include <stdbool.h>
@@ -234,6 +234,12 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +	sagit_ramoops_record_ex((const unsigned char *)s, strlen(s), false);
 +}
 +
++__attribute__((weak)) void
++sagit_gic_diag_snapshot(const char *tag)
++{
++	(void)tag;
++}
++
 +void
 +sagit_ramoops_flush(void)
 +{
@@ -252,7 +258,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +	sagit_ramoops_irq_restore(daif);
 +}
 
-@@ -847,5 +1095,7 @@ conslog_putc(char c)
+@@ -847,5 +1101,7 @@ conslog_putc(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -263,7 +269,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
 
-@@ -861,5 +1111,7 @@ cons_putc_locked(char c)
+@@ -861,5 +1117,7 @@ cons_putc_locked(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -274,7 +280,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
  }
-@@ -913,5 +1165,7 @@ consdebug_putc(char c)
+@@ -913,5 +1171,7 @@ consdebug_putc(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_char(c);
@@ -285,7 +291,7 @@ diff --git a/osfmk/kern/printf.c b/osfmk/kern/printf.c
 +		sagit_log_putc((unsigned char)c);
 +	}
 
-@@ -927,5 +1181,7 @@ consdebug_putc_unbuffered(char c)
+@@ -927,5 +1187,7 @@ consdebug_putc_unbuffered(char c)
  {
 -	if (!disableConsoleOutput) {
 -		console_write_unbuffered(c);
