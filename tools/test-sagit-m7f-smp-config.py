@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -97,6 +99,49 @@ class OwnedMemoryTests(unittest.TestCase):
 
 
 class PatchTests(unittest.TestCase):
+    def test_armcpu_gic_patch_and_idempotency(self) -> None:
+        source = ROOT.parent / "unixnu-src" / "drivers" / "ArmCpu" / "ArmCpu.cpp"
+        patcher = ROOT / "scripts" / "patch-armcpu-msm8998.py"
+        with tempfile.TemporaryDirectory(prefix="m7f-armcpu-", dir=ROOT) as temporary:
+            target = Path(temporary) / source.name
+            shutil.copyfile(source, target)
+            original = target.read_bytes()
+            command = [sys.executable, "-B", str(patcher), str(target)]
+
+            first = subprocess.run(command, capture_output=True, text=True, timeout=10)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertEqual(first.stderr, "")
+            patched = target.read_bytes()
+            self.assertTrue(patched != original, "first run did not patch ArmCpu.cpp")
+            code = patched.decode("utf-8")
+            for fragment in (
+                "static bool waitMsm8998Gic (",
+                "static bool enableLocalSgiPpi (",
+                "GICD_CTLR ARE_NS readback / RWP",
+                "GICR_ISENABLER0 after enable",
+                "if ((read32 (dist, 0) & 0x40U) != 0) {\n"
+                "    write32 (sgi, 0x80, read32 (sgi, 0x80) | mask);",
+                "GICR_IGROUPR0 readback",
+            ):
+                self.assertTrue(fragment in code, f"missing GIC patch fragment: {fragment}")
+
+            boot_guard = (
+                "  if (!secondary) {\n"
+                "    if (!waitMsm8998Gic (dist, 0, kGicdRwp | kGicdAreNs, kGicdAreNs,"
+            )
+            self.assertTrue(boot_guard in code, "missing boot-only distributor block")
+            boot_block = code.split(boot_guard, 1)[1].split("\n  }", 1)[0]
+            group1_write = "write32 (dist, 0, read32 (dist, 0) | kGicdGroup1Ns);"
+            self.assertIn(group1_write, boot_block)
+            self.assertIn("GICD_CTLR Group1NS readback / RWP", boot_block)
+            self.assertEqual(code.count(group1_write), 1)
+
+            second = subprocess.run(command, capture_output=True, text=True, timeout=10)
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertEqual(second.stderr, "")
+            self.assertIn("MSM8998 ArmCpu edits already applied", second.stdout)
+            self.assertTrue(target.read_bytes() == patched, "second run changed ArmCpu.cpp")
+
     def test_rebased_patch_syntax_and_m7f_targets(self) -> None:
         patch_paths = sorted(REBASED.glob("*.patch"))
         expected_targets = {
