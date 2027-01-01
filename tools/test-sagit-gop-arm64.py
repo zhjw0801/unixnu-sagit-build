@@ -547,12 +547,13 @@ class MobileDisplayABITests(unittest.TestCase):
         self.assertEqual(self.raw, BUILD["report_bytes"](report))
         self.assertEqual(set(report), {"schema_version", "status", "runtime_qualified", "registry_published",
                                        "build", "inputs", "object", "symbol_audit", "parent_abi"})
-        self.assertEqual(report["schema_version"], 1)
-        self.assertEqual(report["status"], "object_built_and_vtable_verified")
+        self.assertEqual(report["schema_version"], 2)
+        self.assertEqual(report["status"], "object_and_vtable_verified")
         self.assertIs(report["runtime_qualified"], False)
         self.assertIs(report["registry_published"], False)
         self.assertEqual(report["build"]["target"], "arm64-apple-ios16.0")
-        self.assertEqual(report["build"]["compile"]["exit_code"], 0)
+        self.assertEqual(report["build"]["mode"], "read_only_object_replay")
+        self.assertEqual(report["inputs"]["stock_kernelcache"]["sha256"], EXTRACT["PINNED_SHA256"])
         obj = report["object"]
         self.assertEqual(obj["name"], "SagitNativeMobileDisplay.o")
         self.assertGreater(obj["bytes"], 0)
@@ -607,13 +608,63 @@ class MobileDisplayABITests(unittest.TestCase):
         expected = {
             "__ZN19IOMobileFramebuffer10gMetaClassE": {
                 key: parent["metaclass"][key] for key in ("stock_address", "wave3_address")},
-            "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": {"stock_address": None, "wave3_address": None},
+            "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": {
+                "stock_address": "0xfffffff005c0f674", "wave3_address": "0xfffffff004c0f674"},
             "__ZN19IOMobileFramebufferD2Ev": {"stock_address": None, "wave3_address": None},
         }
         self.assertEqual({name: row["parent_address_evidence"] for name, row in glue.items()}, expected)
         for row in glue.values():
             self.assertEqual(row["wave2_map_objects"], [])
             self.assertEqual(row["wave3_external_definitions"], [])
+
+    def test_mobile_parent_c2_chain_and_d2_blocker(self):
+        parent = self.report["parent_abi"]
+        ctor = parent["constructor_c2"]
+        dtor = parent["destructor_d2"]
+        self.assertEqual(ctor["status"], "proven")
+        self.assertEqual(ctor["direct_branch_references"], ["0xfffffff005c0f89c"])
+        chain = ctor["constructors"]
+        self.assertEqual(chain["IOMobileFramebuffer"]["vptr_store_at"], "0xfffffff005c0f6b0")
+        self.assertEqual(chain["IOMobileFramebuffer"]["words_le32"][12:16],
+                         ["0x940096b8", "0xf94003e0", "0xf94007e8", "0xf9000008"])
+        self.assertEqual(chain["IOMobileFramebufferService"]["callee"], ctor["stock_address"])
+        self.assertEqual(chain["IOMobileFramebufferLegacy"]["callee"], "0xfffffff005c0f86c")
+        self.assertEqual(ctor["ioservice_import"]["stock_target"], "0xfffffff007755d74")
+        self.assertEqual(ctor["ioservice_import"]["wave3_target"], "0xfffffff0078a2c90")
+
+        self.assertEqual(dtor["status"], "unproven")
+        self.assertIsNone(dtor["stock_address"])
+        self.assertIsNone(dtor["wave3_address"])
+        self.assertEqual(dtor["adjacent_candidate"], "0xfffffff005c0f6c0")
+        wrappers = {row["stock_address"]: row for row in dtor["matching_wrappers"]}
+        candidate = wrappers[dtor["adjacent_candidate"]]
+        self.assertEqual(candidate["words_le32"][6:], [
+            "0x940096ae", "0xf94003e0", "0xa9417bfd", "0x910083ff", "0xd65f03c0"])
+        self.assertEqual(candidate["direct_branch_references"], [])
+        self.assertEqual(candidate["aligned_literal_file_offsets"], [])
+        self.assertIn("0xfffffff005c19668", wrappers)
+        service_dtor = dtor["legacy_destructor_path"]["service"]
+        self.assertEqual(service_dtor["stock_address"], "0xfffffff005c0f8b8")
+        self.assertEqual(service_dtor["direct_branch_references"], ["0xfffffff005c19c20"])
+        self.assertEqual(service_dtor["callee"], "0xfffffff005c35190")
+        self.assertEqual(dtor["ioservice_import"]["stock_target"], "0xfffffff007755da4")
+        self.assertEqual(dtor["ioservice_import"]["wave3_target"], "0xfffffff0078a2cd0")
+        for name, addresses in (
+            ("IOMobileFramebuffer", ("0xfffffff005c0f6ec", "0xfffffff005c0f700")),
+            ("IOMobileFramebufferService", ("0xfffffff005c0f8ec", "0xfffffff005c0f900")),
+            ("IOMobileFramebufferLegacy", ("0xfffffff005c19c34", "0xfffffff005c19c48")),
+        ):
+            with self.subTest(name=name):
+                slots = dtor["vtable_slots"][name]
+                self.assertEqual(tuple(row["stock_address"] for row in slots), addresses)
+                self.assertEqual([row["words_le32"][-1] for row in slots], ["0xd4200020", "0xd4200020"])
+
+    @unittest.skipUnless(all(path.is_file() for path in (
+        EXTRACT["STOCK"], MOBILE["OBJECT"], MOBILE["WAVE3_IMAGE"], MOBILE["WAVE3_MANIFEST"],
+        MOBILE["WAVE2_MAP"], MOBILE["RECIPE"],
+    )), "pinned stock, local build inputs and Wave 3 image are required for full replay")
+    def test_mobile_replays_stock_and_wave3_structor_evidence(self):
+        self.assertEqual(BUILD["report_bytes"](MOBILE["build"]()), self.raw)
 
     @unittest.skipUnless(MOBILE["OBJECT"].is_file(), "local SagitNativeMobileDisplay.o is required for replay")
     def test_mobile_replays_local_object_slots_and_hashes(self):
