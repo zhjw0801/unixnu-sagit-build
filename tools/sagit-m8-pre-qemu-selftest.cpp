@@ -3,6 +3,7 @@
 #include "SagitButtons.h"
 
 #include <libkern/OSAtomic.h>
+#include <libkern/c++/OSKext.h>
 #include <libkern/c++/OSSymbol.h>
 
 extern "C" IOService *sagit_native_mobile_display_create_for_dimensions(uint32_t, uint32_t);
@@ -15,9 +16,12 @@ const OSMetaClass *const IOMobileFramebuffer::metaClass = &IOMobileFramebuffer::
 struct __attribute__((packed)) SagitM8PreSelftestResult {
     uint32_t magic;
     uint32_t version;
+    uint32_t iosurface_load_rc;
+    uint32_t iomgfx_load_rc;
     uint64_t framebuffer_meta;
     uint64_t framebuffer_service_meta;
     uint64_t framebuffer_legacy_meta;
+    uint64_t framebuffer_userclient_meta;
     uint64_t surface_root_meta;
     uint64_t sagit_meta;
     uint32_t super_match;
@@ -32,7 +36,7 @@ struct __attribute__((packed)) SagitM8PreSelftestResult {
     uint8_t buttons_usage_mask;
 };
 
-static_assert(sizeof(SagitM8PreSelftestResult) == 89);
+static_assert(sizeof(SagitM8PreSelftestResult) == 105);
 
 extern "C" __attribute__((noinline)) void sagit_m8_pre_selftest_checkpoint(
     const SagitM8PreSelftestResult *result);
@@ -102,12 +106,18 @@ bool SagitM8PreSelftest::start(IOService *provider)
 
     SagitM8PreSelftestResult result{};
     result.magic = 0x4d385354U;
-    result.version = 1;
+    result.version = 2;
+    result.iosurface_load_rc = static_cast<uint32_t>(
+        OSKext::loadKextWithIdentifier("com.apple.iokit.IOSurface", false));
+    result.iomgfx_load_rc = static_cast<uint32_t>(
+        OSKext::loadKextWithIdentifier("com.apple.iokit.IOMobileGraphicsFamily", false));
     const auto *fbMeta = lookupMetaClass("IOMobileFramebuffer");
     const auto *sagitMeta = lookupMetaClass("SagitNativeMobileDisplay");
     result.framebuffer_meta = reinterpret_cast<uintptr_t>(fbMeta);
     result.framebuffer_service_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOMobileFramebufferService"));
     result.framebuffer_legacy_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOMobileFramebufferLegacy"));
+    result.framebuffer_userclient_meta = reinterpret_cast<uintptr_t>(
+        lookupMetaClass("IOMobileFramebufferUserClient"));
     result.surface_root_meta = reinterpret_cast<uintptr_t>(lookupMetaClass("IOSurfaceRoot"));
     result.sagit_meta = reinterpret_cast<uintptr_t>(sagitMeta);
     result.super_match = sagitMeta && fbMeta && sagitMeta->getSuperClass() == fbMeta;

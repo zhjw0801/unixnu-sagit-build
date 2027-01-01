@@ -43,10 +43,19 @@
     "com.apple.driver.AppleMobileFileIntegrity": 18446744005064491808
   },
   "emulator": "QEMU emulator version 9.2.4",
-  "finding": "At IOPlatformExpertDevice match time inside _StartIOKitMatching, all 7 live ABI and button checks passed with zero panics, while OSMetaClass::getMetaClassWithName() returned 0x0 for the 4 prelinked Wave 3 kext classes. Live M8 IORegistry publication must sequence after IOMobileGraphicsFamily kext OSKext initialization.",
   "owner_root_used": false,
   "panic": null,
-  "probe_source_sha256": "fc7b1ae667a1974d27a98973ef610619e680739edced8b9500d51c6cee5afa38",
+  "prestage": {
+    "apple_personalization_claimed": false,
+    "manifest_magic": "SBMAN002",
+    "manifest_version": 2,
+    "prestage_elf_sha256": "cd682da310fa44e35984cd785997c178421ea0acb7b6eac77393de32435f7d0c",
+    "public_key_modulus_sha256": "de20c76073c400d090cc12cfe253e129518a0923819c2def4d9c512618d69b23",
+    "signature_algorithm": "RSA-3072 PKCS#1 v1.5 SHA-384",
+    "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
+    "verified": true
+  },
+  "probe_source_sha256": "4426cfbad184082e3e20ea194e56dc83bb59a888982267b645ec63a08cf4c427",
   "qemu_tcg_tested": true,
   "registry_published": false,
   "result": {
@@ -68,24 +77,27 @@
       1920
     ],
     "dynamic_cast_ok": 1,
+    "iomgfx_load_rc": "0x00000000",
+    "iosurface_load_rc": "0x00000000",
     "magic": "0x4d385354",
     "metaclasses": {
-      "IOMobileFramebuffer": "0x0",
-      "IOMobileFramebufferLegacy": "0x0",
-      "IOMobileFramebufferService": "0x0",
-      "IOSurfaceRoot": "0x0",
+      "IOMobileFramebuffer": "0xfffffff006a41358",
+      "IOMobileFramebufferLegacy": "0xfffffff006a458c0",
+      "IOMobileFramebufferService": "0xfffffff006a41380",
+      "IOMobileFramebufferUserClient": "0xfffffff006a41330",
+      "IOSurfaceRoot": "0xfffffff006a1ea20",
       "SagitNativeMobileDisplay": "0xfffffff007c522c8"
     },
     "release_client_rc": "0xe00002c2",
     "released_ok": 1,
-    "super_match": 0,
-    "version": 1
+    "super_match": 1,
+    "version": 2
   },
-  "result_hex": "5453384d010000000000000000000000000000000000000000000000000000000000000000000000c822c507f0ffffff0000000001000000000000003804000080070000c20200e0010000000100000000020a06060300000f",
+  "result_hex": "5453384d0200000000000000000000005813a406f0ffffff8013a406f0ffffffc058a406f0ffffff3013a406f0ffffff20eaa106f0ffffffc822c507f0ffffff0100000001000000000000003804000080070000c20200e0010000000100000000020a06060300000f",
   "schema_version": 1,
   "serial_panic_seen": false,
   "slide": -16777216,
-  "status": "abi-and-buttons-passed-prelinked-metaclasses-unregistered",
+  "status": "passed",
   "stock_wave2_link_map_sha256": "21be5347018e016f86aa3300a9efd2022bc517f545884ca773c95b4171706a64",
   "vtable": {
     "slots": {

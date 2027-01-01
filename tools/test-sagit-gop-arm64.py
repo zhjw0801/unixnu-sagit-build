@@ -805,11 +805,25 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
             "registry_published", "checkpoints", "panic", "result", "result_hex", "serial_panic_seen",
             "qemu_tcg_tested", "components", "component_count", "slide",
             "early_security_initializers", "display_source_sha256", "probe_source_sha256",
-            "stock_wave2_link_map_sha256", "vtable", "emulator", "finding",
+            "stock_wave2_link_map_sha256", "vtable", "emulator", "prestage",
         })
         self.assertEqual(report["schema_version"], 1)
         self.assertEqual(report["emulator"], "QEMU emulator version 9.2.4")
         self.assertIs(report["qemu_tcg_tested"], True)
+        pin = BUILD["ROOT"].parent / "worktree-ag-m7f-smp-ram/tools/qemu-20h392/owner_root.json"
+        owner_root = json.loads(pin.read_bytes())
+        prestage = report["prestage"]
+        self.assertIs(prestage["verified"], True)
+        self.assertIs(prestage["apple_personalization_claimed"], False)
+        self.assertEqual(prestage, {
+            "verified": True,
+            "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
+            "apple_personalization_claimed": False,
+            "signature_algorithm": owner_root["signature_algorithm"],
+            "manifest_magic": "SBMAN002", "manifest_version": 2,
+            "public_key_modulus_sha256": owner_root["public_modulus_sha256"],
+            "prestage_elf_sha256": owner_root["prestage_elf_sha256"],
+        })
         for field in ("owner_root_used", "apple_auth_override_used", "device_booted", "registry_published"):
             self.assertIs(report[field], False)
         profile = json.loads(WAVE3["REPORT"].read_bytes())
@@ -824,21 +838,12 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         self.assertEqual(report["vtable"], {"total": 252, "slots": {
             "182": "beforeExternalMethod", "193": "releaseClientState", "246": "getDisplayDimensions",
         }})
-        if report["status"] == "panic" and report["panic"]["before_checkpoint"]:
-            self.assertIsNone(report["result"])
-            self.assertIsNone(report["result_hex"])
-            self.assertNotIn("_sagit_m8_pre_selftest_checkpoint", report["checkpoints"])
 
     def test_live_display_and_buttons_checkpoint(self):
         report = self.report
         self.assertIsNone(report["panic"], report["panic"])
         self.assertIs(report["serial_panic_seen"], False)
-        self.assertEqual(
-            report["status"],
-            "abi-and-buttons-passed-prelinked-metaclasses-unregistered",
-            report["checkpoints"],
-        )
-        self.assertIn("OSMetaClass::getMetaClassWithName()", report["finding"])
+        self.assertEqual(report["status"], "passed", report["checkpoints"])
         self.assertEqual(report["checkpoints"], [
             "_StartIOKitMatching", "_IOKitBSDInit", "IOMobileFramebuffer::C2", "__ZN19IOMobileFramebufferD2Ev",
             "_sagit_m8_pre_selftest_checkpoint",
@@ -846,21 +851,23 @@ class MobileDisplayQemuSelftestTests(unittest.TestCase):
         result = report["result"]
         metas = result["metaclasses"]
         classes = ("IOMobileFramebuffer", "IOMobileFramebufferService", "IOMobileFramebufferLegacy",
-                   "IOSurfaceRoot", "SagitNativeMobileDisplay")
+                   "IOMobileFramebufferUserClient", "IOSurfaceRoot", "SagitNativeMobileDisplay")
         self.assertEqual(set(metas), set(classes))
-        for prelinked in classes[:4]:
-            self.assertEqual(metas[prelinked], "0x0")
-        self.assertRegex(metas["SagitNativeMobileDisplay"], r"^0xfffffff[0-9a-f]{9}$")
+        self.assertEqual(metas["IOMobileFramebuffer"], "0xfffffff006a41358")
+        self.assertEqual(len(set(metas.values())), len(classes))
+        for pointer in metas.values():
+            self.assertRegex(pointer, r"\A0xfffffff0[0-9a-f]{8}\Z")
         expected = {
-            "magic": "0x4d385354", "version": 1, "metaclasses": metas, "super_match": 0, "dynamic_cast_ok": 1,
+            "magic": "0x4d385354", "version": 2, "metaclasses": metas, "super_match": 1, "dynamic_cast_ok": 1,
+            "iosurface_load_rc": "0x00000000", "iomgfx_load_rc": "0x00000000",
             "before_rc": 0, "dims": [1080, 1920], "release_client_rc": "0xe00002c2", "released_ok": 1,
             "buttons_neutral_after_force_release": 1, "buttons_reports": [0, 2, 10, 6, 6, 3, 0, 0],
             "buttons_usage_mask": 15,
         }
         self.assertEqual(result, expected)
         self.assertEqual(bytes.fromhex(report["result_hex"]), struct.pack(
-            "<II5Q8I9B", 0x4d385354, 1, *(int(metas[name], 16) for name in classes),
-            0, 1, 0, 1080, 1920, 0xe00002c2, 1, 1, 0, 2, 10, 6, 6, 3, 0, 0, 15))
+            "<II2I6Q8I9B", 0x4d385354, 2, 0, 0, *(int(metas[name], 16) for name in classes),
+            1, 1, 0, 1080, 1920, 0xe00002c2, 1, 1, 0, 2, 10, 6, 6, 3, 0, 0, 15))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build and observe the 20H392 display and buttons selftest before root mounting."""
 
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 
 
@@ -35,12 +35,19 @@ BUTTONS = OFFLINE / "m8-pre-gop-arm64/libSagitButtons.a"
 QEMU_DIR = OFFLINE / "qemu-9.2.4-host"
 CHECKPOINT = "_sagit_m8_pre_selftest_checkpoint"
 STOCK_C2 = 0xfffffff004c0f674
+STOCK_FB_META = "0xfffffff006a41358"
 D2 = "__ZN19IOMobileFramebufferD2Ev"
 PANICS = ("_panic", "_panic_with_options", "_DebuggerTrapWithState")
 MILESTONES = ("_StartIOKitMatching", "_IOKitBSDInit", "_vfs_mountroot")
 METACLASSES = ("IOMobileFramebuffer", "IOMobileFramebufferService", "IOMobileFramebufferLegacy",
-               "IOSurfaceRoot", "SagitNativeMobileDisplay")
-RESULT = struct.Struct("<II5Q8I9B")
+               "IOMobileFramebufferUserClient", "IOSurfaceRoot", "SagitNativeMobileDisplay")
+RESULT = struct.Struct("<II2I6Q8I9B")
+assert RESULT.size == 105
+PRESTAGE_FIELDS = (
+    "trust_model", "apple_personalization_claimed", "signature_algorithm", "manifest_magic",
+    "manifest_version", "public_key_modulus_sha256", "prestage_elf_sha256",
+)
+PRESTAGE_FAILURES = ("PRESTAGE: pre-XNU volume probe failed", "PRESTAGE: refusing to enter XNU")
 PERSONALITY = '''    "   {"
     "     'IOClass'         = SagitM8PreSelftest;"
     "     'IOProviderClass' = IOPlatformExpertDevice;"
@@ -143,9 +150,10 @@ def build(work, env):
 class GDBStdio:
     """The QEMU GDB stdio character device needs no listening socket."""
 
-    def __init__(self, process):
+    def __init__(self, process, timeout=180):
         self.process = process
-        self.timeout = 20
+        self.timeout = timeout
+        self.prestage_serial = None
 
     def settimeout(self, seconds):
         self.timeout = seconds
@@ -154,33 +162,56 @@ class GDBStdio:
         self.process.stdin.write(data)
 
     def recv(self, size):
-        ready, _, _ = select.select([self.process.stdout], [], [], self.timeout)
-        if not ready:
-            raise TimeoutError("QEMU GDB timed out")
-        return self.process.stdout.read(size)
+        deadline = time.monotonic() + self.timeout
+        while (remaining := deadline - time.monotonic()) > 0:
+            interval = min(remaining, 1) if self.prestage_serial else remaining
+            ready, _, _ = select.select([self.process.stdout], [], [], interval)
+            if ready:
+                return self.process.stdout.read(size)
+            if self.prestage_serial and self.prestage_serial.is_file():
+                lines = self.prestage_serial.read_text(errors="replace").splitlines()
+                for failure in PRESTAGE_FAILURES:
+                    if failure in lines:
+                        raise RuntimeError(failure)
+        raise TimeoutError("QEMU GDB timed out")
 
 
 def decode_result(raw):
-    magic, version, *fields = RESULT.unpack(raw)
-    metas = dict(zip(METACLASSES, (hex(value) for value in fields[:5])))
-    super_match, cast_ok, before, width, height, release_client, released, neutral = fields[5:13]
+    magic, version, iosurface_rc, iomgfx_rc, *fields = RESULT.unpack(raw)
+    metas = dict(zip(METACLASSES, (hex(value) for value in fields[:6])))
+    super_match, cast_ok, before, width, height, release_client, released, neutral = fields[6:14]
     return {
         "magic": f"{magic:#010x}", "version": version, "metaclasses": metas,
+        "iosurface_load_rc": f"{iosurface_rc:#010x}", "iomgfx_load_rc": f"{iomgfx_rc:#010x}",
         "super_match": super_match, "dynamic_cast_ok": cast_ok, "before_rc": before,
         "dims": [width, height], "release_client_rc": f"{release_client:#010x}", "released_ok": released,
-        "buttons_neutral_after_force_release": neutral, "buttons_reports": fields[13:21],
-        "buttons_usage_mask": fields[21],
+        "buttons_neutral_after_force_release": neutral, "buttons_reports": fields[14:22],
+        "buttons_usage_mask": fields[22],
     }
 
 
 def passed(result):
-    return (result["magic"] == "0x4d385354" and result["version"] == 1
-            and all(int(pointer, 16) for pointer in result["metaclasses"].values())
+    metas = result["metaclasses"]
+    values = metas.values()
+    return (result["magic"] == "0x4d385354" and result["version"] == 2
+            and result["iosurface_load_rc"] == result["iomgfx_load_rc"] == "0x00000000"
+            and set(metas) == set(METACLASSES) and len(set(values)) == 6
+            and all(len(pointer) == 18 and pointer.startswith("0xfffffff0") and int(pointer, 16) != 0
+                    for pointer in values)
+            and metas["IOMobileFramebuffer"] == STOCK_FB_META
             and result["super_match"] == result["dynamic_cast_ok"] == result["released_ok"] == 1
             and result["before_rc"] == 0 and result["dims"] == [1080, 1920]
             and result["release_client_rc"] == "0xe00002c2"
             and result["buttons_reports"] == [0, 2, 10, 6, 6, 3, 0, 0]
             and result["buttons_usage_mask"] == 15 and result["buttons_neutral_after_force_release"] == 1)
+
+
+def gdb_registers(regs, request):
+    names = [f"x{i}" for i in range(31)] + ["sp", "pc"]
+    registers = {reg: hex(value) for reg, value in zip(names, regs)}
+    # The g packet includes PSTATE after the 33 general-purpose registers.
+    registers["cpsr"] = hex(struct.unpack_from("<I", bytes.fromhex(request("g")), 33 * 8)[0])
+    return registers
 
 
 def capture_panic(name, regs, request, read, report, work):
@@ -192,11 +223,7 @@ def capture_panic(name, regs, request, read, report, work):
              "before_checkpoint": CHECKPOINT not in report["checkpoints"]}
     report.update(status="panic", panic=panic)
 
-    names = [f"x{i}" for i in range(31)] + ["sp", "pc"]
-    registers = {reg: hex(value) for reg, value in zip(names, regs)}
-    # The g packet includes PSTATE after the 33 general-purpose registers.
-    registers["cpsr"] = hex(struct.unpack_from("<I", bytes.fromhex(request("g")), 33 * 8)[0])
-    detail = {"registers": registers}
+    detail = {"registers": gdb_registers(regs, request)}
     try:
         if name != "_DebuggerTrapWithState":
             # panic_with_options takes reason, context, and debugger flags before the format.
@@ -212,11 +239,16 @@ def capture_panic(name, regs, request, read, report, work):
         (work / "panic-gdb.json").write_bytes(GOP["report_bytes"]({**panic, **detail}))
 
 
-def observe(vm, process, symbols, entry, report, work):
-    request, read, bp, resume = vm["debug_session"](GDBStdio(process), timeout=25)
+def observe(vm, process, symbols, prestage, report, work):
+    timeout = prestage["timeout"]
+    connection = GDBStdio(process, timeout=timeout)
+    connection.prestage_serial = work / "uart.log"
+    request, read, bp, resume = vm["debug_session"](connection, timeout=timeout)
+    entry = prestage["entry_pa"]
     bp(entry, "Z")
     regs = resume()
     need(regs[32] == entry, f"unexpected stop entering XNU: {regs[32]:#x}")
+    connection.prestage_serial = None
     report["qemu_tcg_tested"] = True
     bp(entry, "z")
     stops = {address: name for name, address in symbols.items()}
@@ -244,29 +276,13 @@ def observe(vm, process, symbols, entry, report, work):
                 expected in report["checkpoints"] for expected in (*MILESTONES[:2], "IOMobileFramebuffer::C2", D2)
             )
             res = report["result"]
-            metas = res["metaclasses"]
-            prelinked = ("IOMobileFramebuffer", "IOMobileFramebufferService",
-                         "IOMobileFramebufferLegacy", "IOSurfaceRoot")
-            abi_ok = (
-                res["magic"] == "0x4d385354" and res["version"] == 1
-                and res["dynamic_cast_ok"] == 1 and res["before_rc"] == 0
-                and res["dims"] == [1080, 1920] and res["release_client_rc"] == "0xe00002c2"
-                and res["released_ok"] == 1 and res["buttons_neutral_after_force_release"] == 1
-                and res["buttons_reports"] == [0, 2, 10, 6, 6, 3, 0, 0] and res["buttons_usage_mask"] == 15
-                and metas["SagitNativeMobileDisplay"] != "0x0"
-            )
-            if has_milestones and passed(res):
-                report["status"] = "passed"
-            elif has_milestones and abi_ok and res["super_match"] == 0 and all(metas[k] == "0x0" for k in prelinked):
-                report["status"] = "abi-and-buttons-passed-prelinked-metaclasses-unregistered"
-                report["finding"] = (
-                    "At IOPlatformExpertDevice match time inside _StartIOKitMatching, all 7 live ABI "
-                    "and button checks passed with zero panics, while OSMetaClass::getMetaClassWithName() "
-                    "returned 0x0 for the 4 prelinked Wave 3 kext classes. Live M8 IORegistry publication "
-                    "must sequence after IOMobileGraphicsFamily kext OSKext initialization."
-                )
-            else:
-                report["status"] = "selftest-failed"
+            report["status"] = "passed" if has_milestones and passed(res) else "selftest-failed"
+            load_results = {"com.apple.iokit.IOSurface": res["iosurface_load_rc"],
+                            "com.apple.iokit.IOMobileGraphicsFamily": res["iomgfx_load_rc"]}
+            if any(rc != "0x00000000" for rc in load_results.values()):
+                detail = {"results": load_results, "checkpoint_caller": hex(regs[30] - 4),
+                          "registers": gdb_registers(regs, request)}
+                (work / "kext-load-gdb.json").write_bytes(GOP["report_bytes"](detail))
             return
 
 
@@ -278,27 +294,36 @@ def boot(work, env, report):
     qemu = str(QEMU_DIR / "qemu-system-aarch64")
     report["emulator"] = subprocess.check_output([qemu, "--version"], env=env, text=True).splitlines()[0]
     need(report["emulator"] == "QEMU emulator version 9.2.4", "unexpected QEMU version")
-    command = vm["qemu_options"](qemu, None, ())
+    baseline = json.loads(vm["BASELINE"].read_text())
+    layout = baseline["shngroot_v1"]
+    windows = layout["windows"]
+    disk = OFFLINE / "stage3-20H392/userdata-root.img"
+    need(disk.is_file() and disk.stat().st_size == layout["image_bytes"], "wrong SHNGROOT file")
+    need(sha(disk) == layout["image_sha256"], "unexpected SHNGROOT digest")
+    data = vm["checked_bytes"](OFFLINE / "owner-data-20H392-32.cdr",
+                               baseline["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
+    trust = vm["checked_bytes"](OFFLINE / "ValidTrustCaches-supplied.bin",
+                                baseline["wave2_transport"]["readback_sha256"]["kernel.macho.trustcache"])
     # The Wave 2 ADT helper spawns QEMU itself. Give both launches the same library path.
     os.environ["DYLD_LIBRARY_PATH"] = str(QEMU_DIR)
-    tree = vm["make_tree"](SimpleNamespace(unixnu=TREE, wave2=WAVE2_ROOT), work, command, None)
+    command = vm["qemu_options"](qemu, disk, windows)
+    tree = vm["make_tree"](SimpleNamespace(unixnu=TREE, wave2=WAVE2_ROOT), work, command,
+                           windows[0]["volume_uuid"])
     kernel_bytes = (work / "kernel.stripped.macho").read_bytes()
-    manifest_mod = runpy.run_path(str(VM / "boot_manifest.py"))
-    manifest_mod["add_manifest_placeholder"](tree)
-    tree = manifest_mod["tree_with_manifest_hash"](tree, hashlib.sha384(kernel_bytes).digest())
-    trust = vm["checked_bytes"](OFFLINE / "ValidTrustCaches-supplied.bin",
-                                "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d")
-    physical, args, entry = vm["stage_memory"](work, kernel_bytes, tree, b"", trust)
-    vm["compile_probe"](TREE, work, args, entry, storage_test=True)
+    prestage = vm["prepare_prestage"](TREE, work, kernel_bytes, tree, data, trust)
+    pr = prestage["report"]
+    (work / "prestage.json").write_bytes(GOP["report_bytes"](pr))
+    report["prestage"] = {"verified": False, **{field: pr[field] for field in PRESTAGE_FIELDS}}
     serial = work / "uart.log"
     command += ["-machine", vm["MACHINE"], "-kernel", str(work / "probe.elf"),
-                "-device", f"loader,file={work / 'memory.bin'},addr={physical:#x},force-raw=on",
+                "-device", f"loader,file={work / 'memory.bin'},addr={prestage['physical']:#x},force-raw=on",
+                "-device", f"loader,file={work / 'prestage-manifest.bin'},addr={prestage['manifest_pa']:#x},force-raw=on",
                 "-serial", f"file:{serial}", "-S", "-gdb", "stdio"]
     with (work / "qemu.stderr").open("wb") as errors, subprocess.Popen(
         command, cwd=work, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors, bufsize=0,
     ) as process:
         try:
-            observe(vm, process, symbols, entry, report, work)
+            observe(vm, process, symbols, prestage, report, work)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -307,11 +332,15 @@ def boot(work, env, report):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
-            if serial.exists():
-                lines = serial.read_text(errors="replace").splitlines()
-                report["serial_panic_seen"] = any("panic(" in line.lower() for line in lines)
-                if report["serial_panic_seen"] and report["panic"] is None:
-                    report.update(status="panic", panic={"symbol": None, "before_checkpoint": True})
+            lines = serial.read_text(errors="replace").splitlines() if serial.exists() else []
+            cntfrq_ok = "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0" in lines
+            prestage_accepted = any("PRESTAGE: accepted manifest " in line for line in lines)
+            report["prestage"]["verified"] = bool(prestage_accepted and cntfrq_ok)
+            report["serial_panic_seen"] = any("panic(" in line.lower() for line in lines)
+            if report["serial_panic_seen"] and report["panic"] is None:
+                report.update(status="panic", panic={"symbol": None, "before_checkpoint": True})
+            if report["status"] == "passed" and not report["prestage"]["verified"]:
+                report["status"] = "prestage-not-verified"
 
 
 def main():
@@ -319,13 +348,16 @@ def main():
     OUTPUT.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="run-", dir=OUTPUT))
     print(f"Wave 3 selftest artifacts: {work}", flush=True)
+    os.environ["TMPDIR"] = str(work)
     env = dict(os.environ, DYLD_LIBRARY_PATH=str(QEMU_DIR), TMPDIR=str(work), LC_ALL="C",
                PYTHONDONTWRITEBYTECODE="1", UNIXNU_XNU_ARCH="arm64", UNIXNU_IOS_VERSION="16.0")
     report = {"schema_version": 1, "status": "build-failed", "owner_root_used": False,
               "apple_auth_override_used": False, "device_booted": False, "registry_published": False,
               "qemu_tcg_tested": False, "checkpoints": [], "panic": None, "result": None,
-              "result_hex": None, "serial_panic_seen": False}
+              "result_hex": None, "serial_panic_seen": False, "prestage": None}
     try:
+        owner_key = Path(os.environ.get("MI6_OWNER_ROOT_KEY") or "~/.config/mi6-owner-root/owner.pem").expanduser()
+        owner_key.open("rb").close()
         report.update(build(work, env))
         report["status"] = "observer-error"
         boot(work, env, report)
@@ -336,9 +368,7 @@ def main():
     (work / "observation.json").write_bytes(encoded)
     REPORT.write_bytes(encoded)
     print(f"{REPORT}: {report['status']}")
-    return 0 if report["status"] in (
-        "passed", "abi-and-buttons-passed-prelinked-metaclasses-unregistered"
-    ) else 1
+    return 0 if report["status"] == "passed" else 1
 
 
 if __name__ == "__main__":
