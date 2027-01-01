@@ -7,12 +7,59 @@ import runpy
 import unittest
 from contextlib import redirect_stderr
 from io import StringIO
+from unittest.mock import Mock
 
 
 BUILD = runpy.run_path(str(Path(__file__).with_name("build-sagit-gop-framebuffer.py")))
+EXTRACT = runpy.run_path(str(Path(__file__).with_name("extract-20h392-legacy-display-abi.py")))
 
 
 class GopClosureTests(unittest.TestCase):
+    def test_20h392_abi_rejects_mismatched_digest_before_parsing(self):
+        wrong_image = Mock()
+        wrong_image.read_bytes.return_value = b"unrecognized kernelcache"
+        missing_source = Mock()
+        with self.assertRaisesRegex(ValueError, "kernelcache SHA-256 mismatch"):
+            EXTRACT["extract"](wrong_image, missing_source)
+        missing_source.read_bytes.assert_not_called()
+
+    def test_20h392_abi_report_records_real_classes_and_blocker(self):
+        report = json.loads(EXTRACT["REPORT"].read_bytes())
+        self.assertEqual(report["kernelcache"]["sha256"], EXTRACT["PINNED_SHA256"])
+        self.assertEqual(report["bundle"]["lc_symtab"],
+                         {"command_count": 1, "symbol_count": 0, "status": "stripped"})
+        inventory = report["registration_inventory"]
+        self.assertEqual((inventory["module_initializer_count"], inventory["class_count"]), (10, 12))
+        classes = {item["name"]: item for item in report["classes"]}
+        self.assertEqual(len(classes), inventory["class_count"])
+        expected = {
+            "IOMobileFramebuffer": ("IOService", 144, 252, "0xfffffff006ded7f0"),
+            "IOMobileFramebufferService": ("IOMobileFramebuffer", 144, 252, "0xfffffff006dee080"),
+            "IOMobileFramebufferLegacy": ("IOMobileFramebufferService", 5728, 338, "0xfffffff006defce0"),
+            "IOMobileFramebufferUserClient": ("IOUserClient", 1184, 187, "0xfffffff006dec868"),
+        }
+        for name, fields in expected.items():
+            item = classes[name]
+            self.assertEqual(tuple(item[key] for key in ("superclass", "sizeof", "vtable_slot_count", "vptr")),
+                             fields)
+            self.assertEqual(int(item["vtable_end_exclusive"], 16) - int(item["vptr"], 16), 8 * fields[2])
+        scheduler = classes["UPAsynchronousScheduler"]
+        self.assertEqual(scheduler["vtable_slot_count"], 17)
+        self.assertEqual(scheduler["secondary_vtable"]["vtable_slot_count"], 1)
+        for name in ("IOMobileFramebufferAP", "AppleCLCD2"):
+            self.assertFalse(report["class_name_checks"][name]["registered_by_bundle"])
+        self.assertEqual(report["status"], "archive_blocked")
+        self.assertFalse(report["static_abi_qualified"])
+        self.assertIsNone(report["generated_header"])
+        self.assertIn("zero symbols", report["exact_blocker"])
+        self.assertIn("NATIVE_LEGACY_LEAVES", report["source_contract"]["configuration_macros"])
+
+    @unittest.skipUnless(EXTRACT["STOCK"].is_file() and (EXTRACT["ROOT"] / EXTRACT["SOURCE"]).is_file(),
+                         "local pinned kernelcache and driver source are required for replay")
+    def test_20h392_abi_replays_the_pinned_inputs(self):
+        replay = EXTRACT["extract"](EXTRACT["STOCK"])
+        self.assertEqual(BUILD["report_bytes"](replay), EXTRACT["REPORT"].read_bytes())
+
     def test_parameter_validation(self):
         parse = BUILD["parse_args"]
         cases = (

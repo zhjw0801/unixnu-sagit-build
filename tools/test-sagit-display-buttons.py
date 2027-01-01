@@ -433,7 +433,10 @@ def main():
     commands = []
     cases = []
     report = {"commands": commands, "buttons_cases": cases}
-    with tempfile.TemporaryDirectory(prefix=".sagit-buttons-", dir=ROOT) as directory:
+    output_dir = os.environ.get("SAGIT_BUTTONS_OUTPUT_DIR")
+    report_path = Path(output_dir).resolve() / REPORT.name if output_dir else REPORT
+    work_root = report_path.parent if output_dir else ROOT
+    with tempfile.TemporaryDirectory(prefix=".sagit-buttons-", dir=work_root) as directory:
         work = Path(directory)
         env = dict(os.environ, TMPDIR=str(work), CLANG_MODULE_CACHE_PATH=str(work / "clang-cache"))
         env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -472,9 +475,10 @@ def main():
         staged_report = work / REPORT.name
         staged_report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                                  encoding="utf-8")
-        staged_report.replace(REPORT)
+        staged_report.replace(report_path)
 
-    print(f"{len(cases)} button/HID cases passed; report {REPORT.relative_to(ROOT)}")
+    display_path = report_path if output_dir else REPORT.relative_to(ROOT)
+    print(f"{len(cases)} button/HID cases passed; report {display_path}")
     return 0 if report["passed"] else 1
 
 

@@ -1,0 +1,1125 @@
+{
+  "bundle": {
+    "bundle_identifier": "com.apple.iokit.IOMobileGraphicsFamily",
+    "bundle_version": "343.0.0",
+    "header_file_offset": 11661760,
+    "lc_symtab": {
+      "command_count": 1,
+      "status": "stripped",
+      "symbol_count": 0
+    },
+    "load_address": "0xfffffff004f571c0",
+    "sections": {
+      "__DATA.__data": {
+        "file_offset": 46147136,
+        "name": "__DATA.__data",
+        "section": "__data",
+        "segment": "__DATA",
+        "sha256": "a6b62fbc03f059f55402819698dd4f3f1f574c31137c79b6f368aab2f7ec9962",
+        "size": 10504,
+        "vm_address": "0xfffffff007a3e640"
+      },
+      "__DATA_CONST.__const": {
+        "file_offset": 43727224,
+        "name": "__DATA_CONST.__const",
+        "section": "__const",
+        "segment": "__DATA_CONST",
+        "sha256": "466e14954362139c299e41d32b29893a165f5d68e556ed177320cca50cf97e89",
+        "size": 20120,
+        "vm_address": "0xfffffff006deb978"
+      },
+      "__DATA_CONST.__got": {
+        "file_offset": 43725312,
+        "name": "__DATA_CONST.__got",
+        "section": "__got",
+        "segment": "__DATA_CONST",
+        "sha256": "7488a5dc5f3eda6ac98a2efd85efa74c8e0ac0d63c41c8224a2ed0e76363419d",
+        "size": 1752,
+        "vm_address": "0xfffffff006deb200"
+      },
+      "__DATA_CONST.__kalloc_type": {
+        "file_offset": 43747344,
+        "name": "__DATA_CONST.__kalloc_type",
+        "section": "__kalloc_type",
+        "segment": "__DATA_CONST",
+        "sha256": "e4150b83ee7becebe1acd7d86c0f810656264f56573448707c52ae26a60ae992",
+        "size": 2752,
+        "vm_address": "0xfffffff006df0810"
+      },
+      "__DATA_CONST.__mod_init_func": {
+        "file_offset": 43727064,
+        "name": "__DATA_CONST.__mod_init_func",
+        "section": "__mod_init_func",
+        "segment": "__DATA_CONST",
+        "sha256": "4aca4c458d39a98d8f0d0e227a9bf4e3fb6469eef50249e0ae840bad5ee438e5",
+        "size": 80,
+        "vm_address": "0xfffffff006deb8d8"
+      },
+      "__DATA_CONST.__mod_term_func": {
+        "file_offset": 43727144,
+        "name": "__DATA_CONST.__mod_term_func",
+        "section": "__mod_term_func",
+        "segment": "__DATA_CONST",
+        "sha256": "57c9c12ecd306e8945e828c854b7e75f6f5c4964239f8f3b82e9b1f14e9418b6",
+        "size": 80,
+        "vm_address": "0xfffffff006deb928"
+      },
+      "__TEXT.__const": {
+        "file_offset": 11693360,
+        "name": "__TEXT.__const",
+        "section": "__const",
+        "segment": "__TEXT",
+        "sha256": "6206c04b7261bbd73377740a81c3ecb667bb84ca6c0ae9d890adc37fa455e531",
+        "size": 2056,
+        "vm_address": "0xfffffff004f5ed30"
+      },
+      "__TEXT.__cstring": {
+        "file_offset": 11663304,
+        "name": "__TEXT.__cstring",
+        "section": "__cstring",
+        "segment": "__TEXT",
+        "sha256": "8c48555a52a74089953dbbba112d4a54f02d5cbd427223b0c806fd8e15d01135",
+        "size": 30043,
+        "vm_address": "0xfffffff004f577c8"
+      },
+      "__TEXT_EXEC.__stubs": {
+        "file_offset": 25152688,
+        "name": "__TEXT_EXEC.__stubs",
+        "section": "__stubs",
+        "segment": "__TEXT_EXEC",
+        "sha256": "ba8e2129220c2275768d7beb994b7686e5e726051ff4cff53637883d378c7e52",
+        "size": 2196,
+        "vm_address": "0xfffffff005c34cb0"
+      },
+      "__TEXT_EXEC.__text": {
+        "file_offset": 24940544,
+        "name": "__TEXT_EXEC.__text",
+        "section": "__text",
+        "segment": "__TEXT_EXEC",
+        "sha256": "07c09b057a164c7780064abf93b66eb6c2a61241bcf00d9567ef9e94d3a82390",
+        "size": 212144,
+        "vm_address": "0xfffffff005c01000"
+      }
+    },
+    "uuid": "a05e0f93dad8350c9fd873f5a2695992"
+  },
+  "class_name_checks": {
+    "AppleCLCD2": {
+      "exact_cstring_in_bundle": false,
+      "registered_by_bundle": false
+    },
+    "IOMobileFramebuffer": {
+      "exact_cstring_in_bundle": true,
+      "registered_by_bundle": true
+    },
+    "IOMobileFramebufferAP": {
+      "exact_cstring_in_bundle": false,
+      "registered_by_bundle": false
+    },
+    "IOMobileFramebufferLegacy": {
+      "exact_cstring_in_bundle": true,
+      "registered_by_bundle": true
+    }
+  },
+  "classes": [
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c196b4",
+      "initializer": "0xfffffff005c19874",
+      "initializer_entry": "0xfffffff006deb918",
+      "initializer_helper": "0xfffffff005c195a0",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c19628",
+          "stored_at": "0xfffffff005c19658"
+        }
+      ],
+      "metaclass": "0xfffffff007a414f8",
+      "metaclass_constructor": "0xfffffff005c196cc",
+      "metaclass_constructor_thunk": "0xfffffff005c195bc",
+      "metaclass_vptr": "0xfffffff006def6d8",
+      "name": "AppleARMParamFIFO",
+      "name_vm_address": "0xfffffff004f5c3cf",
+      "osmetaclass_call": "0xfffffff005c19708",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [
+        168,
+        169,
+        170,
+        171
+      ],
+      "sizeof": 136,
+      "sizeof_instruction": "0xfffffff005c19704",
+      "slots_with_top_level_symbol_address": 168,
+      "super_metaclass": "0xfffffff0078baf08",
+      "superclass": "IOService",
+      "vptr": "0xfffffff006def160",
+      "vtable_end_exclusive": "0xfffffff006def6c0",
+      "vtable_sha256": "eb3e321c136d8807276876140905627ed566ca5e7a5e3e9d6772333a3e0ad8a0",
+      "vtable_slot_count": 172,
+      "vtable_start": "0xfffffff006def150"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c13330",
+      "initializer": "0xfffffff005c14074",
+      "initializer_entry": "0xfffffff006deb900",
+      "initializer_helper": "0xfffffff005c1321c",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c132a4",
+          "stored_at": "0xfffffff005c132d4"
+        }
+      ],
+      "metaclass": "0xfffffff007a41458",
+      "metaclass_constructor": "0xfffffff005c13348",
+      "metaclass_constructor_thunk": "0xfffffff005c13238",
+      "metaclass_vptr": "0xfffffff006deeb00",
+      "name": "IOAVHandler",
+      "name_vm_address": "0xfffffff004f5b806",
+      "osmetaclass_call": "0xfffffff005c13384",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "sizeof": 64,
+      "sizeof_instruction": "0xfffffff005c13380",
+      "slots_with_top_level_symbol_address": 14,
+      "super_metaclass": "0xfffffff0078bae68",
+      "superclass": "OSObject",
+      "vptr": "0xfffffff006deea40",
+      "vtable_end_exclusive": "0xfffffff006deeae8",
+      "vtable_sha256": "b91c0e8567927189a4800336a0e93dec6dac7712452411e62b042404d6329b56",
+      "vtable_slot_count": 21,
+      "vtable_start": "0xfffffff006deea30"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c031b4",
+      "inherited_slot_targets_changed": [
+        0,
+        1,
+        7,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "initializer": "0xfffffff005c03e24",
+      "initializer_entry": "0xfffffff006deb8d8",
+      "initializer_helper": "0xfffffff005c02fe4",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c0306c",
+          "stored_at": "0xfffffff005c0309c"
+        }
+      ],
+      "metaclass": "0xfffffff007a412e0",
+      "metaclass_constructor": "0xfffffff005c031cc",
+      "metaclass_constructor_thunk": "0xfffffff005c03000",
+      "metaclass_vptr": "0xfffffff006debe98",
+      "name": "IOAVHandlerInternalDisplay",
+      "name_vm_address": "0xfffffff004f57966",
+      "osmetaclass_call": "0xfffffff005c03208",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "sizeof": 80,
+      "sizeof_instruction": "0xfffffff005c03204",
+      "slots_with_top_level_symbol_address": 10,
+      "super_metaclass": "0xfffffff007a41458",
+      "superclass": "IOAVHandler",
+      "vptr": "0xfffffff006debdd0",
+      "vtable_end_exclusive": "0xfffffff006debe80",
+      "vtable_sha256": "c20605233aeef6c7ddb7cc763d879b5f5629e2263ccbf722f3798a7edb95964f",
+      "vtable_slot_count": 22,
+      "vtable_start": "0xfffffff006debdc0"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c07098",
+      "initializer": "0xfffffff005c083ac",
+      "initializer_entry": "0xfffffff006deb8e0",
+      "initializer_helper": "0xfffffff005c06ec8",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c06f50",
+          "stored_at": "0xfffffff005c06f80"
+        }
+      ],
+      "metaclass": "0xfffffff007a41308",
+      "metaclass_constructor": "0xfffffff005c070b0",
+      "metaclass_constructor_thunk": "0xfffffff005c06ee4",
+      "metaclass_vptr": "0xfffffff006dec488",
+      "name": "IOMFBEvtMonTrampoline",
+      "name_vm_address": "0xfffffff004f57eb9",
+      "osmetaclass_call": "0xfffffff005c070ec",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "sizeof": 24,
+      "sizeof_instruction": "0xfffffff005c070e8",
+      "slots_with_top_level_symbol_address": 12,
+      "super_metaclass": "0xfffffff0078bae68",
+      "superclass": "OSObject",
+      "vptr": "0xfffffff006dec3f8",
+      "vtable_end_exclusive": "0xfffffff006dec470",
+      "vtable_sha256": "08c0d22f0a9712f4266c9cb556a62b3dcc9041c623bb4a406df2e42261e52acd",
+      "vtable_slot_count": 15,
+      "vtable_start": "0xfffffff006dec3e8"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c12a2c",
+      "initializer": "0xfffffff005c12da4",
+      "initializer_entry": "0xfffffff006deb8f8",
+      "initializer_helper": "0xfffffff005c1285c",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c128e4",
+          "stored_at": "0xfffffff005c12914"
+        }
+      ],
+      "metaclass": "0xfffffff007a41430",
+      "metaclass_constructor": "0xfffffff005c12a44",
+      "metaclass_constructor_thunk": "0xfffffff005c12878",
+      "metaclass_vptr": "0xfffffff006dee9a8",
+      "name": "IOMFBSwapIORequest",
+      "name_vm_address": "0xfffffff004f5b483",
+      "osmetaclass_call": "0xfffffff005c12a80",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "sizeof": 2424,
+      "sizeof_instruction": "0xfffffff005c12a7c",
+      "slots_with_top_level_symbol_address": 10,
+      "super_metaclass": "0xfffffff0078bae68",
+      "superclass": "OSObject",
+      "vptr": "0xfffffff006dee910",
+      "vtable_end_exclusive": "0xfffffff006dee990",
+      "vtable_sha256": "ec3d4c27432b5e2d2f61b994d92a06d545c779c87590aca7764987820abde123",
+      "vtable_slot_count": 16,
+      "vtable_start": "0xfffffff006dee900"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c0f70c",
+      "initializer": "0xfffffff005c0fb48",
+      "initializer_entry": "0xfffffff006deb8f0",
+      "initializer_helper": "0xfffffff005c0f5f8",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c0f680",
+          "stored_at": "0xfffffff005c0f6b0"
+        }
+      ],
+      "metaclass": "0xfffffff007a41358",
+      "metaclass_constructor": "0xfffffff005c0f724",
+      "metaclass_constructor_thunk": "0xfffffff005c0f614",
+      "metaclass_vptr": "0xfffffff006dedfe8",
+      "name": "IOMobileFramebuffer",
+      "name_vm_address": "0xfffffff004f58793",
+      "osmetaclass_call": "0xfffffff005c0f760",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [
+        169,
+        170,
+        171,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247
+      ],
+      "sizeof": 144,
+      "sizeof_instruction": "0xfffffff005c0f75c",
+      "slots_with_top_level_symbol_address": 242,
+      "super_metaclass": "0xfffffff0078baf08",
+      "superclass": "IOService",
+      "vptr": "0xfffffff006ded7f0",
+      "vtable_end_exclusive": "0xfffffff006dedfd0",
+      "vtable_sha256": "3bcd7a5b1fcdfc498b7b163f53dca290babd78b13fa25c0c8410f42a6ccf96f1",
+      "vtable_slot_count": 252,
+      "vtable_start": "0xfffffff006ded7e0"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c19c54",
+      "inherited_slot_targets_changed": [
+        0,
+        1,
+        7,
+        14,
+        21,
+        44,
+        79,
+        85,
+        86,
+        87,
+        111,
+        141,
+        155,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251
+      ],
+      "initializer": "0xfffffff005c33b94",
+      "initializer_entry": "0xfffffff006deb920",
+      "initializer_helper": "0xfffffff005c19b40",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c19bc8",
+          "stored_at": "0xfffffff005c19bf8"
+        }
+      ],
+      "metaclass": "0xfffffff007a458c0",
+      "metaclass_constructor": "0xfffffff005c19c6c",
+      "metaclass_constructor_thunk": "0xfffffff005c19b5c",
+      "metaclass_vptr": "0xfffffff006df0788",
+      "name": "IOMobileFramebufferLegacy",
+      "name_vm_address": "0xfffffff004f5c40a",
+      "osmetaclass_call": "0xfffffff005c19ca8",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [
+        211,
+        212,
+        242,
+        243,
+        292,
+        293,
+        321,
+        322,
+        329
+      ],
+      "sizeof": 5728,
+      "sizeof_instruction": "0xfffffff005c19ca4",
+      "slots_with_top_level_symbol_address": 164,
+      "super_metaclass": "0xfffffff007a41380",
+      "superclass": "IOMobileFramebufferService",
+      "vptr": "0xfffffff006defce0",
+      "vtable_end_exclusive": "0xfffffff006df0770",
+      "vtable_sha256": "2fbdb502f2266511976fc329814203be7c9e13d8ca3dcc69245deeba0a8b987f",
+      "vtable_slot_count": 338,
+      "vtable_start": "0xfffffff006defcd0"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c0f90c",
+      "inherited_slot_targets_changed": [
+        0,
+        1,
+        7
+      ],
+      "initializer": "0xfffffff005c0fb48",
+      "initializer_entry": "0xfffffff006deb8f0",
+      "initializer_helper": "0xfffffff005c0f7f0",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c0f878",
+          "stored_at": "0xfffffff005c0f8a8"
+        }
+      ],
+      "metaclass": "0xfffffff007a41380",
+      "metaclass_constructor": "0xfffffff005c0f924",
+      "metaclass_constructor_thunk": "0xfffffff005c0f80c",
+      "metaclass_vptr": "0xfffffff006dee878",
+      "name": "IOMobileFramebufferService",
+      "name_vm_address": "0xfffffff004f587d3",
+      "osmetaclass_call": "0xfffffff005c0f960",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [
+        169,
+        170,
+        171,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247
+      ],
+      "sizeof": 144,
+      "sizeof_instruction": "0xfffffff005c0f95c",
+      "slots_with_top_level_symbol_address": 242,
+      "super_metaclass": "0xfffffff007a41358",
+      "superclass": "IOMobileFramebuffer",
+      "vptr": "0xfffffff006dee080",
+      "vtable_end_exclusive": "0xfffffff006dee860",
+      "vtable_sha256": "ce018e14ce642563dc542ef21b912b23b8c23d719edb08f5b589447b67f7e9ca",
+      "vtable_slot_count": 252,
+      "vtable_start": "0xfffffff006dee070"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c0b170",
+      "initializer": "0xfffffff005c0f31c",
+      "initializer_entry": "0xfffffff006deb8e8",
+      "initializer_helper": "0xfffffff005c0afa0",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c0b028",
+          "stored_at": "0xfffffff005c0b058"
+        }
+      ],
+      "metaclass": "0xfffffff007a41330",
+      "metaclass_constructor": "0xfffffff005c0b188",
+      "metaclass_constructor_thunk": "0xfffffff005c0afbc",
+      "metaclass_vptr": "0xfffffff006dece58",
+      "name": "IOMobileFramebufferUserClient",
+      "name_vm_address": "0xfffffff004f58175",
+      "osmetaclass_call": "0xfffffff005c0b1c4",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "sizeof": 1184,
+      "sizeof_instruction": "0xfffffff005c0b1c0",
+      "slots_with_top_level_symbol_address": 177,
+      "super_metaclass": "0xfffffff0078ba9c8",
+      "superclass": "IOUserClient",
+      "vptr": "0xfffffff006dec868",
+      "vtable_end_exclusive": "0xfffffff006dece40",
+      "vtable_sha256": "cd243578d2f11702cc30f261c775a114275b9343b948dd7a9d179f6673f5fb2c",
+      "vtable_slot_count": 187,
+      "vtable_start": "0xfffffff006dec858"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c14274",
+      "initializer": "0xfffffff005c15a5c",
+      "initializer_entry": "0xfffffff006deb908",
+      "initializer_helper": "0xfffffff005c140a4",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c1412c",
+          "stored_at": "0xfffffff005c1415c"
+        }
+      ],
+      "metaclass": "0xfffffff007a41480",
+      "metaclass_constructor": "0xfffffff005c1428c",
+      "metaclass_constructor_thunk": "0xfffffff005c140c0",
+      "metaclass_vptr": "0xfffffff006deec30",
+      "name": "InterruptEventSourceBridge",
+      "name_vm_address": "0xfffffff004f5b9f2",
+      "osmetaclass_call": "0xfffffff005c142c8",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "sizeof": 24,
+      "sizeof_instruction": "0xfffffff005c142c4",
+      "slots_with_top_level_symbol_address": 10,
+      "super_metaclass": "0xfffffff0078bae68",
+      "superclass": "OSObject",
+      "vptr": "0xfffffff006deeb98",
+      "vtable_end_exclusive": "0xfffffff006deec18",
+      "vtable_sha256": "0e9ae07a399273a19dbe5c555e9a37b957b32978cfd007803225f70dd37db922",
+      "vtable_slot_count": 16,
+      "vtable_start": "0xfffffff006deeb88"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c14e00",
+      "initializer": "0xfffffff005c15a5c",
+      "initializer_entry": "0xfffffff006deb908",
+      "initializer_helper": "0xfffffff005c14c30",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c14cb8",
+          "stored_at": "0xfffffff005c14ce8"
+        }
+      ],
+      "metaclass": "0xfffffff007a414a8",
+      "metaclass_constructor": "0xfffffff005c14e18",
+      "metaclass_constructor_thunk": "0xfffffff005c14c4c",
+      "metaclass_vptr": "0xfffffff006deee00",
+      "name": "TimerEventSourceBridge",
+      "name_vm_address": "0xfffffff004f5ba2d",
+      "osmetaclass_call": "0xfffffff005c14e54",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "sizeof": 24,
+      "sizeof_instruction": "0xfffffff005c14e50",
+      "slots_with_top_level_symbol_address": 10,
+      "super_metaclass": "0xfffffff0078bae68",
+      "superclass": "OSObject",
+      "vptr": "0xfffffff006deed70",
+      "vtable_end_exclusive": "0xfffffff006deede8",
+      "vtable_sha256": "b715ad766e9020947ae756e81ef2adb4fb8af83b1d0b6208ac924294598f05ed",
+      "vtable_slot_count": 15,
+      "vtable_start": "0xfffffff006deed60"
+    },
+    {
+      "get_metaclass_slot": 7,
+      "get_metaclass_target": "0xfffffff005c174cc",
+      "initializer": "0xfffffff005c19570",
+      "initializer_entry": "0xfffffff006deb910",
+      "initializer_helper": "0xfffffff005c172bc",
+      "instance_vptr_writes": [
+        {
+          "materialized_at": "0xfffffff005c17344",
+          "stored_at": "0xfffffff005c1738c"
+        }
+      ],
+      "metaclass": "0xfffffff007a414d0",
+      "metaclass_constructor": "0xfffffff005c174e4",
+      "metaclass_constructor_thunk": "0xfffffff005c172d8",
+      "metaclass_vptr": "0xfffffff006def0a8",
+      "name": "UPAsynchronousScheduler",
+      "name_vm_address": "0xfffffff004f5bac6",
+      "osmetaclass_call": "0xfffffff005c17520",
+      "osmetaclass_got_slot": "0xfffffff006deb2f8",
+      "osmetaclass_stub": "0xfffffff005c34e0c",
+      "pure_virtual_slots": [],
+      "secondary_vtable": {
+        "object_offset": 16,
+        "vptr": "0xfffffff006def088",
+        "vptr_stored_at": "0xfffffff005c17390",
+        "vtable_slot_count": 1
+      },
+      "sizeof": 45152,
+      "sizeof_instruction": "0xfffffff005c1751c",
+      "slots_with_top_level_symbol_address": 11,
+      "super_metaclass": "0xfffffff0078bae68",
+      "superclass": "OSObject",
+      "vptr": "0xfffffff006deeff0",
+      "vtable_end_exclusive": "0xfffffff006def078",
+      "vtable_sha256": "eab77e597b08df5aca43ab57b331f8abfd0a3c8aa9cbf2369fc6cfc4f0fad81d",
+      "vtable_slot_count": 17,
+      "vtable_start": "0xfffffff006deefe0"
+    }
+  ],
+  "exact_blocker": "IOMobileFramebufferLegacy registers in this bundle, but its LC_SYMTAB has zero symbols. The registration and vtable bounds do not identify the required legacy virtual methods, their signatures, the opaque override slots or the request and object field offsets.",
+  "generated_header": null,
+  "kernel_get_metaclass_slot": 7,
+  "kernel_lc_symtab_symbol_count": 5873,
+  "kernelcache": {
+    "build": "20H392",
+    "path": "artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed",
+    "sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71",
+    "size": 51019776
+  },
+  "layout_evidence": {
+    "sizeof": "The w3 argument to the stock OSMetaClass constructor stub, verified through its GOT slot.",
+    "slots": "Consecutive executable pointers after the Itanium header, bounded by the next metaclass table or a verified secondary table header. The count excludes ABI header words.",
+    "symbol_scope": "The slot symbol count matches pointer addresses against the top-level kernel symbol table. The embedded bundle has no symbols for qualifying legacy method signatures.",
+    "vptr": "Address point stored by an instance constructor, matched to its registered metaclass through the getMetaClass getter."
+  },
+  "registration_inventory": {
+    "class_count": 12,
+    "module_initializer_count": 10,
+    "osmetaclass_constructor": "0xfffffff0076dfc74",
+    "other_initializer_calls": [
+      {
+        "callee": "0xfffffff007710b88",
+        "helper": "0xfffffff005c2d218",
+        "initializer": "0xfffffff005c33b94",
+        "literal": "setActive",
+        "storage": "0xfffffff007a5d900"
+      }
+    ]
+  },
+  "schema_version": 1,
+  "source_contract": {
+    "base_and_request_types": {
+      "IOMobileFramebufferLegacy": [
+        190,
+        490,
+        499,
+        524,
+        535,
+        544,
+        548,
+        552,
+        555,
+        576,
+        801,
+        841,
+        988,
+        1227
+      ],
+      "OriginalLegacyStateRequest": [
+        506
+      ],
+      "OriginalLegacySwapRequest": [
+        200,
+        201,
+        206,
+        209,
+        214,
+        237,
+        241,
+        258,
+        263,
+        292,
+        297,
+        375,
+        428,
+        607,
+        774,
+        793,
+        806,
+        904
+      ]
+    },
+    "configuration_macros": {
+      "NATIVE_LEGACY_CANCEL_SWAPS": [
+        815
+      ],
+      "NATIVE_LEGACY_DEFAULT_SURFACE": [
+        1011
+      ],
+      "NATIVE_LEGACY_LEAVES": [
+        1224
+      ],
+      "NATIVE_LEGACY_MACOS": [
+        23,
+        165,
+        826,
+        835,
+        901,
+        961,
+        1015,
+        1026
+      ]
+    },
+    "framebuffer_helpers": {
+      "activateOnlyPendingSwap": [
+        798
+      ],
+      "applyStateRequest": [
+        507
+      ],
+      "getDisplayDimensions": [
+        328,
+        621,
+        647,
+        915,
+        950,
+        1006,
+        1211
+      ],
+      "installBootDimensions": [
+        1005
+      ],
+      "installDefaultSurface": [
+        1013
+      ],
+      "pendingSwapRequest": [
+        607
+      ]
+    },
+    "header": "OriginalLegacyFramebufferABI.h",
+    "layout_offsets": {
+      "kLegacyCurrentSwap": [
+        847
+      ],
+      "kLegacySwapInfoHeld": [
+        856
+      ],
+      "kLegacySwapInfoTime": [
+        853
+      ],
+      "kLegacyVsyncClients": [
+        438
+      ],
+      "kNotifyAsyncReference": [
+        880
+      ],
+      "kNotifyLastTime": [
+        868,
+        879
+      ],
+      "kNotifyMask": [
+        867,
+        886
+      ],
+      "kRequestDims": [
+        179,
+        925,
+        953
+      ],
+      "kRequestDropReasons": [
+        849
+      ],
+      "kRequestMasks": [
+        179,
+        917,
+        953
+      ],
+      "kRequestOptions": [
+        179,
+        924,
+        951
+      ],
+      "kRequestRect0": [
+        179,
+        919
+      ],
+      "kRequestRect1": [
+        179,
+        919
+      ],
+      "kRequestSurfaces": [
+        179,
+        217,
+        617,
+        914,
+        949
+      ],
+      "kRequestSwapInfoA": [
+        854
+      ],
+      "kRequestSwapInfoB": [
+        855
+      ]
+    },
+    "layout_requirements": "The base class declaration must preserve instance extent, alignment, inheritance, structors and virtual order. NATIVE_LEGACY_LEAVES expands to opaque slot overrides. The two request types, field offsets and framebuffer helpers need independent ABI evidence.",
+    "named_overrides": {
+      "cancelSwapsAfterTimeout": [
+        820
+      ],
+      "collectCompletionReports": [
+        845,
+        894
+      ],
+      "doSwapInfoNotify": [
+        864
+      ],
+      "executeFactoryConfigurations": [
+        890
+      ],
+      "factoryPortal": [
+        889
+      ],
+      "free": [
+        490
+      ],
+      "getColorRemapMode": [
+        1219
+      ],
+      "getDotPitch": [
+        971
+      ],
+      "getRefreshAttributes": [
+        575
+      ],
+      "isMainDisplay": [
+        569
+      ],
+      "kickSwapQueue": [
+        591
+      ],
+      "newUserClient": [
+        986
+      ],
+      "notifyCrcReady": [
+        892
+      ],
+      "registerService": [
+        560
+      ],
+      "setColorRemapMode": [
+        1218
+      ],
+      "setDigitalOutMode": [
+        1209
+      ],
+      "setDisplayDevice": [
+        1215
+      ],
+      "setFrameInfoNotificationState": [
+        891
+      ],
+      "setGammaTable": [
+        1217
+      ],
+      "setNotifyTagMaskGated": [
+        884
+      ],
+      "setPowerState": [
+        551
+      ],
+      "start": [
+        509
+      ],
+      "startHardware": [
+        991
+      ],
+      "stop": [
+        491
+      ],
+      "supportedFrameInfo": [
+        982
+      ],
+      "swapSetColorMatrix": [
+        1221
+      ],
+      "validateSwap": [
+        904
+      ]
+    },
+    "path": "../unixnu-src/drivers/GopFramebuffer/NativeLegacyDisplay.cpp",
+    "qualified_base_calls": {
+      "completeCurrentSwap": [
+        801
+      ],
+      "free": [
+        490
+      ],
+      "getRefreshAttributes": [
+        576
+      ],
+      "newUserClient": [
+        988
+      ],
+      "setPowerState": [
+        552,
+        555
+      ],
+      "start": [
+        524
+      ],
+      "stop": [
+        499,
+        535,
+        544,
+        548
+      ]
+    },
+    "scope": "Usage in NativeLegacyDisplay.cpp, including conditional branches. NativeLegacyRequest.h supplies local scalar helpers. Names, signatures and slot comments in the driver are source requirements, not proofs of the stock binary ABI.",
+    "sha256": "465f5ebfe1df7228c66ecebd2b17a9971a7af64882efd132a907b1b0abacb78a",
+    "structors_macro": {
+      "OSDeclareDefaultStructors": [
+        191
+      ],
+      "OSDefineMetaClassAndStructors": [
+        1227
+      ]
+    }
+  },
+  "static_abi_qualified": false,
+  "status": "archive_blocked"
+}
