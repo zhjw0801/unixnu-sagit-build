@@ -5,6 +5,7 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+import re
 import runpy
 import struct
 import subprocess
@@ -18,6 +19,7 @@ BUILD = runpy.run_path(str(Path(__file__).with_name("build-sagit-gop-framebuffer
 EXTRACT = runpy.run_path(str(Path(__file__).with_name("extract-20h392-legacy-display-abi.py")))
 SLOT_MAP = runpy.run_path(str(Path(__file__).with_name("map-20h392-legacy-vtable-slots.py")))
 WAVE3 = runpy.run_path(str(Path(__file__).with_name("build-20h392-wave3-display-prelink.py")))
+MOBILE = runpy.run_path(str(Path(__file__).with_name("build-sagit-mobile-display-arm64.py")))
 OFFLINE = Path("/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392")
 WAVE2_OUTPUT = OFFLINE / "wave2-static"
 WAVE3_OUTPUT = OFFLINE / "m8-pre-wave3-display-prelink"
@@ -507,6 +509,137 @@ class LegacyVtableMapTests(unittest.TestCase):
             evidence.string(0xfffffff005c1b5ec, 1, 0xfffffff004f5cc01, "different literal")
         with self.assertRaisesRegex(ValueError, "expected BL"):
             evidence.bl(0xfffffff005c1b5e0, 0xfffffff005c1e12c)
+
+
+class MobileDisplayABITests(unittest.TestCase):
+    METHODS = {
+        182: ("beforeExternalMethod", "IOReturn beforeExternalMethod()", "20beforeExternalMethodEv"),
+        193: ("releaseClientState", "IOReturn releaseClientState(IOUserClient *)",
+              "18releaseClientStateEP12IOUserClient"),
+        246: ("getDisplayDimensions", "void getDisplayDimensions(uint32_t *, uint32_t *)",
+              "20getDisplayDimensionsEPjS0_"),
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = MOBILE["REPORT"].read_bytes()
+        cls.report = json.loads(cls.raw)
+
+    def test_mobile_header_layout_and_virtual_slots(self):
+        header = MOBILE["HEADER"].read_text()
+        self.assertIn("class IOMobileFramebuffer : public IOService", header)
+        self.assertIn("OSDeclareAbstractStructors(IOMobileFramebuffer)", header)
+        self.assertIn("uint64_t familyPrivate;", header)
+        self.assertIn("static_assert(sizeof(IOService) == 136 && sizeof(IOMobileFramebuffer) == 144);", header)
+        declarations = re.findall(r"^\s*virtual\s+(.+?)\s*=\s*0;\s*//\s*(\d+)\s*$", header, re.MULTILINE)
+        self.assertEqual(len(re.findall(r"\bvirtual\b", header)), 84)
+        self.assertEqual([int(slot) for _, slot in declarations], list(range(168, 252)))
+        for declaration, slot_text in declarations:
+            slot = int(slot_text)
+            with self.subTest(slot=slot):
+                if slot in self.METHODS:
+                    self.assertEqual(declaration, self.METHODS[slot][1])
+                else:
+                    self.assertEqual(declaration, f"__attribute__((noreturn)) void unclassified{slot}()")
+
+    def test_mobile_report_schema_encoding_and_slot_targets(self):
+        report = self.report
+        self.assertEqual(self.raw, BUILD["report_bytes"](report))
+        self.assertEqual(set(report), {"schema_version", "status", "runtime_qualified", "registry_published",
+                                       "build", "inputs", "object", "symbol_audit", "parent_abi"})
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["status"], "object_built_and_vtable_verified")
+        self.assertIs(report["runtime_qualified"], False)
+        self.assertIs(report["registry_published"], False)
+        self.assertEqual(report["build"]["target"], "arm64-apple-ios16.0")
+        self.assertEqual(report["build"]["compile"]["exit_code"], 0)
+        obj = report["object"]
+        self.assertEqual(obj["name"], "SagitNativeMobileDisplay.o")
+        self.assertGreater(obj["bytes"], 0)
+        self.assertRegex(obj["sha256"], r"^[0-9a-f]{64}$")
+        for key in ("header", "source", "legacy_vtable_map", "display_abi"):
+            evidence = report["inputs"][key]
+            self.assertEqual(evidence["sha256"], BUILD["sha"](BUILD["ROOT"] / evidence["path"]))
+        vtable = obj["vtable"]
+        self.assertEqual(vtable["symbol"], "__ZTV24SagitNativeMobileDisplay")
+        self.assertEqual((vtable["total"], vtable["inherited"], vtable["pointer_bytes"]), (252, 168, 8))
+        self.assertEqual((vtable["header_words"], vtable["trailing_null_words"]), (2, 1))
+        self.assertEqual(vtable["symbol_extent_bytes"], (2 + 252 + 1) * 8)
+        slots = vtable["slots"]
+        self.assertEqual(sorted(map(int, slots)), list(range(168, 252)))
+        for index, slot in slots.items():
+            with self.subTest(slot=index):
+                number = int(index)
+                method, _, mangled = self.METHODS.get(number, (f"unclassified{number}", "", f"15unclassified{number}Ev"))
+                self.assertEqual(slot, {"method": method, "symbol": "__ZN24SagitNativeMobileDisplay" + mangled,
+                                        "unclassified": number not in self.METHODS})
+
+    def test_mobile_symbol_and_parent_address_accounting(self):
+        audit = self.report["symbol_audit"]
+        rows = audit["symbols"]
+        self.assertEqual(sorted(rows), self.report["object"]["undefined_symbols"])
+        self.assertEqual(audit["undefined_count"], len(rows))
+        counts = audit["counts"]
+        self.assertEqual(set(counts), {"resolved_in_kernel", "requires_parent_glue", "unresolved"})
+        self.assertEqual(sum(counts.values()), audit["undefined_count"])
+        for category, count in counts.items():
+            self.assertEqual(count, sum(row["category"] == category for row in rows.values()))
+        for symbol, row in rows.items():
+            if row["category"] == "resolved_in_kernel":
+                self.assertTrue(row["wave2_map_objects"], symbol)
+                definition, = row["wave3_external_definitions"]
+                self.assertRegex(definition["address"], r"^0x[0-9a-f]+$")
+                self.assertFalse(definition["segment"].startswith(("__PRELINK", "__PLK")))
+
+        parent = self.report["parent_abi"]
+        self.assertEqual((parent["stock_build"], parent["sizeof"], parent["bundle"]),
+                         ("20H392", 144, "com.apple.iokit.IOMobileGraphicsFamily"))
+        stock = next(row for row in json.loads(EXTRACT["REPORT"].read_bytes())["classes"]
+                     if row["name"] == "IOMobileFramebuffer")
+        for anchor in ("metaclass", "vptr", "vtable_start"):
+            self.assertEqual(parent[anchor]["stock_address"], stock[anchor])
+        self.assertEqual(parent["vptr"]["wave3_verified_slots"], 252)
+        for source in ("stock_address", "wave3_address"):
+            self.assertEqual(int(parent["vptr"][source], 16) - int(parent["vtable_start"][source], 16), 16)
+        self.assertGreater(parent["metaclass"]["wave3_verified_references"], 0)
+
+        glue = {name: row for name, row in rows.items() if row["category"] == "requires_parent_glue"}
+        expected = {
+            "__ZN19IOMobileFramebuffer10gMetaClassE": {
+                key: parent["metaclass"][key] for key in ("stock_address", "wave3_address")},
+            "__ZN19IOMobileFramebufferC2EPK11OSMetaClass": {"stock_address": None, "wave3_address": None},
+            "__ZN19IOMobileFramebufferD2Ev": {"stock_address": None, "wave3_address": None},
+        }
+        self.assertEqual({name: row["parent_address_evidence"] for name, row in glue.items()}, expected)
+        for row in glue.values():
+            self.assertEqual(row["wave2_map_objects"], [])
+            self.assertEqual(row["wave3_external_definitions"], [])
+
+    @unittest.skipUnless(MOBILE["OBJECT"].is_file(), "local SagitNativeMobileDisplay.o is required for replay")
+    def test_mobile_replays_local_object_slots_and_hashes(self):
+        path = MOBILE["OBJECT"]
+        recorded = self.report["object"]
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), recorded["sha256"])
+        self.assertEqual(path.stat().st_size, recorded["bytes"])
+        self.assertEqual(MOBILE["verify_object"](path), recorded)
+        symbols = subprocess.check_output(
+            ["xcrun", "--no-cache", "--sdk", "iphoneos", "nm", "-ju", str(path)], text=True)
+        self.assertEqual(sorted(set(symbols.splitlines())), recorded["undefined_symbols"])
+
+        # Make slot 246 point to slot 249's implementation without changing the table size.
+        object_data = bytearray(path.read_bytes())
+        image = MOBILE["MachO"](object_data, 1)
+        vtable = recorded["vtable"]
+        section = next(row for row in image.sections if f"{row.segment},{row.name}" == vtable["section"])
+        address_point = vtable["section_offset"] + 16
+        relocations = {
+            offset: (index, attributes) for index, (offset, attributes) in enumerate(image.section_relocations(section))
+        }
+        dimensions_relocation, _ = relocations[address_point + 246 * 8]
+        _, wrong_target = relocations[address_point + 249 * 8]
+        struct.pack_into("<I", object_data, section.relocations + 8 * dimensions_relocation + 4, wrong_target)
+        with self.assertRaisesRegex(ValueError, r"slot 246: .*unclassified249"):
+            MOBILE["verify_object"](Mock(read_bytes=Mock(return_value=bytes(object_data))))
 
 
 if __name__ == "__main__":
