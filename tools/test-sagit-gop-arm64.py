@@ -1133,5 +1133,80 @@ class UnifiedM8PreQemuTests(unittest.TestCase):
         ))
 
 
+class Wave3UnifiedEnvelopeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.builder = runpy.run_path(str(Path(__file__).with_name("build-m8-pre-wave3-unified-envelope.py")))
+        cls.output = cls.builder["OUTPUT"]
+        cls.report_path = cls.builder["REPORT"]
+        cls.report = json.loads(cls.report_path.read_bytes())
+
+    def test_report_is_canonical_and_static_only(self):
+        self.assertEqual(self.report_path.read_bytes(), BUILD["report_bytes"](self.report))
+        self.assertEqual(self.report["status"], "static-transport-verified")
+        for flag in ("bootable", "runtime_qualified", "device_tested", "real_device_ladder_member"):
+            self.assertIs(self.report[flag], False)
+
+    def test_wave3_closure_and_original_wave2_inputs(self):
+        profile = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(self.report["components"], sorted(profile["components"]))
+        self.assertEqual(self.report["component_count"], 27)
+        self.assertEqual(self.report["early_security_initializers"],
+                         {"com.apple.driver.AppleMobileFileIntegrity": 0xfffffff0046f8320})
+        self.assertEqual(self.report["dups_in_kernel"], 0)
+        self.assertEqual(self.report["display_vtable_slots"], 252)
+        self.assertLessEqual(self.report["kernel_stripped_lzma_bytes"], 37_748_736)
+        self.assertLessEqual(self.report["artifacts"]["payload.img.lzma"]["bytes"], 37_748_736)
+        for name in ("trust-startup.o", "libSagitStorageBindings.a", "original-bindings.S"):
+            artifact = self.report["inputs"][name]
+            self.assertEqual(self.builder["measure"](Path(artifact["path"])),
+                             {key: artifact[key] for key in ("bytes", "sha256")})
+        self.assertEqual(self.report["inputs"]["original-bindings.S"]["sha256"],
+                         "d549d065ad136176c1cfc5b2868a9beb91c1fcd8870ee1a859085e5d6760b390")
+
+    def test_replay_link_map_and_macho_checks(self):
+        link_map = self.output / "kernel-link.map"
+        self.assertEqual(self.builder["map_report"](link_map), self.report["link_map"])
+        self.assertEqual(set(self.report["link_map"]["retained_hardware_probes"]),
+                         {"_sagit_ufs_ro_probe_start", "_sagit_input_probe_start", "_sagit_disp_probe_start"})
+        self.assertEqual(self.builder["symbol_report"](
+            self.output / "kernel.native", self.output / "kernel.macho", self.output, None),
+            self.report["symbols"])
+
+    def test_replay_transport_and_trust_cache(self):
+        unpack = runpy.run_path(str(Path(__file__).with_name("mksagit-payload-lzma.py")))["unpack"]
+        image = (self.output / self.builder["TRANSPORT"]).read_bytes()
+        sections = runpy.run_path(str(Path(__file__).with_name("repack-bootimg.py")))["unpack"](image)
+        ramdisk = (self.output / "payload.img.lzma").read_bytes()
+        self.assertEqual(len(image) % 65536, 0)
+        self.assertEqual(sections[3], ramdisk)
+        self.assertEqual(unpack(ramdisk), (self.output / "payload.img").read_bytes())
+        payload = self.report["fat16"]
+        self.assertEqual(payload["bytes"], 56 << 20)
+        self.assertEqual(payload["volume_label"], "ADRENOLINE")
+        self.assertGreater(payload["free_bytes"], 0)
+        self.assertEqual(payload["kernel_args"], self.builder["WAVE6_ARGS"])
+        self.assertEqual(payload["files"]["EFI/UniXNU/Payloads/ValidTrustCaches.bin"], {
+            "bytes": 67620,
+            "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537",
+        })
+        trust = subprocess.check_output([
+            "mtype", "-i", self.output / "payload.img", "::/EFI/UniXNU/Payloads/ValidTrustCaches.bin",
+        ])
+        self.assertEqual(trust, self.builder["TRUST"].read_bytes())
+
+    def test_artifacts_and_verifier_stdout_match_report(self):
+        self.assertEqual((self.output / "convergence-summary.json").read_bytes(), self.report_path.read_bytes())
+        self.assertEqual(len(self.report["artifacts"]), 10)
+        for name, measured in self.report["artifacts"].items():
+            with self.subTest(name=name):
+                self.assertEqual(self.builder["measure"](self.output / name), measured)
+        verify = self.report["verify_image"]
+        self.assertEqual(verify["exit_code"], 0)
+        self.assertEqual(verify["status"], "PASS")
+        self.assertEqual((self.output / "verify-image.txt").read_text().splitlines(), verify["stdout"])
+        self.assertIn("Image verification: PASS", verify["stdout"])
+
+
 if __name__ == "__main__":
     unittest.main()
