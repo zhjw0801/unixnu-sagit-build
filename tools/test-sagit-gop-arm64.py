@@ -1208,5 +1208,91 @@ class Wave3UnifiedEnvelopeTests(unittest.TestCase):
         self.assertIn("Image verification: PASS", verify["stdout"])
 
 
+class FbSelectorAuditTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.audit = runpy.run_path(str(Path(__file__).with_name("audit-20h392-fb-selectors.py")))
+        cls.raw = cls.audit["REPORT"].read_bytes()
+        cls.report = json.loads(cls.raw)
+        cls.rows = cls.report["selectors"]
+
+    def test_all_descriptors_match_stock_bytes_and_wave3_addresses(self):
+        self.assertEqual(self.report["dispatch_table"]["bounds_instructions"][0],
+                         {"address": "0xfffffff005c0d2f4", "word": "71015d08"})
+        self.assertEqual(self.report["dispatch_table"]["file_offset"], "0x29b4f58")
+        with self.audit["STOCK"].open("rb") as stream:
+            stream.seek(0x29b4f58)
+            descriptors = stream.read(87 * 24)
+        self.assertEqual([row["selector"] for row in self.rows], list(range(87)))
+        self.assertEqual(b"".join(bytes.fromhex(row["raw_hex"]) for row in self.rows), descriptors)
+        for selector, (handler, *counts) in enumerate(struct.iter_unpack("<Q4I", descriptors)):
+            with self.subTest(selector=selector):
+                row = self.rows[selector]
+                self.assertEqual(int(row["entry_address"], 16), 0xfffffff006decf58 + selector * 24)
+                self.assertEqual([row[key] for key in self.audit["FIELDS"]], counts)
+                self.assertEqual(row["handler_va_unslid"], hex(handler) if handler else None)
+                self.assertEqual(row["handler_va_wave3"], hex(handler - 0x1000000) if handler else None)
+        self.assertEqual(self.rows[86]["structure_input_size"], 0xffffffff)
+
+    def test_reference_anchors_and_additional_provider_calls(self):
+        anchors = self.report["legacy_cross_check"]
+        self.assertEqual({int(n): value["slot"] for n, value in anchors.items()},
+                         {6: 176, 8: 246, 72: 208, 74: 212})
+        self.assertTrue(all(value["status"] == "match" for value in anchors.values()))
+        self.assertEqual(self.rows[72]["proven_slots"], [208, 209, 210])
+        self.assertEqual(self.rows[81]["proven_slots"], [217])
+        self.assertEqual(self.rows[81]["direct_bl_calls"], [])
+        self.assertEqual(self.rows[47]["proven_slots"], [191])
+        self.assertNotIn(5, self.rows[47]["proven_slots"])
+        self.assertEqual(self.rows[47]["provider_vtable_calls"][0]["loads"][0],
+                         {"address": "0xfffffff005c0cf50", "word": "f9406d08"})
+
+    def test_classification_and_sagit_coverage(self):
+        counts = Counter(row["classification"] for row in self.rows)
+        self.assertEqual(counts, {"null_handler": 9, "no_provider_vtable_call_seen": 15,
+                                  "proven_direct_vtable_slot": 63})
+        nulls = [row["selector"] for row in self.rows if row["classification"] == "null_handler"]
+        self.assertEqual(nulls, [59, 60, 61, 62, 63, 64, 65, 70, 71])
+        summary = self.report["summary"]
+        self.assertEqual(summary["classification_counts"], {**counts, "indirect_or_multi_hop": 0})
+        self.assertEqual(summary["non_null_handlers"], 78)
+        self.assertEqual(summary["sagit_implemented_slots_hit"], [246])
+        self.assertEqual(len(summary["sagit_unclassified_stubs_hit"]), 65)
+        self.assertEqual([int(slot) for slot, row in self.report["sagit_framebuffer_slots"].items()
+                          if row["status"] == "implemented"], [182, 193, 246])
+        for row in self.report["proven_vtable_slots"]:
+            self.assertEqual(set(row["stock_vtables"]), {"IOMobileFramebuffer", "IOMobileFramebufferLegacy"})
+
+    def test_scan_rejects_unrelated_receivers_and_stops_at_boundaries(self):
+        words = (
+            0x34000041,  # CBZ w1, +8. One path skips the provider load.
+            0xf9406c00,  # LDR x0, [x0, #0xd8]
+            0xf9400008, 0xf942c108, 0xd63f0100, 0xd65f03c0,
+            0x94000001,  # BL after RET, outside the function scan.
+        )
+        fake = Mock()
+        fake.data = struct.pack(f"<{len(words)}I", *words)
+        start = 0x1000
+        fake.offset.return_value = 0
+        text = self.audit["Text"](fake, (start, start + len(fake.data)))
+        straight_line = text.scan(start + 4, [text.end])
+        joined = text.scan(start, [text.end])
+        self.assertEqual([edge["slot"] for edge in straight_line["provider_vtable_calls"]], [176])
+        self.assertEqual(joined["provider_vtable_calls"], [])
+        self.assertEqual(joined["unresolved_transfers"][0]["kind"], "blr")
+        self.assertEqual(joined["direct_bl_calls"], [])
+        cut = text.scan(start + 4, [start + 16, text.end])
+        self.assertEqual(cut["provider_vtable_calls"], [])
+        self.assertEqual(cut["stop_reason"], "next_known_entry")
+
+    def test_replay_is_canonical_and_rejects_wrong_kernelcache(self):
+        replay = self.audit["generate"]()
+        self.assertEqual(self.audit["report_bytes"](replay), self.raw)
+        wrong = Mock()
+        wrong.read_bytes.return_value = b"wrong kernelcache"
+        with self.assertRaisesRegex(ValueError, "kernelcache SHA-256 mismatch"):
+            self.audit["generate"](wrong)
+
+
 if __name__ == "__main__":
     unittest.main()
