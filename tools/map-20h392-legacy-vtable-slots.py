@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Map NativeLegacyDisplay requirements against the pinned 20H392 ARM64 image."""
+"""Map native display requirements against the pinned 20H392 ARM64 image."""
 
 import argparse
 from collections import Counter
@@ -23,6 +23,8 @@ CLIENT = "IOMobileFramebufferUserClient"
 REQUEST = "IOMFBSwapIORequest"
 CLASSES = (FRAMEBUFFER, SERVICE, LEGACY, CLIENT, REQUEST)
 KERNEL_BASES = ("IOService", "IOUserClient", "OSObject")
+MOBILE_SOURCE = ABI["SOURCE"].with_name("NativeMobileDisplay.cpp")
+MOBILE_HEADER = MOBILE_SOURCE.with_name("OriginalMobileFramebufferABI.h")
 require = ABI["require"]
 
 
@@ -132,6 +134,13 @@ class BinaryEvidence:
                                    "note": note, "evidence": list(evidence)}
         return {"table": cls, "slot": index}
 
+    def slot_target(self, cls, index, target):
+        row = self.rows[cls]
+        address = int(row["vptr"], 16) + 8 * index
+        require(self.slots[cls][index] == target, f"target mismatch for {cls}[{index}]")
+        return {"kind": "vtable_entry", "table": cls, "slot": index,
+                "entry_address": hex(address), "target": hex(target)}
+
     def vtables(self):
         result = {}
         for name in CLASSES:
@@ -220,6 +229,112 @@ def direct_symbol(binary, name):
     return {"kind": "kernel_symbol", "symbol": name, "address": hex(binary.symbols[name])}
 
 
+def map_mobile_display(b, layouts, dispatch_table):
+    source_raw = (ROOT / MOBILE_SOURCE).read_bytes()
+    header_raw = (ROOT / MOBILE_HEADER).read_bytes()
+    source = source_raw.decode().splitlines()
+    header = header_raw.decode().splitlines()
+    require(re.search(r"sizeof\(IOMobileFramebuffer\)\s*==\s*144", header_raw.decode()),
+            "iOS 17 framebuffer sizeof assertion changed")
+    virtuals = [(line_no, line.strip()) for line_no, line in enumerate(header, 1)
+                if line.strip().startswith("virtual ")]
+    require(len(virtuals) == 94, "iOS 17 framebuffer declaration count changed")
+    reference_slots = {}
+    for slot, (line_no, declaration) in enumerate(virtuals, 168):
+        if match := re.search(r"\bunclassified(\d+)\(", declaration):
+            require(int(match[1]) == slot, "iOS 17 framebuffer slot sequence changed")
+        else:
+            method = re.search(r"(\w+)\(", declaration)
+            require(method is not None, "missing iOS 17 framebuffer method")
+            reference_slots[method[1]] = (slot, line_no, declaration)
+
+    methods = {}
+
+    def record(name, slot, target, operation, note, *evidence):
+        declarations = [(number, line.strip()) for number, line in enumerate(source, 1)
+                        if re.search(rf"\b{name}\(.*\)\s*override\s*{{", line)]
+        require(len(declarations) == 1, f"expected one NativeMobileDisplay::{name} override")
+        source_line, declaration = declarations[0]
+        ref_slot, header_line, header_declaration = reference_slots[name]
+        claim = b.claim(FRAMEBUFFER, slot, name, note,
+                        b.slot_target(FRAMEBUFFER, slot, b.pure),
+                        b.slot_target(SERVICE, slot, b.pure),
+                        b.slot_target(LEGACY, slot, target), *evidence)
+        methods[name] = {
+            "status": "proven", "stock_slot": claim["slot"], "stock_operation": operation,
+            "stock_implementation": hex(target), "reference_slot": ref_slot,
+            "source_declaration": declaration.split(" override", 1)[0], "source_line": source_line,
+            "reference_declaration": header_declaration, "reference_line": header_line,
+        }
+
+    index, external = b.anchor(
+        CLIENT, "IOUserClient",
+        "__ZN12IOUserClient14externalMethodEjP25IOExternalMethodArgumentsP24IOExternalMethodDispatchP8OSObjectPv")
+    record("beforeExternalMethod", 182, 0xfffffff005c32684, "external-method preflight",
+           "The anchored externalMethod calls the display with no extra arguments. "
+           "A nonzero w0 returns before dispatch; the Legacy implementation returns zero.",
+           external, b.slot_target(CLIENT, index, 0xfffffff005c0d2a0),
+           b.code(0xfffffff005c0d31c, 0xf9406d00),
+           b.dispatch(0xfffffff005c0d320, 0xfffffff005c0d328, FRAMEBUFFER, 182),
+           b.code(0xfffffff005c0d32c, 0xb9001fe0, 0xb9401fe8, 0x71000108, 0x1a9f17e8,
+                  0x370000a8, 0x14000001, 0xb9401fe8, 0xb81fc3a8, 0x14000054),
+           b.code(0xfffffff005c32684, 0xd10043ff, 0xf90007e0, 0x52800000, 0x910043ff, ABI["RET"]))
+
+    index, stop = b.anchor(CLIENT, "IOUserClient", "__ZN9IOService4stopEPS_")
+    record("releaseClientState", 193, 0xfffffff005c2afb8, "hdcp_client_will_stop",
+           "This is the stop-time binding described in NativeMobileDisplay.cpp. The stock "
+           "client passes itself and checks w0. The failure string identifies the stock hook "
+           "as HDCP-specific, and the Legacy implementation clears state for the matching client.",
+           stop, b.slot_target(CLIENT, index, 0xfffffff005c0b71c),
+           b.code(0xfffffff005c0b7f4, 0xf94017e1, 0xf9406c20),
+           b.dispatch(0xfffffff005c0b7fc, 0xfffffff005c0b804, FRAMEBUFFER, 193),
+           b.code(0xfffffff005c0b808, 0xb81e43a0, 0xb85e43a8, 0x71000108, 0x1a9f17e8, 0x370001a8),
+           b.string(0xfffffff005c0b82c, 10, 0xfffffff004f582cf,
+                    "virtual void IOMobileFramebufferUserClient::stop(IOService *)"),
+           b.string(0xfffffff005c0b83c, 0, 0xfffffff004f582a3,
+                    "%s: hdcp_client_will_stop failed with 0x%x\n"),
+           b.code(0xfffffff005c2afb8, 0xd100c3ff, 0xa9027bfd, 0x910083fd, 0xf81f83a0, 0xf9000be1),
+           b.code(0xfffffff005c2afdc, 0xf94007e8, 0xf94ad508, 0xf9400be9, 0xeb090108, 0x1a9f17e8),
+           b.code(0xfffffff005c2b058, 0xf94007e8, 0xf90af91f),
+           b.code(0xfffffff005c2b074, 0x52800000, 0xa9427bfd, 0x9100c3ff, ABI["RET"]))
+
+    dimensions_selector = dispatch_table["selectors"]["8"]
+    record("getDisplayDimensions", 246, 0xfffffff005c327ac, "display width and height query",
+           "Selector 8 passes two 32-bit output destinations through its wrapper and returns "
+           "them in order. The Legacy implementation writes the fields that the binary labels "
+           "width and height in its property publisher.",
+           *dimensions_selector["evidence"],
+           b.code(0xfffffff005c0dbb4, 0x910043e1, 0xb90013e8, 0xb90013ff,
+                  0x910033e2, 0xb9000fe8, 0xb9000fff, 0xf85f83a0),
+           b.code(0xfffffff005c0dbd8, 0xb94013e8, 0xf9400fe9, 0xf9402529, 0xf9000128,
+                  0xb9400fe8, 0xf9400fe9, 0xf9402529, 0xf9000528),
+           b.code(0xfffffff005c0c0bc, 0xf9406d00, 0xf9400be1, 0xf94007e2),
+           b.code(0xfffffff005c0c0d4, 0x52800000, 0xa9427bfd, 0x9100c3ff, ABI["RET"]),
+           b.code(0xfffffff005c327ac, 0xd10083ff, 0xf9000fe0, 0xf9000be1, 0xf90007e2),
+           b.code(0xfffffff005c327d8, 0xf94003e8, 0xb9545908, 0xf9400be9, 0xb9000128),
+           b.code(0xfffffff005c32800, 0xf94003e8, 0xb9545d08, 0xf94007e9, 0xb9000128,
+                  0x14000001, 0x910083ff, ABI["RET"]),
+           b.code(0xfffffff005c2bae4, 0xb9545902),
+           b.string(0xfffffff005c2bae8, 1, 0xfffffff004f5dfdb, "width"),
+           b.bl(0xfffffff005c2baf8, 0xfffffff005c2b804),
+           b.code(0xfffffff005c2bb08, 0xb9545d02),
+           b.string(0xfffffff005c2bb0c, 1, 0xfffffff004f5dfe1, "height"),
+           b.bl(0xfffffff005c2bb14, 0xfffffff005c2b804))
+
+    row = b.rows[FRAMEBUFFER]
+    require((row["sizeof"], row["vtable_slot_count"]) == (144, 252), "20H392 mobile ABI mismatch")
+    return {
+        "stock": {"build": "20H392", "table": FRAMEBUFFER, "sizeof": row["sizeof"],
+                  "slot_count": row["vtable_slot_count"], "layout_evidence": layouts[FRAMEBUFFER]["evidence"]},
+        "reference": {"build": "iOS 17", "sizeof": 144, "slot_count": 168 + len(virtuals),
+                      "path": MOBILE_HEADER.as_posix(), "sha256": sha256(header_raw)},
+        "source": {"path": MOBILE_SOURCE.as_posix(), "sha256": sha256(source_raw)},
+        "methods": methods, "static_abi_qualified": False,
+        "note": "The equal class sizes coexist with ten fewer virtual entries in 20H392. "
+                "The stock slots are identified by 20H392 virtual dispatch and implementation bytes.",
+    }
+
+
 def map_methods(b, requirements):
     def record(name, cls, slot, note, *evidence, status="proven"):
         location = b.claim(cls, slot, name, note, *evidence, status=status)
@@ -267,10 +382,13 @@ def map_methods(b, requirements):
            b.string(0xfffffff005c2b184, 1, 0xfffffff004f5df4d, "dot-pitch"),
            b.code(0xfffffff005c2b244, 0xb94017e8, 0xf85f03a9, 0xb9000128, 0xb85ec3a0))
     record("getColorRemapMode", LEGACY, 206, "The stock cstring identifies the method and its const "
-           "qualifier. The source override omits const, so its declaration needs reconciliation.",
+           "qualifier. The implementation writes a 32-bit enum and returns 0xe00002c7. "
+           "The source override omits const, so its declaration needs reconciliation.",
            b.code(0xfffffff005c28ed4, 0xd100c3ff, 0xa9027bfd, 0x910083fd, 0xf81f83a0, 0xf9000be1),
            b.string(0xfffffff005c28f10, 8, 0xfffffff004f5db3c,
                     "virtual IOMFBStatus IOMobileFramebufferLegacy::get_color_remap_mode(DisplayColorRemapMode *) const"),
+           b.code(0xfffffff005c28efc, 0xf9400be9, 0x528000c8, 0xb9000128),
+           b.code(0xfffffff005c28f2c, 0x528058e0, 0x72bc0000),
            status="partial")
     record("validateSwap", LEGACY, 282, "The queue dispatches with a request pointer and tests "
            "bit 0 of the result. The false edge logs verify_swap failure. Request layout is tracked separately.",
@@ -289,18 +407,29 @@ def map_methods(b, requirements):
            b.code(0xfffffff005c1e234, 0xf9498408, 0xb9431501),
            b.code(0xfffffff005c1e75c, 0xf9498500, 0xf9400008, 0xf9401508, 0xd63f0100,
                   0xf94013e8, 0xf909851f))
-    record("applyStateRequest", LEGACY, 336, "A stock caller builds a request in x1 and forwards "
-           "a boolean in w2. The target consumes the request and that boolean. Full request typing is open.",
+    record("applyStateRequest", LEGACY, 336, "Stock callers pass a 20-byte stack request in x1 "
+           "and a boolean in w2, and gated callers save the 32-bit status. The target tests "
+           "words at +0 and +8 before updating separate display fields from +4 and +0xc. "
+           "The semantics of the source initializer and the full request type remain open.",
+           b.slot_target(LEGACY, 336, 0xfffffff005c2a1d8),
            b.dispatch(0xfffffff005c28cc8, 0xfffffff005c28cd4, LEGACY, 336),
+           b.dispatch(0xfffffff005c1f104, 0xfffffff005c1f114, LEGACY, 336),
+           b.code(0xfffffff005c1f110, 0x12000122, 0xd63f0100, 0xb81e43a0),
            b.code(0xfffffff005c2a1ec, 0x52800029, 0x0a090048, 0x381ef3a8),
            b.code(0xfffffff005c2a200, 0x52801548, 0x381ee3a8, 0xf85f03a8, 0x39404108),
+           b.code(0xfffffff005c2a254, 0xf9400be9, 0xf85f03a8, 0xb9400508, 0xb9147528),
+           b.code(0xfffffff005c2a270, 0xf85f03a8, 0xb9400908),
+           b.code(0xfffffff005c2a2a8, 0xf9400be9, 0xf85f03a8, 0xb9400d08, 0xb9147928),
+           b.code(0xfffffff005c2a2f4, 0xb9400fe0, 0xa9437bfd, 0x910103ff, ABI["RET"]),
            status="partial")
     record("collectCompletionReports", LEGACY, 321, "The completion path passes the current request's "
            "swap ID and three zero arguments to this pure slot. The call alone does not establish "
            "the unused output types or the ignored return type.",
            b.code(0xfffffff005c1e234, 0xf9498408, 0xb9431501),
            b.dispatch(0xfffffff005c1e23c, 0xfffffff005c1e250, LEGACY, 321),
-           b.code(0xfffffff005c1e244, 0xd2800003, 0xaa0303e2, 0x52800004),
+           b.slot_target(LEGACY, 321, b.pure),
+           b.code(0xfffffff005c1e244, 0xd2800003, 0xaa0303e2, 0x52800004, 0xd63f0100,
+                  0xb94017e8, 0xb9003fe8, 0xb9003fff),
            status="partial")
     index, anchor = b.anchor(CLIENT, "IOUserClient",
                              "__ZN12IOUserClient14externalMethodEjP25IOExternalMethodArgumentsP24IOExternalMethodDispatchP8OSObjectPv")
@@ -334,6 +463,8 @@ def selectors(b, requirements):
     for selector, handler, counts, call, callee, load, branch, index in (
         (6, 0xfffffff005c0da40, (3, 0, 0, 0), 0xfffffff005c0da8c, 0xfffffff005c0bf0c,
          0xfffffff005c0bf54, 0xfffffff005c0bf5c, 176),
+        (8, 0xfffffff005c0db94, (0, 0, 2, 0), 0xfffffff005c0dbd0, 0xfffffff005c0c0a0,
+         0xfffffff005c0c0c8, 0xfffffff005c0c0d0, 246),
         (72, 0xfffffff005c0eb44, (4, 0, 0, 0), 0xfffffff005c0eb9c, 0xfffffff005c0c9ec,
          0xfffffff005c0cad0, 0xfffffff005c0cad8, 208),
         (74, 0xfffffff005c0ec04, (1, 0, 1, 64), 0xfffffff005c0ec40, 0xfffffff005c0cc14,
@@ -345,12 +476,16 @@ def selectors(b, requirements):
             "entry_address": hex(address), "handler": hex(handler),
             "scalar_input_count": counts[0], "structure_input_size": counts[1],
             "scalar_output_count": counts[2], "structure_output_size": counts[3],
-            "evidence": [b.bl(call, callee), b.dispatch(load, branch, LEGACY, index)],
+            "evidence": [b.bl(call, callee),
+                         b.dispatch(load, branch, FRAMEBUFFER if selector == 8 else LEGACY, index)],
         }
     b.claim(LEGACY, 212, "supportedFrameInfo", "Selector 74 dispatches to this pure slot with a "
-            "64-byte structure output. The stock caller sets x2 and x3 but does not prepare the "
-            "extra x4 mask pointer declared by the source.",
+            "64-byte structure output. The stock caller puts a zero-initialized local count in "
+            "x2 and the structure buffer in x3, copies the count to scalar output, and returns "
+            "w0. The source declares an additional x4 mask pointer.",
             *observations["74"]["evidence"], b.code(0xfffffff005c0cc48, 0xf9406d00, 0xb85f43a1, 0xf9400be3),
+            b.code(0xfffffff005c0cc34, 0x910033e2, 0x3201f3e9, 0xb9000fe9, 0xb9000fff),
+            b.code(0xfffffff005c0cc60, 0xb9000be0, 0xb9400fe8, 0xf9400fe9, 0xf9000128, 0xb9400be0),
             status="partial")
     requirements["supportedFrameInfo"].update(
         status="partial", evidence=[{"kind": "vtable_claim", "table": LEGACY, "slot": 212},
@@ -442,24 +577,49 @@ def map_layout_and_gaps(b, requirements):
     requirements["kRequestSurfaces"].update(
         status="partial", evidence=[
             b.code(0xfffffff005c24f90, 0xf85e83a8, 0x9121a108, 0xb98017e9, 0xf8697900),
+            b.code(0xfffffff005c24fa0, 0xf9400008, 0xf9401508, 0xd63f0100, 0xf85e83a8,
+                   0x9121a109, 0xb98017ea, 0xd2800008, 0xf82a7928),
+            b.code(0xfffffff005c28550, 0xb85ec3a8, 0x71001108, 0x1a9f27e8, 0x37000088),
             b.code(0xfffffff005c28584, 0xf9498508, 0x91222108, 0xb85ec3a9, 0xf8697908),
+            b.bl(0xfffffff005c1e288, 0xfffffff005c28534),
         ], note="Stock request code indexes separate pointer regions at +0x868 and +0x888. "
+                "The first is released and zeroed on a submission path. The second is read "
+                "by a bounds-checked per-layer lookup during completion. "
                 "The array used by the source validator has no unique proven correspondence.")
+    vbl_head = b.code(0xfffffff005c29948, 0xf949c108, 0xf81d83a8, 0x14000001,
+                      0xf85d83a8, 0xf1000108, 0x1a9f17e8, 0x37000308)
     requirements["kLegacyVsyncClients"].update(
-        status="partial", evidence=[
+        status="proven", stock_offset=0x1380, access_width=8, evidence=[
             b.code(0xfffffff005c290d4, 0xd282660a, 0xaa0903e8, 0x8b0a0108, 0xb94017eb,
                    0x8b0b1108, 0xf9400508),
-            b.code(0xfffffff005c29110, 0xf94013e8, 0x8b0a0129, 0xb94017ea, 0x8b0a1129, 0xf9000528),
-        ], note="Stock registration computes a 16-byte per-type list at this+0x1330 and "
-                "reads and updates the link at list+8. The exact head field read by the source "
-                "and the sending path remain unresolved.")
+            vbl_head,
+            b.code(0xfffffff005c29968, 0xf85d83a8, 0x91006100, 0x52800001,
+                   0x910023e2, 0x528000c3, 0x52800024),
+            b.bl(0xfffffff005c29980, 0xfffffff005c0c258),
+            b.string(0xfffffff005c2999c, 0, 0xfffffff004f5db9f, "dropped VBL message\n"),
+            b.code(0xfffffff005c299b0, 0xf85d83a8, 0xf9400108, 0xf81d83a8, 0x17ffffe6),
+        ], note="The VBL async sender loads the list head at this+0x1380, tests it for null, "
+                "and follows next pointers after sending. This is type 5 in the 16-byte-per-type "
+                "registration array beginning at +0x1330.")
+    pending_head = b.code(0xfffffff005c1deb0, 0xf85e03a8, 0xf9498908, 0xf1000108,
+                          0x1a9f17e8, 0x37000c48, 0x14000001, 0xf85e03a9,
+                          0xf9498928, 0xf9098528)
     requirements["pendingSwapRequest"].update(
         status="partial", evidence=[
+            pending_head,
             b.code(0xfffffff005c1e0e0, 0xf9498528, 0xf9498929),
             b.string(0xfffffff005c1e110, 0, 0xfffffff004f5cdd1,
                      "%s, Something has gone wrong: fPendingSwap(%d) || (!TAILQ_EMPTY(&fSwapQueue))(%d)\n"),
-        ], note="Stock labels fPendingSwap and the adjacent queue in its clear path. "
-                "The source helper's return and selection semantics remain open.")
+        ], note="The stock clear path names fPendingSwap at +0x1308 and the queue at +0x1310. "
+                "When no request is active, stock checks the queue head and transfers it to "
+                "+0x1308. The separate source accessor and its selection constraints remain open.")
+    requirements["activateOnlyPendingSwap"].update(
+        status="partial", evidence=[
+            b.code(0xfffffff005c1de98, 0xf85e03a8, 0xf9498508, 0xf1000108, 0x1a9f07e8, 0x37000d28),
+            pending_head,
+        ], note="Stock proves the queue-head-to-active transfer when the active field is clear. "
+                "The source helper also takes the expected request and returns a boolean; "
+                "the stock excerpt does not establish a matching callable contract.")
     requirements["cancelSwapsAfterTimeout"].update(
         evidence=[b.string(0xfffffff005c1faa0, 0, 0xfffffff004f5d0d8,
                            "IOMFB: swap_wait_gated blocked so cleared up swaps\n"),
@@ -468,13 +628,54 @@ def map_layout_and_gaps(b, requirements):
                            "virtual void IOMobileFramebufferLegacy::clear_up_swap_queue_gated()")],
         note="The observed timeout call goes to the void queue-clear routine at slot 330. "
              "This does not establish the source's separate boolean hook.")
-    b.claim(LEGACY, 330, "clear_up_swap_queue_gated", "The timeout path dispatches to the "
-            "implementation identified by the stock qualified cstring.",
+    requirements["cancelSwapsAfterTimeout"]["evidence"].append(
+        b.dispatch(0xfffffff005c1fae8, 0xfffffff005c1faf0, LEGACY, 330))
+    b.claim(LEGACY, 330, "clear_up_swap_queue_gated", "Both observed timeout paths dispatch to "
+            "the implementation identified by the stock qualified cstring.",
             *requirements["cancelSwapsAfterTimeout"]["evidence"][1:])
+    surface_init = [
+        b.slot_target(LEGACY, 285, 0xfffffff005c26a10),
+        b.dispatch(0xfffffff005c1b600, 0xfffffff005c1b608, LEGACY, 285),
+        b.code(0xfffffff005c26a44, 0xb954590a, 0xb81d43aa, 0xb81d03a9, 0xb9545d09, 0xb81d03a9),
+        b.code(0xfffffff005c26c10, 0xb85d43a1, 0xb85d03a2),
+        b.bl(0xfffffff005c26c18, 0xfffffff005c20778),
+        b.code(0xfffffff005c26c4c, 0xf9402be9, 0xf85d83a8, 0xf909e528),
+        b.string(0xfffffff005c26c74, 10, 0xfffffff004f5d802, "create_default_fb_surface"),
+        b.code(0xfffffff005c26ce4, 0xa9507bfd, 0xa94f6ffc, 0x910443ff, ABI["RET"]),
+    ]
+    b.claim(LEGACY, 285, "create_default_fb_surface", "Startup calls this hook with only this. "
+            "It reads stored dimensions and installs the surface at this+0x13c8.", *surface_init)
     requirements["installDefaultSurface"].update(
-        evidence=[b.dispatch(0xfffffff005c1b600, 0xfffffff005c1b608, LEGACY, 285)],
-        note="The next startup hook receives this alone after startHardware succeeds. "
-             "The source helper takes width and height, and its stock binding remains unresolved.")
+        status="partial", evidence=surface_init,
+        note="Stock slot 285 creates the default surface using stored dimensions. The source "
+             "helper takes width and height and returns a boolean, so its ABI remains unverified.")
+    requirements["installBootDimensions"].update(
+        evidence=[surface_init[2], b.code(0xfffffff005c2bae4, 0xb9545902),
+                  b.string(0xfffffff005c2bae8, 1, 0xfffffff004f5dfdb, "width"),
+                  b.code(0xfffffff005c2bb08, 0xb9545d02),
+                  b.string(0xfffffff005c2bb0c, 1, 0xfffffff004f5dfe1, "height")],
+        note="The stored width and height inputs to the stock surface creator are identified. "
+             "These loads do not identify a callable dimension setter.")
+    requirements["isMainDisplay"]["note"] = (
+        "No qualified primary-display predicate was tied to a stock slot. "
+        "A boolean-returning target is insufficient to distinguish display identity from other flags.")
+    frame_info = [
+        b.slot_target(LEGACY, 293, b.pure),
+        b.code(0xfffffff005c29a70, 0xf949b108, 0xf9000fe8),
+        b.code(0xfffffff005c29a9c, 0xf9400fe1, 0xf85f03a2),
+        b.dispatch(0xfffffff005c29aa4, 0xfffffff005c29aac, LEGACY, 293),
+        b.code(0xfffffff005c29ab0, 0xb90017e0, 0xb94017e9, 0x52800008, 0x6b090108, 0x1a9f17e8),
+        b.string(0xfffffff005c29acc, 0, 0xfffffff004f5dbb4, "dropped frame info message\n"),
+    ]
+    b.claim(LEGACY, 293, "frame_info_notification_callback", "The type-3 notification path "
+            "passes a list node and payload, then checks the status before advancing the list.", *frame_info)
+    requirements["doSwapInfoNotify"].update(
+        evidence=frame_info + [b.string(
+            0xfffffff005c21ee4, 8, 0xfffffff004f5e603,
+            "void IOMobileFramebufferLegacy::record_swap_info_gated(IOMFBSwapIORequest *, IOMFBSwapCompletionState)")],
+        note="The two-pointer callback at slot 293 is anchored to the stock frame-info send "
+             "path. The source expects a specific swap-info blob contract that has not been "
+             "proved from that call or the separate record_swap_info_gated routine.")
     requirements["native_legacy_hotplug_notify"].update(
         evidence=[b.string(0xfffffff005c29b28, 8, 0xfffffff004f5dbfa,
                            "virtual void IOMobileFramebufferLegacy::hotPlug_notify_gated(uint64_t)")],
@@ -547,6 +748,7 @@ def generate(kernelcache, *, abi_path=ABI["REPORT"], source=ROOT / ABI["SOURCE"]
     binary = BinaryEvidence(raw, abi)
     dispatch_table = map_methods(binary, requirements)
     layouts = map_layout_and_gaps(binary, requirements)
+    mobile_abi = map_mobile_display(binary, layouts["class_layouts"], dispatch_table)
     tables = binary.vtables()
 
     statuses = Counter(row["status"] for row in requirements.values())
@@ -582,6 +784,7 @@ def generate(kernelcache, *, abi_path=ABI["REPORT"], source=ROOT / ABI["SOURCE"]
         "kernel_base_anchors": binary.bases,
         "pure_virtual_anchor": direct_symbol(binary, "___cxa_pure_virtual"),
         "vtables": tables, "external_method_dispatch": dispatch_table, "layout": layouts,
+        "native_mobile_display_abi": mobile_abi,
         "requirements": requirements,
         "native_legacy_leaves": {"status": "unrecovered", "source_line": 1224,
                                  "entries": None, "entry_count": None,

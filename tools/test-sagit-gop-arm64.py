@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import runpy
 import struct
+import subprocess
 import unittest
 from contextlib import redirect_stderr
 from io import StringIO
@@ -16,6 +17,11 @@ from unittest.mock import Mock
 BUILD = runpy.run_path(str(Path(__file__).with_name("build-sagit-gop-framebuffer.py")))
 EXTRACT = runpy.run_path(str(Path(__file__).with_name("extract-20h392-legacy-display-abi.py")))
 SLOT_MAP = runpy.run_path(str(Path(__file__).with_name("map-20h392-legacy-vtable-slots.py")))
+WAVE3 = runpy.run_path(str(Path(__file__).with_name("build-20h392-wave3-display-prelink.py")))
+OFFLINE = Path("/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392")
+WAVE2_OUTPUT = OFFLINE / "wave2-static"
+WAVE3_OUTPUT = OFFLINE / "m8-pre-wave3-display-prelink"
+PRESENTER = OFFLINE / "m8-pre-gop-arm64/NativeGOPPresenter.o"
 
 
 class GopClosureTests(unittest.TestCase):
@@ -144,6 +150,135 @@ class GopClosureTests(unittest.TestCase):
             self.assertEqual(report["status"], "archive_built")
             self.assertRegex(archive["sha256"], r"^[0-9a-f]{64}$")
             self.assertEqual(set(archive["members"]), {obj["name"] for obj in objects})
+
+
+class Wave3PrelinkTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = WAVE3["REPORT"].read_bytes()
+        cls.report = json.loads(cls.raw)
+
+    def test_wave3_profile_and_deterministic_encoding(self):
+        report = self.report
+        self.assertEqual(self.raw, BUILD["report_bytes"](report))
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["status"], "static-prelink-complete")
+        self.assertEqual(report["emit_exit_code"], 0)
+        self.assertIs(report["runtime_qualified"], False)
+        self.assertIs(report["bootable"], False)
+        self.assertEqual(report["slide"], -0x1000000)
+        self.assertEqual(report["early_security_initializers"],
+                         {"com.apple.driver.AppleMobileFileIntegrity": 0xfffffff0046f8320})
+        self.assertEqual(report["original_sha256"], EXTRACT["PINNED_SHA256"])
+        self.assertEqual(report["native_sha256"],
+                         "3174b5f6ab74a71ee7d334099d1f428e646e6395e8b65ff387d6a933f0447d38")
+        self.assertEqual(report["wave2_result_sha256"],
+                         "3b8b9360dd2f1709efc29717ef039fa5e57e54d45697d1d391e582ec72d86a4a")
+        for field, expected in {
+            "candidate_sha256": "66a04fddc7660fc2eb68113431aef6ce018b9ab1065df06a60ec8a988358c483",
+            "plan_sha256": "7b79479568cffb0a29b7fa53b6752a366a4ddec505fbe73289e7fbb1777009a1",
+            "stripped_sha256": "104f3f10a5dc7621ea012399b4198e24f69f00d41edb9bc9cc59b9aa673a49ec",
+        }.items():
+            self.assertEqual(report[field], expected)
+
+    def test_wave3_component_delta_and_size_limits(self):
+        report = self.report
+        roots = report["roots"]
+        baseline = set(report["wave2_components"])
+        components = set(report["components"])
+        self.assertEqual(len(roots), len(set(roots)))
+        self.assertEqual(len(roots), 18)
+        self.assertEqual(tuple(roots[14:]), WAVE3["DISPLAY_ROOTS"])
+        self.assertLessEqual(set(roots[:14]), baseline)
+        self.assertLessEqual(set(roots), components)
+        self.assertEqual(report["wave2_components"], sorted(baseline))
+        self.assertEqual(len(baseline), 17)
+        self.assertEqual(report["components"], sorted(components))
+        self.assertEqual(report["component_count"], len(components))
+        self.assertEqual(report["component_count"], 27)
+        self.assertEqual(report["added_components"], sorted(components - baseline))
+        self.assertEqual(report["removed_components"], sorted(baseline - components))
+        self.assertEqual(report["removed_components"], [])
+        self.assertEqual(report["added_components"], [
+            "com.apple.driver.AppleAudioClockLibs", "com.apple.driver.AppleIISController",
+            "com.apple.driver.AppleM2ScalerCSCDriver", "com.apple.driver.IODARTFamily",
+            "com.apple.iokit.IOAVFamily", "com.apple.iokit.IOAudio2Family",
+            "com.apple.iokit.IOCECFamily", "com.apple.iokit.IOHDCPFamily",
+            "com.apple.iokit.IOMobileGraphicsFamily", "com.apple.iokit.IOSurface",
+        ])
+        self.assertEqual(report["candidate_bytes"], 48_001_024)
+        sizes = report["sizes"]
+        self.assertEqual(sizes["raw_bytes"], 40_632_320)
+        self.assertEqual(sizes["lzma_alone_bytes"], 5_608_856)
+        self.assertEqual(sizes["lzma_preset"], 6)
+        self.assertEqual(sizes["raw_limit_bytes"], 67_108_864)
+        self.assertEqual(sizes["ramdisk_limit_bytes"], 37_748_736)
+        self.assertIs(sizes["fits_raw_limit"], True)
+        self.assertIs(sizes["fits_ramdisk_limit"], True)
+        self.assertLessEqual(sizes["raw_bytes"], sizes["raw_limit_bytes"])
+        self.assertLessEqual(sizes["lzma_alone_bytes"], sizes["ramdisk_limit_bytes"])
+
+    def test_wave3_presenter_symbol_accounting(self):
+        audit = self.report["native_gop_presenter"]
+        self.assertEqual(audit["object_sha256"],
+                         "183d58507ba12c778666430fc05d8db4e833b2f7a612a49e1847df84eb6ec4bb")
+        self.assertEqual(audit["wave2_map_sha256"],
+                         "22e0f7c93de1d2a193a0e14c91f0ea2fc1c13418b7876aac8033c723527554dd")
+        undefined = audit["undefined_symbols"]
+        resolved = audit["resolved"]
+        unresolved = audit["remaining_unresolved"]
+        self.assertEqual(undefined, sorted(set(undefined)))
+        self.assertEqual(len(undefined), 224)
+        self.assertEqual(len(resolved), 223)
+        self.assertEqual(unresolved, ["_native_legacy_gpu_complete"])
+        self.assertFalse(resolved.keys() & set(unresolved))
+        self.assertEqual(set(undefined), resolved.keys() | set(unresolved))
+        for name, entries in resolved.items():
+            with self.subTest(symbol=name):
+                self.assertIs(entries["candidate_external"], True)
+                self.assertTrue(entries["wave2_map_objects"])
+                self.assertEqual(entries["wave2_map_objects"], sorted(set(entries["wave2_map_objects"])))
+
+    @unittest.skipUnless(all(path.is_file() for path in (
+        WAVE2_OUTPUT / "build-result.json", WAVE2_OUTPUT / "kernel-link.map",
+        WAVE2_OUTPUT / "kernel.native", WAVE3_OUTPUT / "kernel.json", WAVE3_OUTPUT / "kernel.macho",
+        WAVE3_OUTPUT / "kernel.stripped.macho", PRESENTER,
+    )), "local Wave 2 and Wave 3 artifacts required for replay")
+    def test_wave3_replays_local_plan_components_sizes_and_symbols(self):
+        report = self.report
+        paths = {
+            "wave2_result_sha256": WAVE2_OUTPUT / "build-result.json",
+            "native_sha256": WAVE2_OUTPUT / "kernel.native",
+            "plan_sha256": WAVE3_OUTPUT / "kernel.json",
+            "candidate_sha256": WAVE3_OUTPUT / "kernel.macho",
+            "stripped_sha256": WAVE3_OUTPUT / "kernel.stripped.macho",
+        }
+        for field, path in paths.items():
+            self.assertEqual(report[field], WAVE3["sha256"](path))
+        base = json.loads(paths["wave2_result_sha256"].read_bytes())
+        self.assertEqual(report["wave2_components"], sorted(base["components"]))
+        plan = json.loads(paths["plan_sha256"].read_bytes())
+        for field in ("original_sha256", "native_sha256", "candidate_sha256", "candidate_bytes",
+                      "slide", "early_security_initializers"):
+            self.assertEqual(report[field], plan[field])
+        self.assertEqual(report["components"], sorted(plan["components"]))
+        self.assertEqual(report["sizes"], WAVE3["measure"](paths["stripped_sha256"]))
+        audit = report["native_gop_presenter"]
+        self.assertEqual(audit["object_sha256"], WAVE3["sha256"](PRESENTER))
+        link_map = WAVE2_OUTPUT / "kernel-link.map"
+        self.assertEqual(audit["wave2_map_sha256"], WAVE3["sha256"](link_map))
+        undefined = subprocess.check_output(["xcrun", "nm", "-ju", str(PRESENTER)], text=True).splitlines()
+        defined = subprocess.check_output(
+            ["xcrun", "nm", "-jgU", str(paths["candidate_sha256"])], text=True).splitlines()
+        self.assertEqual(audit["undefined_symbols"], sorted(set(undefined)))
+        mapped = BUILD["live_link_symbols"](link_map, set(undefined))
+        for name in undefined:
+            if name in audit["resolved"]:
+                self.assertEqual(audit["resolved"][name]["candidate_external"], name in defined)
+                self.assertEqual(audit["resolved"][name]["wave2_map_objects"], mapped.get(name, []))
+            else:
+                self.assertNotIn(name, defined)
+                self.assertNotIn(name, mapped)
 
 
 class LegacyVtableMapTests(unittest.TestCase):
@@ -300,10 +435,67 @@ class LegacyVtableMapTests(unittest.TestCase):
         self.assertEqual(requirements["kLegacyCurrentSwap"]["stock_offset"], 0x1308)
         selectors = self.report["external_method_dispatch"]["selectors"]
         self.assertEqual({int(key): row["evidence"][1]["slot"] for key, row in selectors.items()},
-                         {6: 176, 72: 208, 74: 212})
+                         {6: 176, 8: 246, 72: 208, 74: 212})
         self.assertEqual(tables["IOMobileFramebufferUserClient"]["slots"][168]["name"], "externalMethod")
 
-    @unittest.skipUnless(EXTRACT["STOCK"].is_file() and (EXTRACT["ROOT"] / EXTRACT["SOURCE"]).is_file(),
+    def test_native_mobile_display_uses_stock_dispatch_and_layout(self):
+        mobile = self.report["native_mobile_display_abi"]
+        self.assertIs(mobile["static_abi_qualified"], False)
+        self.assertEqual((mobile["stock"]["build"], mobile["stock"]["slot_count"],
+                          mobile["stock"]["sizeof"]), ("20H392", 252, 144))
+        self.assertEqual((mobile["reference"]["build"], mobile["reference"]["slot_count"],
+                          mobile["reference"]["sizeof"]), ("iOS 17", 262, 144))
+        tables = self.report["vtables"]
+        base = tables["IOMobileFramebuffer"]
+        self.assertEqual(mobile["stock"]["slot_count"], base["vtable_slot_count"])
+        self.assertEqual(mobile["stock"]["sizeof"], base["sizeof"])
+        self.assertEqual(mobile["stock"]["layout_evidence"],
+                         self.report["layout"]["class_layouts"]["IOMobileFramebuffer"]["evidence"])
+        expected = {
+            "beforeExternalMethod": (182, 182, "0xfffffff005c0d320", "0xfffffff005c32684"),
+            "releaseClientState": (193, 193, "0xfffffff005c0b7fc", "0xfffffff005c2afb8"),
+            "getDisplayDimensions": (246, 249, "0xfffffff005c0c0c8", "0xfffffff005c327ac"),
+        }
+        self.assertEqual(mobile["methods"].keys(), expected.keys())
+        for name, (stock_slot, reference_slot, dispatch, target) in expected.items():
+            with self.subTest(method=name):
+                row = mobile["methods"][name]
+                self.assertEqual((row["stock_slot"], row["reference_slot"], row["stock_implementation"],
+                                  row["status"]), (stock_slot, reference_slot, target, "proven"))
+                slot = base["slots"][stock_slot]
+                self.assertEqual((slot["name"], slot["status"], slot["pure_virtual"]),
+                                 (name, "proven", True))
+                self.assertEqual(tables["IOMobileFramebufferLegacy"]["slots"][stock_slot]["target"], target)
+                self.assertIn((dispatch, stock_slot, 8 * stock_slot),
+                              {(ev["address"], ev["slot"], ev["vptr_byte_offset"])
+                               for ev in slot["evidence"] if ev["kind"] == "virtual_dispatch"})
+        self.assertEqual(mobile["methods"]["releaseClientState"]["stock_operation"], "hdcp_client_will_stop")
+        selector = self.report["external_method_dispatch"]["selectors"]["8"]
+        self.assertEqual(selector["scalar_input_count"], 0)
+        self.assertEqual(selector["scalar_output_count"], 2)
+
+    def test_deeper_legacy_evidence_and_source_qualification(self):
+        legacy = self.report["vtables"]["IOMobileFramebufferLegacy"]["slots"]
+        for slot, name in ((285, "create_default_fb_surface"), (293, "frame_info_notification_callback")):
+            self.assertEqual((legacy[slot]["name"], legacy[slot]["status"]), (name, "proven"))
+        requirements = self.report["requirements"]
+        vbl = requirements["kLegacyVsyncClients"]
+        self.assertEqual((vbl["status"], vbl["stock_offset"], vbl["access_width"]), ("proven", 0x1380, 8))
+        self.assertTrue(any(ev.get("string") == "dropped VBL message\n" for ev in vbl["evidence"]))
+        self.assertTrue(any(ev.get("address") == "0xfffffff005c29948" and ev["words"][0] == "f949c108"
+                            for ev in vbl["evidence"]))
+        for name in ("applyStateRequest", "collectCompletionReports", "getColorRemapMode",
+                     "pendingSwapRequest", "supportedFrameInfo", "kRequestSurfaces",
+                     "activateOnlyPendingSwap", "installDefaultSurface"):
+            self.assertEqual(requirements[name]["status"], "partial", name)
+            self.assertTrue(requirements[name]["evidence"], name)
+        for name in ("isMainDisplay", "installBootDimensions", "doSwapInfoNotify", "cancelSwapsAfterTimeout"):
+            self.assertEqual(requirements[name]["status"], "unrecovered", name)
+
+    @unittest.skipUnless(all(path.is_file() for path in (
+        EXTRACT["STOCK"], EXTRACT["ROOT"] / EXTRACT["SOURCE"],
+        SLOT_MAP["ROOT"] / SLOT_MAP["MOBILE_SOURCE"], SLOT_MAP["ROOT"] / SLOT_MAP["MOBILE_HEADER"],
+    )),
                          "local pinned kernelcache and driver source are required for replay")
     def test_replays_all_binary_evidence_and_report_bytes(self):
         replay = SLOT_MAP["generate"](EXTRACT["STOCK"])
