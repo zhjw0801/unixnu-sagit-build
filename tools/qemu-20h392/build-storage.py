@@ -2,6 +2,7 @@
 """Build the QEMU storage fixture and a separate Wave 2 link check on macOS."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ import tomllib
 import file_targets
 import ram_init
 import touch_trace
+import boot_manifest
 from run import BASELINE, HERE, PYTHON, check, sha
 
 
@@ -57,27 +59,174 @@ OBSERVER = """
 """
 
 
-def build_driver(args, output):
+def build_driver(args, output, *, verified=False):
     # The upstream builder derives its working tree from __file__. Give it a
     # private build directory and only the inputs it reads from the original.
     driver = args.unixnu / "drivers/VirtioMmioBlock"
     check(sha(driver / "NativeVirtioBlock.cpp") == VIRTIO_SHA, "wrong VirtioMmioBlock source")
     work = output / "driver-tree"
-    for name, source in {
+    links = {
         "components.toml": args.tree / "components.toml",
         ".cache/xnu-work": args.tree / ".cache/xnu-work",
         "build/xnu/ios-obj": args.tree / "build/xnu/ios-obj",
         "build/storage-abi": args.tree / "build/storage-abi",
         "drivers/VirtioMmioBlock": driver,
-    }.items():
+    }
+    if verified:
+        links["kits"] = args.unixnu / "kits"
+    for name, source in links.items():
         link = work / name
         link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(source.resolve(strict=True))
-    (work / "scripts").mkdir()
+        if not link.is_symlink():
+            link.symlink_to(source.resolve(strict=True))
+    (work / "scripts").mkdir(exist_ok=True)
     for name in ("kernel_target.py", "build-arm-driver.py"):
         shutil.copyfile(args.tree / "scripts" / name, work / "scripts" / name)
-    subprocess.run([*PYTHON, work / "scripts/build-arm-driver.py", "VirtioMmioBlock"], check=True)
+    command = [*PYTHON, work / "scripts/build-arm-driver.py", "VirtioMmioBlock"]
+    if verified:
+        command += ["--verified-root", "--verified-root-bundle"]
+    subprocess.run(command, check=True)
+    if verified:
+        return work / "build/virtio-mmio-block-verified-bundle/libVirtioMmioBlock.a"
     return work / "build/virtio-mmio-block/libVirtioMmioBlock.a"
+
+
+def compile_record_source(record, source, dest, extra_flags=(), replacements=None):
+    """Compile source with a tree compile record, rewriting file and output paths."""
+    replacements = replacements or {}
+    command = []
+    arguments = record["arguments"]
+    index = 0
+    while index < len(arguments):
+        value = replacements.get(arguments[index], arguments[index])
+        if value == record["file"]:
+            command.append(str(source))
+        elif value == "-o":
+            command.extend(["-o", str(dest)])
+            index += 1
+        elif value in ("-MF", "-MJ"):
+            index += 1
+        elif value not in ("-MD", "-MP"):
+            command.append(value)
+        index += 1
+    command += list(extra_flags)
+    with dest.with_suffix(".log").open("w") as log:
+        subprocess.run(command, cwd=record["directory"], check=True, stdout=log, stderr=log)
+
+
+def build_owner_root(args, obj, output):
+    """Compile the owner-root XNU inputs and the signed policy bundle object."""
+    work = output / "owner-root"
+    work.mkdir()
+    record = recipe(obj, "bsd/DEVELOPMENT/bsd_init.o")
+    kit = args.unixnu / "kits/VerifiedRoot"
+    objects = []
+    for source in (kit / "src/verified_root.c", kit / "adapters/xnu_crypto.c"):
+        dest = work / (source.stem + ".o")
+        compile_record_source(record, source, dest,
+                              ("-I" + str(kit / "include"), "-Werror",
+                               "-Wno-missing-include-dirs"))
+        objects.append(dest)
+    bsd_init = work / "bsd_init-owner.o"
+    flags = record["arguments"]
+    check("XNU_OWNER_ROOT_AUDIT=0" in flags and "XNU_OWNER_ROOT_TRUST=0" in flags,
+          "bsd_init compile record lacks the owner-root switches")
+    compile_record_source(record, Path(record["file"]), bsd_init,
+                          replacements={"XNU_OWNER_ROOT_AUDIT=0": "XNU_OWNER_ROOT_AUDIT=1",
+                                        "XNU_OWNER_ROOT_TRUST=0": "XNU_OWNER_ROOT_TRUST=1"})
+    policies = args.owner_root_policies.resolve()
+    sources = [policies / name / "manifest.bin" for name in ("OS", "SystemOS")]
+    key = policies / "trusted-key.bin"
+    check(all(path.is_file() for path in (*sources, key)), "missing owner-root policy inputs")
+    expected_anchor = b"VROOTKEY" + boot_manifest.pinned_owner_modulus() + b"\x01\x00\x01"
+    anchor = key.read_bytes()
+    check(len(anchor) == 395, "unexpected trusted key anchor size")
+    check(anchor == expected_anchor,
+          "trusted key anchor does not match the pinned owner root modulus")
+    # Snapshot the validated anchor and the manifests so the assembler embeds
+    # exactly the bytes that are hashed and recorded below.
+    local_key = work / "trusted-key.bin"
+    local_key.write_bytes(anchor)
+    manifests = []
+    for index, source in enumerate(sources):
+        local = work / f"manifest-{index}.bin"
+        shutil.copyfile(source, local)
+        manifests.append(local)
+    sizes = [path.stat().st_size for path in manifests]
+    assembly = work / "owner-root-policies.S"
+    assembly.write_text("\n".join([
+        ".section __DATA_CONST,__const",
+        ".balign 8",
+        ".globl _verified_root_manifest, _verified_root_manifest_bytes",
+        "_verified_root_manifest:",
+        f'.incbin "{manifests[0]}"',
+        "_verified_root_manifest_bytes:",
+        ".quad . - _verified_root_manifest",
+        ".balign 8",
+        ".globl _verified_root_key",
+        "_verified_root_key:",
+        f'.incbin "{local_key}"',
+        ".balign 8",
+        ".globl _verified_root_systemos_manifest",
+        "_verified_root_systemos_manifest:",
+        f'.incbin "{manifests[1]}"',
+        ".balign 8",
+        ".globl _verified_root_policies, _verified_root_policy_count",
+        "_verified_root_policies:",
+        f".quad _verified_root_manifest, {sizes[0]}",
+        f".quad _verified_root_systemos_manifest, {sizes[1]}",
+        "_verified_root_policy_count:",
+        ".quad 2",
+        "",
+    ]))
+    target = (f"{os.environ.get('UNIXNU_XNU_ARCH', 'arm64')}-apple-ios"
+              f"{os.environ.get('UNIXNU_IOS_VERSION', '16.0')}")
+    policy_object = work / "owner-root-policies.o"
+    subprocess.run(["xcrun", "clang", "-target", target, "-c", str(assembly),
+                    "-o", str(policy_object)], check=True)
+    stub_source = work / "ufs-absent-stub.c"
+    stub_source.write_text(
+        "/* The QEMU fixture links NativeVirtioBlock only; report no UFS window. */\n"
+        "int native_ufs_block_authenticates(void *provider, const char *uuid, unsigned char *digest)\n"
+        "{\n"
+        "    (void)provider;\n"
+        "    (void)uuid;\n"
+        "    (void)digest;\n"
+        "    return -1;\n"
+        "}\n")
+    stub_object = work / "ufs-absent-stub.o"
+    subprocess.run(["xcrun", "clang", "-target", target, "-c", str(stub_source),
+                    "-o", str(stub_object)], check=True)
+    summary = json.loads((policies / "policies.json").read_text()) if (policies / "policies.json").is_file() else {}
+    return {
+        "bsd_init": bsd_init,
+        "extra_files": [*objects, policy_object, stub_object],
+        "metadata": {
+            "policies_dir": str(policies),
+            "inputs": {
+                "tree": str(args.tree),
+                "baseline": str(args.baseline),
+                "closure_dir": str(args.closure_dir),
+                "kernelcache": str(args.kernelcache),
+                "unixnu": str(args.unixnu),
+                "donor": str(args.donor),
+                "wave2": str(args.wave2),
+            },
+            "bsd_init_sha256": sha(bsd_init),
+            "verified_root_sha256": sha(objects[0]),
+            "xnu_crypto_sha256": sha(objects[1]),
+            "policy_object_sha256": sha(policy_object),
+            "ufs_absent_stub_sha256": sha(stub_object),
+            "os_manifest_sha256": sha(manifests[0]),
+            "systemos_manifest_sha256": sha(manifests[1]),
+            "trusted_key_sha256": hashlib.sha256(anchor).hexdigest(),
+            "policy_summary": summary,
+            "xnu_flags": {"XNU_OWNER_ROOT_AUDIT": 1, "XNU_OWNER_ROOT_TRUST": 1},
+            "driver_flags": {"NATIVE_VERIFIED_BLOCK": 1, "NATIVE_VERIFIED_BLOCK_MULTI_POLICY": 1},
+            "apple_personalization_claimed": False,
+            "runtime_qualified": False,
+        },
+    }
 
 
 def recipe(obj, name):
@@ -177,7 +326,8 @@ def build_mbuf(tree, obj, dest):
     compile_object(tree, record, source, dest / "view-mbuf.o")
 
 
-def link(obj, dest, archive, block_bindings=None, *, events=None, view=False, mapped=False):
+def link(obj, dest, archive, block_bindings=None, *, events=None, view=False, mapped=False,
+         extra_files=(), replacements=None):
     flags = shlex.split((obj / ".LDFLAGS").read_bytes().rstrip(b"\0\r\n").decode())
     metadata = obj / "mach.development.bcm2837.link/mach.development.bcm2837.linkarchives"
     libs = shlex.split(metadata.read_text())
@@ -190,6 +340,8 @@ def link(obj, dest, archive, block_bindings=None, *, events=None, view=False, ma
     libs.append(f"-Wl,-force_load,{archive}")
     files = (obj / "link.filelist").read_text().splitlines()
     replace = {CONFIG: dest / "VMConfig.cpo", IRQ: dest.parent / "sleh.o"}
+    if replacements:
+        replace.update(replacements)
     if block_bindings is None:
         files.append(str(dest / "MediaObserver.cpo"))
         if view:
@@ -206,6 +358,7 @@ def link(obj, dest, archive, block_bindings=None, *, events=None, view=False, ma
         old = str(obj / name)
         check(files.count(old) == 1, f"expected one {name}")
         files[files.index(old)] = str(new)
+    files.extend(str(path) for path in extra_files)
     filelist = dest / "link.filelist"
     filelist.write_text("\n".join(files) + "\n")
     subprocess.run([*flags, "-filelist", filelist, "version.o", "lastkerneldataconst.o",
@@ -334,15 +487,27 @@ def build(args):
     # Independently link the same transport to the original 20H392 storage family.
     # Keep the early security initializer and the startup trust-cache calls.
     wave.mkdir()
+    owner_root = None
+    if args.owner_root_policies:
+        verified_archive = build_driver(args, output, verified=True)
+        owner_root = build_owner_root(args, obj, output)
+        wave_archive = verified_archive
+    else:
+        wave_archive = archive
     build_config(args.tree, obj, wave, observer=False)
     WAVE["trust_startup"](obj / (STARTUP + ".json"), wave / "trust-startup.o", os.environ)
     glue = args.wave2 / "scripts/build-stage3-storage-glue.py"
     subprocess.run([*PYTHON, glue, "--kernel", full / "kernel.macho", "--plan", full / "kernel.json",
                     "--build-archive", "--asm-subset", "all16", "--out-dir", wave / "glue",
-                    "--check-object", args.tree / "build/ram-block/libRamBlock.a", "--check-object", archive,
+                    "--check-object", args.tree / "build/ram-block/libRamBlock.a", "--check-object", wave_archive,
                     "--fail-on-missing-early-init", "--fail-on-source-storage"],
                    env=dict(os.environ, PYTHONPATH=str(args.tree / "scripts")), check=True)
-    link(obj, wave, archive, wave / "glue/libSagitStorageBindings.a")
+    if owner_root is None:
+        link(obj, wave, wave_archive, wave / "glue/libSagitStorageBindings.a")
+    else:
+        link(obj, wave, wave_archive, wave / "glue/libSagitStorageBindings.a",
+             extra_files=owner_root["extra_files"],
+             replacements={"bsd/DEVELOPMENT/bsd_init.o": owner_root["bsd_init"]})
     merged = prelink(args, wave, target, wave2=True)
     WAVE["storage_glue"](glue, wave / "kernel.macho", wave / "kernel.json", archive,
                          wave / "final-glue", args.tree, args.wave2, os.environ, final=True)
@@ -357,8 +522,16 @@ def build(args):
               "file probe in wrong kernel")
         check(("_sagit_vm_event_checkpoint" in link_map) == (dest == dev and events is not None),
               "event probe in wrong kernel")
+        if dest == wave and owner_root is not None:
+            for symbol in ("_native_verified_block_root_authorized", "_vr_open", "_vr_xnu_crypto",
+                           "_native_owner_root_checkpoint", "_verified_root_policies",
+                           "_verified_root_policy_count"):
+                check(symbol in link_map, f"missing owner-root symbol {symbol}")
     result = {"storage": fixture, "wave2": merged, "transport_archive_sha256": sha(archive),
               "source_sha256": VIRTIO_SHA, "runtime_qualified": False}
+    if owner_root is not None:
+        result["owner_root"] = owner_root["metadata"]
+        result["owner_root"]["verified_driver_archive_sha256"] = sha(wave_archive)
     if args.files:
         result["storage"]["file_manifest_sha256"] = file_targets.FILES_SHA256
     if events:
@@ -381,6 +554,8 @@ def main():
     parser.add_argument("--event-source", type=lambda s: Path(s).resolve(),
                         help="IOHIDFamily-1915.140.3 checkout for the QEMU touch event test")
     parser.add_argument("--touch-trace", type=Path, help="replay the recorded F12 slot changes in QEMU")
+    parser.add_argument("--owner-root-policies", type=lambda s: Path(s).resolve(),
+                        help="directory with OS/SystemOS VROOT manifests and trusted-key.bin")
     for option in ("tree", "baseline", "closure-dir", "unixnu", "wave2", "kernelcache", "donor", "output-dir"):
         parser.add_argument("--" + option, type=lambda s: Path(s).resolve(), required=True)
     args = parser.parse_args()

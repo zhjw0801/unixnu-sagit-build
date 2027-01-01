@@ -324,13 +324,17 @@ def run(args, temp):
         data = vm.checked_bytes(root / "owner-data-20H392-32.cdr",
                                 expected["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
         symbols = vm.load_symbols(link_map, (*vm.CHECKPOINTS, vm.GET_PROPERTY, "_StartIOKitMatching", READ))
-        observer = vm.wave2_observer(tree, trust)
+        owner_checkpoints, owner_data = vm.owner_root_symbols(link_map)
+        if owner_checkpoints:
+            symbols.update(owner_checkpoints)
+        observer = vm.wave2_observer(tree, trust, owner_root_symbols=owner_data)
         subprocess.run([*vm.PYTHON, args.wave2 / "scripts/check-stage3-closure.py",
                         "--kernel", dest / "kernel.macho", "--adt", temp / "secured.adt",
                         "--target-wave", "2", "--strict"], check=True)
         if args.prestage:
             prestage = vm.prepare_prestage(args.unixnu, temp, kernel, tree, data, trust)
-            observer = vm.wave2_observer(tree, trust, prestage, timeout=prestage["timeout"])
+            observer = vm.wave2_observer(tree, trust, prestage, timeout=prestage["timeout"],
+                                         owner_root_symbols=owner_data)
 
     if prestage is not None:
         physical = prestage["physical"]
@@ -352,6 +356,10 @@ def run(args, temp):
         check(any("PRESTAGE: accepted manifest" in line for line in result["serial"]),
               "pre-stage did not accept the signed manifest")
         result["prestage"] = prestage["report"]
+    if "owner_root" in result:
+        result["owner_root_authorized"] = vm.owner_root_verdict(result["owner_root"])
+    if build.get("owner_root"):
+        result["owner_root_build"] = build["owner_root"]
     if dev_init:
         result["pan_native_sha256"] = target["pan_native_sha256"]
         if view:

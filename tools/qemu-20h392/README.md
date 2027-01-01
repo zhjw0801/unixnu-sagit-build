@@ -178,6 +178,58 @@ The standalone `run.py --prestage` path also requires
 `--build "$D/qemu-native-storage-20H392"` so its observer uses the matching
 kernel plan and link map.
 
+### A13 owner-root volume authentication
+
+The `--owner-root-policies` build option adds a VerifiedRoot policy bundle to
+the Wave 2 prelink. `tools/qemu-20h392/owner_root_policies.py` signs one VROOT
+v1 manifest for each original SHNGROOT window with the same persistent owner
+key pinned in `owner_root_modulus.hex`: OS (5,488,281,088 bytes, 1,339,913
+blocks, UUID `CA538815-24C1-4EB7-9295-4D7B0F5BB9EE`) and SystemOS
+(2,743,074,816 bytes, 669,696 blocks, UUID
+`50A2C063-4499-4960-A8ED-EEB276A2B550`). The script requires both window
+digests to match the offline closure baseline and verifies the RSA-3072
+SHA-256 signature and every block through the compiled C provider.
+
+The build compiles `NativeVirtioBlock` with `NATIVE_VERIFIED_BLOCK=1` and
+`NATIVE_VERIFIED_BLOCK_MULTI_POLICY=1`, adds `verified_root.c` and
+`xnu_crypto.c`, and recompiles `bsd_init.o` from the M6c tree with
+`XNU_OWNER_ROOT_AUDIT=1` and `XNU_OWNER_ROOT_TRUST=1`. A small stub reports
+that no UFS window exists in the VirtIO fixture. `XNU_OWNER_BOOT_MANIFEST`
+stays off so the pre-stage keeps publishing `/chosen/boot-manifest-hash`.
+
+The [recorded run](../../reports/m7-qemu-owner-root-20h392.json) reaches
+`_native_owner_root_checkpoint` with Apple's root-auth error 80 preserved,
+`owner_decision = 1`, a read-only mount, `native_owner_root_accepted = 1`
+and the OS media UUID. The verified driver reports two authenticated devices,
+403 verified blocks and zero integrity failures. XNU no longer panics at
+`rootvp not authenticated after mounting` and stops at
+`_load_init_program`. This is an owner-signed root policy under the QEMU host
+and loader TCB, not Apple personalization, an Apple root of trust or a
+hardware boot.
+
+Negative controls:
+
+- `tools/test-20h392-owner-root-qemu.py` flips one byte in the original OS
+  APFS container superblock block of a clone of the SHNGROOT image. The
+  verified driver records an integrity failure and the kernel stops at a root
+  mount panic.
+- `tools/test-20h392-owner-root-wrong-uuid.py` re-signs the OS policy with a
+  flipped volume UUID. The signature and every block remain valid, but the
+  root gate refuses it (`owner_decision = 0`) and panics at
+  `rootvp not authenticated after mounting`.
+
+```sh
+python3 -B tools/qemu-20h392/owner_root_policies.py \
+  --closure-dir "$D" --unixnu ../unixnu-src \
+  --output "$D/owner-root-policies-20H392"
+DYLD_LIBRARY_PATH="$Q" python3 -B tools/qemu-20h392/verify-storage.py \
+  --qemu "$Q/qemu-system-aarch64" --unixnu ../unixnu-src \
+  --wave2 ../worktree-stage3-wave2 --closure-dir "$D" \
+  --baseline ../artifacts/sagit-source-hid-5b19aec654ac \
+  --build "$D/qemu-owner-root-20H392" --target wave2 --prestage \
+  --report "$D/qemu-owner-root-20H392.json"
+```
+
 ### Reproduce the two checks
 
 Use the directories above. Set `TREE` to the original M6c macOS build

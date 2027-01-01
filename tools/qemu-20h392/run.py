@@ -295,6 +295,60 @@ def load_symbols(path, required=(*CHECKPOINTS, GET_PROPERTY)):
     return {key: symbols[key] for key in required}
 
 
+OWNER_ROOT_CHECKPOINTS = ("_native_owner_root_checkpoint",
+                          "_native_owner_root_accepted_checkpoint")
+OWNER_ROOT_DATA = (
+    ("_native_owner_root_apple_autherr", 4, "i"),
+    ("_native_owner_root_decision", 4, "i"),
+    ("_native_owner_root_readonly", 4, "i"),
+    ("_native_owner_root_accepted", 4, "i"),
+    ("_native_owner_root_mount_device", 4, "I"),
+    ("_native_owner_root_selected_device", 4, "I"),
+    ("_native_virtio_verified_devices", 4, "I"),
+    ("_native_virtio_verified_blocks", 8, "Q"),
+    ("_native_virtio_integrity_failures", 4, "I"),
+    ("_native_virtio_manifest_ready", 4, "I"),
+    ("_native_virtio_ambiguous_policies", 4, "I"),
+    ("_native_verified_block_root_media_matches", 4, "I"),
+    ("_native_verified_block_root_provider_depth", 4, "I"),
+    ("_native_verified_block_root_uuid_match", 4, "I"),
+    ("_native_verified_block_wrong_uuid_refused", 4, "I"),
+)
+
+
+def optional_symbols(path, names):
+    found = {}
+    for line in path.read_text(errors="replace").splitlines():
+        match = re.match(r"^(0x\w+)\s+(0x\w+)\s+\[\s*\d+\]\s+(\S+)$", line)
+        if match and match[3] in names:
+            found[match[3]] = int(match[1], 16)
+    return found
+
+
+def owner_root_symbols(path):
+    checkpoints = optional_symbols(path, OWNER_ROOT_CHECKPOINTS)
+    if not checkpoints:
+        return None, None
+    names = tuple(name for name, _, _ in OWNER_ROOT_DATA) + ("_native_verified_block_root_uuid",)
+    return checkpoints, optional_symbols(path, names)
+
+
+def owner_root_verdict(owner):
+    """True only when Apple refused, the mount was read-only and the owner check passed."""
+    if not owner:
+        return False
+    checkpoint = owner.get("checkpoint", {})
+    accepted = owner.get("accepted_checkpoint", {})
+    return (checkpoint.get("owner_decision") == 1 and
+            accepted.get("owner_authorized") == 1 and
+            owner.get("native_owner_root_apple_autherr", 0) != 0 and
+            owner.get("native_owner_root_decision") == 1 and
+            owner.get("native_owner_root_readonly") == 1 and
+            owner.get("native_owner_root_accepted") == 1 and
+            owner.get("native_verified_block_root_uuid_match") == 1 and
+            owner.get("native_virtio_integrity_failures", 1) == 0)
+
+
 def debug_session(connection, timeout=12):
     from gdb_packets import Packets
 
@@ -327,9 +381,10 @@ def debug_session(connection, timeout=12):
     return request, read, breakpoint_at, resume
 
 
-def wave2_observer(tree, trust, prestage=None, timeout=12):
+def wave2_observer(tree, trust, prestage=None, timeout=12, owner_root_symbols=None):
     return functools.partial(observe, tree=tree, trust=trust,
-                             prestage=prestage, timeout=timeout)
+                             prestage=prestage, timeout=timeout,
+                             owner_root_symbols=owner_root_symbols)
 
 
 def read_handoff(read, args_pa, tree, trust, prestage=None):
@@ -413,7 +468,7 @@ def read_handoff(read, args_pa, tree, trust, prestage=None):
 
 
 def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *,
-            tree, trust, prestage=None, timeout=12):
+            tree, trust, prestage=None, timeout=12, owner_root_symbols=None):
     request, read, breakpoint_at, resume = debug_session(connection, timeout)
     breakpoint_at(entry_pa, "Z")
     registers = resume()
@@ -477,6 +532,19 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *,
             }
         if name == "_mac_policy_initmach":
             breakpoint_at(getter, "Z")
+        if name == "_native_owner_root_checkpoint":
+            owner = result.setdefault("owner_root", {})
+            owner["checkpoint"] = {
+                "apple_autherr": struct.unpack("<i", struct.pack("<I", registers[0] & 0xffffffff))[0],
+                "owner_decision": struct.unpack("<i", struct.pack("<I", registers[1] & 0xffffffff))[0],
+                "device": hex(registers[2] & 0xffffffff),
+            }
+        if name == "_native_owner_root_accepted_checkpoint":
+            owner = result.setdefault("owner_root", {})
+            owner["accepted_checkpoint"] = {
+                "apple_autherr": struct.unpack("<i", struct.pack("<I", registers[0] & 0xffffffff))[0],
+                "owner_authorized": struct.unpack("<i", struct.pack("<I", registers[1] & 0xffffffff))[0],
+            }
         if name in ("_panic", "_panic_with_options", "_DebuggerTrapWithState", "_load_init_program"):
             result["stop"] = name
             if name == "_panic":
@@ -487,6 +555,15 @@ def observe(connection, symbols, plan, disk, windows, args_pa, entry_pa, *,
                 # Darwin arm64 variadic arguments start on the stack.
                 if fmt == "failed to get previous stage manifest hash: %d":
                     result["panic"]["errno"], = struct.unpack("<i", read(registers[31], 4))
+            if owner_root_symbols:
+                owner = result.setdefault("owner_root", {})
+                for symbol, size, fmt in OWNER_ROOT_DATA:
+                    address = owner_root_symbols.get(symbol)
+                    if address is not None:
+                        owner[symbol.lstrip("_")] = struct.unpack("<" + fmt, read(address, size))[0]
+                uuid_address = owner_root_symbols.get("_native_verified_block_root_uuid")
+                if uuid_address is not None:
+                    owner["root_uuid"] = read(uuid_address, 37).split(b"\0", 1)[0].decode("ascii", "replace")
             result["unreached_checkpoints"] = list(stops.values())
             return result
     raise ValueError("no terminal checkpoint")
@@ -557,9 +634,13 @@ def run(args, temp):
         plan = json.loads((static / "kernel.json").read_text())
         check(plan["candidate_sha256"] == expected["prelink_sha256"] ==
               sha(static / "kernel.macho"), "wrong Wave 2 prelink")
-        symbols = load_symbols(static / "kernel-link.map")
+        link_map = static / "kernel-link.map"
+        symbols = load_symbols(link_map)
         kernel = checked_bytes(closure / "wave2-20H392/kernel.stripped.macho",
                                expected["readback_sha256"]["kernel.macho"])
+    owner_checkpoints, owner_data = owner_root_symbols(link_map)
+    if owner_checkpoints:
+        symbols.update(owner_checkpoints)
     data = checked_bytes(closure / "owner-data-20H392-32.cdr",
                          baseline["owner_data_readback"]["owner-data-20H392-32"]["sha256"])
     trust = checked_bytes(closure / "ValidTrustCaches-supplied.bin",
@@ -571,14 +652,15 @@ def run(args, temp):
         physical = prestage["physical"]
         args_pa = prestage["args_pa"]
         entry_pa = prestage["entry_pa"]
-        observer = wave2_observer(tree, trust, prestage, timeout=prestage["timeout"])
+        observer = wave2_observer(tree, trust, prestage, timeout=prestage["timeout"],
+                                  owner_root_symbols=owner_data)
         command += [
             "-device",
             f"loader,file={temp}/prestage-manifest.bin,addr={prestage['manifest_pa']:#x},force-raw=on",
         ]
     else:
         physical, args_pa, entry_pa = stage_memory(temp, kernel, tree, data, trust)
-        observer = wave2_observer(tree, trust)
+        observer = wave2_observer(tree, trust, owner_root_symbols=owner_data)
         compile_probe(args.unixnu, temp, args_pa, entry_pa)
     result = run_vm(command, temp, symbols, plan, disk, windows, physical, args_pa, entry_pa,
                     observer=observer)
@@ -586,6 +668,8 @@ def run(args, temp):
         check(any("PRESTAGE: accepted manifest" in line for line in result["serial"]),
               "pre-stage did not accept the signed manifest")
         result["prestage"] = prestage["report"]
+    if "owner_root" in result:
+        result["owner_root_authorized"] = owner_root_verdict(result["owner_root"])
     return {
         "scope": "20H392, pre-XNU VirtIO sample reads and direct TCG Mach-O entry",
         "emulator": subprocess.check_output([args.qemu, "--version"], text=True).splitlines()[0],
