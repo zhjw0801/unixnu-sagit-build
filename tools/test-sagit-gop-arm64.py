@@ -986,5 +986,152 @@ class ButtonsIOHIDQemuTests(unittest.TestCase):
             *expected_fields.values(), *pages, *padding, *usages, *padding, *downs, *padding))
 
 
+class UnifiedM8PreQemuTests(unittest.TestCase):
+    def setUp(self):
+        self.root = BUILD["ROOT"]
+        self.raw = (self.root / "reports/m8-pre-20h392-unified-qemu.json").read_bytes()
+        self.report = json.loads(self.raw)
+
+    def test_report_schema_and_prestage_attestation(self):
+        report = self.report
+        self.assertEqual(self.raw, BUILD["report_bytes"](report))
+        self.assertEqual(set(report), {
+            "schema_version", "status", "owner_root_used", "apple_auth_override_used", "device_booted",
+            "qemu_tcg_tested", "checkpoints", "panic", "result", "result_hex", "serial_panic_seen",
+            "prestage", "components", "component_count", "slide", "early_security_initializers",
+            "iohid_source_revision", "source_sha256", "stock_wave2_link_map_sha256",
+            "display_bindings_archive_sha256", "buttons_archive_sha256", "undefined_symbol_counts",
+            "emulator", "validation_failures", "vtable",
+        })
+        self.assertIs(type(report["schema_version"]), int)
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["status"], "passed", report["validation_failures"])
+        self.assertEqual(report["validation_failures"], [])
+        self.assertEqual(report["emulator"], "QEMU emulator version 9.2.4")
+        self.assertIs(report["qemu_tcg_tested"], True)
+        self.assertIsNone(report["panic"])
+        for field in ("owner_root_used", "apple_auth_override_used", "device_booted", "serial_panic_seen"):
+            self.assertIs(report[field], False, field)
+
+        pin = json.loads((self.root / "tools/qemu-20h392/owner_root.json").read_bytes())
+        self.assertEqual(report["prestage"], {
+            "verified": True,
+            "trust_model": "owner development RSA-3072 key embedded in QEMU pre-stage",
+            "apple_personalization_claimed": pin["apple_personalization_claimed"],
+            "signature_algorithm": pin["signature_algorithm"],
+            "manifest_magic": "SBMAN002", "manifest_version": 2,
+            "public_key_modulus_sha256": pin["public_modulus_sha256"],
+            "prestage_elf_sha256": pin["prestage_elf_sha256"],
+        })
+        self.assertIs(report["prestage"]["verified"], True)
+        self.assertIs(report["prestage"]["apple_personalization_claimed"], False)
+        profile = json.loads(WAVE3["REPORT"].read_bytes())
+        self.assertEqual(report["components"], sorted(profile["components"]))
+        self.assertEqual(report["component_count"], 27)
+        self.assertEqual(report["slide"], -0x1000000)
+        self.assertEqual(report["early_security_initializers"], WAVE3["EARLY_INIT"])
+        self.assertEqual(report["undefined_symbol_counts"], {"kernel.native": 0, "kernel.macho": 0})
+        self.assertEqual(report["vtable"], {"total": 252, "slots": {
+            "182": "beforeExternalMethod", "193": "releaseClientState", "246": "getDisplayDimensions",
+        }})
+        for field in ("stock_wave2_link_map_sha256", "buttons_archive_sha256", "display_bindings_archive_sha256"):
+            self.assertRegex(report[field], r"\A[0-9a-f]{64}\Z")
+
+    def test_source_sha256s(self):
+        family = "IOHIDFamily-1915.140.3"
+        feed = self.root.parent / "artifacts/local-mac-inputs" / family
+        self.assertEqual(self.report["iohid_source_revision"], "2365347f5147a1e2a46de21acd08d27fe0906e85")
+        sources = (
+            "drivers/OriginalMobileFramebufferABI_20H392.h", "drivers/SagitNativeMobileDisplay.cpp",
+            "drivers/SagitButtons.cpp", "drivers/SagitButtons.h",
+            "drivers/SagitButtonsDevice.cpp", "drivers/SagitButtonsDevice.h",
+            "drivers/SagitButtonEventService.cpp", "drivers/SagitButtonEventService.h",
+            "drivers/SagitHIDKeys.h", "scripts/sagit_iohid.py",
+            "tools/run-m8-pre-buttons-iohid-qemu.py", "tools/sagit-m8-pre-buttons-qemu-probe.cpp",
+            "tools/run-m8-pre-qemu-selftest.py",
+            "tools/run-m8-pre-unified-qemu.py", "tools/sagit-m8-pre-unified-qemu-probe.cpp",
+        )
+        event_sources = (
+            "IOHIDFamily/IOHIDEvent.cpp", "IOHIDFamily/IOHIDEventService.cpp",
+            "IOHIDFamily/IOHIDEventServiceQueue.cpp", "IOHIDFamily/IOHIDEventServiceUserClient.cpp",
+            "HIDDriverKit/IOHIDDevice.iig", "HIDDriverKit/IOHIDInterface.iig",
+            "HIDDriverKit/IOHIDEventService.iig",
+        )
+        expected = {name: BUILD["sha"](self.root / name) for name in sources}
+        expected.update({f"{family}/{name}": BUILD["sha"](feed / name) for name in event_sources})
+        self.assertEqual(self.report["source_sha256"], expected)
+
+    def test_live_unified_checkpoint_and_result(self):
+        checkpoints = self.report["checkpoints"]
+        expected_checkpoints = [
+            "_StartIOKitMatching", "_IOKitBSDInit", "IOMobileFramebuffer::C2",
+            "IOMobileFramebufferUserClient::start", "IOMobileFramebufferUserClient::externalMethod",
+            "IOMobileFramebufferUserClient::stop", "__ZN19IOMobileFramebufferD2Ev",
+            "_sagit_m8_pre_unified_checkpoint",
+        ]
+        self.assertLessEqual(checkpoints.count("_vfs_mountroot"), 1)
+        self.assertEqual(checkpoints[-1], expected_checkpoints[-1])
+        self.assertEqual([name for name in checkpoints if name != "_vfs_mountroot"], expected_checkpoints)
+
+        result = self.report["result"]
+        meta_order = (
+            "IOMobileFramebuffer", "IOMobileFramebufferService", "IOMobileFramebufferLegacy",
+            "IOMobileFramebufferUserClient", "IOSurfaceRoot", "IOSurfaceRootUserClient",
+            "SagitNativeMobileDisplay",
+        )
+        metas = result["metaclasses"]
+        self.assertEqual(set(metas), set(meta_order))
+        self.assertEqual(len(set(metas.values())), 7)
+        for pointer in metas.values():
+            self.assertRegex(pointer, r"\A0xfffffff0[0-9a-f]{8}\Z")
+        self.assertEqual(metas["IOMobileFramebuffer"], "0xfffffff006a41358")
+
+        header = {
+            "magic": "0x4d38554e", "version": 1, "status": 0,
+            "iosurface_load_rc": "0x00000000", "iomgfx_load_rc": "0x00000000",
+        }
+        fields = {
+            "super_match": 1, "iosurface_root_published": 1, "surf_uc_open_rc": "0x00000000",
+            "surf_uc_meta_match": 1, "surf_uc_provider_match": 1, "surf_uc_close_rc": "0x00000000",
+            "fb_registry_attached": 1, "fb_registry_matched": 1, "fb_registry_provider_match": 1,
+            "dynamic_cast_ok": 1, "before_rc": 0, "fb_width": 1080, "fb_height": 1920,
+            "release_client_rc": "0xe00002c2", "fb_uc_open_rc": "0x00000000", "fb_uc_meta_match": 1,
+            "fb_uc_provider_match": 1, "fb_uc_dims_rc": "0x00000000", "fb_uc_dims_output_count": 2,
+            "fb_uc_width": 1080, "fb_uc_height": 1920, "fb_uc_close_rc": "0x00000000",
+            "btn_device_started": 1, "btn_interface_found": 1, "btn_service_started": 1,
+            "btn_elements_count": 7, "btn_registry_matched": 1, "btn_wrong_usage_rejected": 1,
+            "btn_client_opened": 1, "btn_client_closed": 1, "btn_registry_cleaned": 1,
+            "btn_events_received": 8, "btn_events_enqueued": 8, "btn_payload_bytes_ok": 8,
+            "btn_update_calls_ok": 1, "btn_force_release_ok": 1,
+            "fb_coexisted_with_buttons": 1, "fb_released_ok": 1, "fb_registry_cleaned": 1,
+        }
+        events = [
+            [12, 48, 1], [12, 234, 1], [12, 233, 1], [12, 234, 0],
+            [12, 233, 0], [12, 64, 1], [12, 48, 0], [12, 64, 0],
+        ]
+        self.assertEqual(result, {**header, **fields, "metaclasses": metas, "events": events})
+        for field, expected in {**header, **fields}.items():
+            self.assertIs(type(result[field]), type(expected), field)
+
+        packet = struct.Struct("<5I7Q39I16H16H16B")
+        raw = bytes.fromhex(self.report["result_hex"])
+        self.assertEqual(self.report["result_hex"], raw.hex())
+        self.assertEqual(len(raw), packet.size)
+        self.assertEqual(packet.size, 312)
+        self.assertEqual(len(fields), 39)
+        header_values = [int(value, 16) if isinstance(value, str) else value for value in header.values()]
+        meta_values = [int(metas[name], 16) for name in meta_order]
+        body_values = [int(value, 16) if isinstance(value, str) else value for value in fields.values()]
+        decoded = packet.unpack(raw)
+        self.assertEqual(decoded[:51], (*header_values, *meta_values, *body_values))
+        self.assertEqual([list(event) for event in zip(decoded[51:59], decoded[67:75], decoded[83:91])], events)
+        pages, usages, downs = zip(*events)
+        padding = (0,) * 8
+        self.assertEqual(raw, packet.pack(
+            *header_values, *meta_values, *body_values,
+            *pages, *padding, *usages, *padding, *downs, *padding,
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
