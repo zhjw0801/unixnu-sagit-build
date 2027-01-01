@@ -1,0 +1,169 @@
+{
+  "compile_flags": [
+    "-std=c++17",
+    "-Wall",
+    "-Wextra",
+    "-MMD",
+    "-MF",
+    "host-test.d",
+    "-MT",
+    "host-test"
+  ],
+  "compiler": "clang++",
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPProtocol.h": {
+      "sha256": "c74740badc5b46a64c714e26434e0e8821d402433dedb88fd77654445550c972",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/display/PMI8998WLED/PMI8998WLEDHardware.h": {
+      "sha256": "6f9edc373183e1f5a1e60cee7e34fbf37063ce89b08290c6c9ae28dbeb32af9e",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoFirmware.h": {
+      "sha256": "6645894c51836452ee8aa92e90244fabbe4e972ba81fa8152c7865e01e126a1a",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/BasebandProtocol.h": {
+      "sha256": "83dfdc3fce3f7a4d20fb09ced4c24fee38ea34a09a23a62792aa19a7ee1c0d21",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/DisplayBacklight.h": {
+      "sha256": "bec98199eef25458cd67658bb1b26a3cb602ade5d249ebcf2cc3caf8fb4e7d32",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h": {
+      "sha256": "22f2c9a1d55cfe615ba73f307d69cfce41df2f573b2fff06a7a3c6eae29e85ce",
+      "verified": true
+    }
+  },
+  "suites": {
+    "adreno_fw": {
+      "cases": {
+        "mdt_loads_a540_style_relocatable_image": "PASS",
+        "mdt_loads_fixed_address_image": "PASS",
+        "mdt_rejects_bad_elf_magic": "PASS",
+        "mdt_rejects_insufficient_image_capacity": "PASS",
+        "mdt_rejects_insufficient_metadata_capacity": "PASS",
+        "mdt_rejects_misaligned_relocation": "PASS",
+        "mdt_rejects_missing_hash": "PASS",
+        "mdt_rejects_overlapping_load_segments": "PASS",
+        "mdt_rejects_unaligned_physical_address": "PASS",
+        "mdt_rejects_wrong_fixed_base": "PASS",
+        "qzap_accepts_mdt_and_seg1": "PASS",
+        "qzap_rejects_bad_magic": "PASS",
+        "qzap_rejects_bad_version": "PASS",
+        "qzap_rejects_missing_mdt": "PASS",
+        "qzap_rejects_non_monotonic_ids": "PASS",
+        "qzap_rejects_trailing_byte": "PASS",
+        "qzap_rejects_truncated_archive": "PASS",
+        "qzap_rejects_truncated_segment": "PASS",
+        "qzap_rejects_unaligned_offset": "PASS"
+      },
+      "compile_exit_code": 0,
+      "include_dirs": [
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU"
+      ],
+      "reference_dependencies": [],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoFirmware.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-adreno-fw-host.cpp",
+      "test_count": 19,
+      "verdict": "PASS"
+    },
+    "adsp_apr": {
+      "cases": {
+        "accepted_stays_pending": "PASS",
+        "apr_rejects_bad_length": "PASS",
+        "apr_rejects_bad_version": "PASS",
+        "apr_rejects_header_beyond_packet": "PASS",
+        "apr_rejects_invalid_service": "PASS",
+        "apr_rejects_mismatched_services": "PASS",
+        "apr_rejects_short_header": "PASS",
+        "apr_round_trip_adm": "PASS",
+        "apr_round_trip_afe": "PASS",
+        "apr_round_trip_asm": "PASS",
+        "apr_round_trip_core": "PASS",
+        "basic_success_waits_for_typed_response": "PASS",
+        "handoff_accepts_output": "PASS",
+        "handoff_accepts_transport": "PASS",
+        "handoff_rejects_bad_magic": "PASS",
+        "handoff_rejects_bad_version": "PASS",
+        "handoff_rejects_firmware_smem_overlap": "PASS",
+        "handoff_rejects_pcm_firmware_overlap": "PASS",
+        "handoff_rejects_pcm_smem_overlap": "PASS",
+        "handoff_rejects_reserved_bits": "PASS",
+        "handoff_rejects_unaligned_firmware_pa": "PASS",
+        "handoff_rejects_unaligned_pcm_pa": "PASS",
+        "handoff_rejects_wrong_afe_port": "PASS",
+        "handoff_rejects_wrong_pcm_bytes": "PASS",
+        "timeout_quarantines_and_rejects_late_reply": "PASS",
+        "transaction_rejects_stale_epoch": "PASS",
+        "transaction_rejects_stale_service": "PASS",
+        "transaction_rejects_stale_token": "PASS",
+        "typed_response_completes_and_copies": "PASS"
+      },
+      "compile_exit_code": 0,
+      "include_dirs": [
+        "../ref-mc-xiaoxiao/drivers/audio/QcomAudio",
+        "../ref-mc-xiaoxiao/drivers/include"
+      ],
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/BasebandProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPProtocol.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-adsp-apr-host.cpp",
+      "test_count": 29,
+      "verdict": "PASS"
+    },
+    "wled": {
+      "cases": {
+        "config_accepts_valid_values": "PASS",
+        "config_rejects_empty_strings": "PASS",
+        "config_rejects_even_sid": "PASS",
+        "config_rejects_long_sync_delay": "PASS",
+        "config_rejects_out_of_range_sid": "PASS",
+        "config_rejects_out_of_range_strings": "PASS",
+        "config_rejects_short_sync_delay": "PASS",
+        "config_rejects_wrong_control": "PASS",
+        "config_rejects_wrong_sink": "PASS",
+        "init_adopts_inherited_brightness_without_writes": "PASS",
+        "init_rejects_9_bit_mode": "PASS",
+        "init_rejects_live_ovp": "PASS",
+        "init_rejects_live_short": "PASS",
+        "init_rejects_mismatched_brightness": "PASS",
+        "init_rejects_missing_control_irq": "PASS",
+        "init_rejects_missing_sink_irq": "PASS",
+        "init_rejects_wrong_chip_subtype": "PASS",
+        "init_rejects_wrong_chip_type": "PASS",
+        "lit_brightness_preserves_msb_and_pulses_asserted_sync": "PASS",
+        "off_state_brightness_caches_without_lighting": "PASS",
+        "ovp_latches_fault_but_allows_blanking": "PASS",
+        "power_on_applies_cache_with_10000_us_soft_start": "PASS",
+        "readback_mismatch_latches_fault_but_allows_blanking": "PASS",
+        "write_failure_latches_fault_but_allows_blanking": "PASS",
+        "zero_brightness_blanks_module": "PASS"
+      },
+      "compile_exit_code": 0,
+      "include_dirs": [
+        "../ref-mc-xiaoxiao/drivers/display/PMI8998WLED",
+        "../ref-mc-xiaoxiao/drivers/include"
+      ],
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h",
+        "../ref-mc-xiaoxiao/drivers/include/DisplayBacklight.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/display/PMI8998WLED/PMI8998WLEDHardware.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-wled-host.cpp",
+      "test_count": 25,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 73,
+  "verdict": "PASS"
+}
