@@ -1,0 +1,90 @@
+{
+  "device_booted": false,
+  "guest_boot_verified": false,
+  "hardware_persistence_verified": false,
+  "host_only": true,
+  "source": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/owner-data-20H392-32.cdr",
+  "source_unchanged": true,
+  "status": "pass",
+  "tests": {
+    "atomic_writes": {
+      "status": "pass",
+      "verified_paths": [
+        "mobile/Library/Preferences/.m7c-owner-data-host-atomic",
+        "mobile/tmp/.m7c-owner-data-host-atomic",
+        "tmp/.m7c-owner-data-host-atomic",
+        "run/.m7c-owner-data-host-atomic"
+      ]
+    },
+    "eacces": {
+      "errno": 13,
+      "status": "pass"
+    },
+    "enospc": {
+      "bytes_written_before_enospc": 30699520,
+      "errno": 28,
+      "existing_atomic_readbacks": 4,
+      "free_bytes_before": 32104448,
+      "recovery_write_and_readback": true,
+      "status": "pass"
+    },
+    "fresh_attach": {
+      "status": "pass"
+    },
+    "fresh_reset": {
+      "absent_paths": [
+        "mobile/Library/Preferences/.m7c-owner-data-host-atomic",
+        "mobile/tmp/.m7c-owner-data-host-atomic",
+        "tmp/.m7c-owner-data-host-atomic",
+        "run/.m7c-owner-data-host-atomic",
+        "mobile/Library/Preferences/.m7c-owner-data-host-atomic.staging",
+        "mobile/tmp/.m7c-owner-data-host-atomic.staging",
+        "tmp/.m7c-owner-data-host-atomic.staging",
+        "run/.m7c-owner-data-host-atomic.staging",
+        "run/.m7c-owner-data-host-eacces",
+        "tmp/.m7c-owner-data-host-filler",
+        "tmp/.m7c-owner-data-host-recovery",
+        "tmp/.m7c-owner-data-host-recovery.staging"
+      ],
+      "status": "pass"
+    },
+    "initial_attach": {
+      "status": "pass"
+    },
+    "mount_cleanup": {
+      "remaining_images": 0,
+      "status": "pass"
+    },
+    "remount_attach": {
+      "status": "pass"
+    },
+    "remount_persistence": {
+      "status": "pass",
+      "verified_paths": [
+        "mobile/Library/Preferences/.m7c-owner-data-host-atomic",
+        "mobile/tmp/.m7c-owner-data-host-atomic",
+        "tmp/.m7c-owner-data-host-atomic",
+        "run/.m7c-owner-data-host-atomic"
+      ]
+    },
+    "source_after": {
+      "bytes": 33554432,
+      "sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
+      "status": "pass"
+    },
+    "source_before": {
+      "bytes": 33554432,
+      "sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
+      "status": "pass"
+    },
+    "temporary_directory_cleanup": {
+      "status": "pass"
+    },
+    "volume": {
+      "filesystem": "apfs",
+      "free_bytes": 32137216,
+      "status": "pass",
+      "uuid": "F2E4D24D-E80C-4629-9BDA-A8FED1557B59"
+    }
+  }
+}
