@@ -22,7 +22,8 @@ REPORT = ROOT / "reports/master-offline-readiness-20270101.json"
 HARNESS = ROOT.parent / "tools/mi6_unattended.py"
 BASELINE = "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0"
 STORAGE_SHA = "67f1c7a4caa3bcca12e58f798155ca740ca6bf7cd9fec297055b26a494ce5d3c"
-TRANSPORT_SHA = "88142b21ac7c9696df9fb80bbd598edbbdae83353cab0b7a23c13ead420b09be"
+UNIFIED_TRANSPORT_SHA = "88142b21ac7c9696df9fb80bbd598edbbdae83353cab0b7a23c13ead420b09be"
+QUAD_TRANSPORT_SHA = "c12a93f311311c40fdd421e873d6ab48b29bfd3f66bd18a2c4ebca709c01cc65"
 TRUST_SHA = "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537"
 TRUST_ENTRY = "EFI/UniXNU/Payloads/ValidTrustCaches.bin"
 LADDER = ["c1-960m", "smp4-896m-hardened", "smp8-896m-hardened"]
@@ -215,6 +216,45 @@ def m8_report(evidence, name, sha256):
     return display_path(path), source, metadata
 
 
+def collect_m8_selftest(evidence, commit, name, run, sha256):
+    path, source, metadata = m8_report(evidence, name, sha256)
+    directory = CLOSURE / f"qemu-wave3-{run}"
+    checkpoint = fingerprint(bytes.fromhex(source["result_hex"]))
+    return {
+        "commit": commit, "report": path, "status": source["status"],
+        "observation": evidence.artifact(directory / "observation.json", metadata),
+        "checkpoint": evidence.artifact(directory / "checkpoint.bin", checkpoint),
+        "checkpoints_reached": source["checkpoints"],
+        "panic": source["panic"], "device_booted": source["device_booted"],
+    }, source
+
+
+def collect_m8_envelope(evidence, variant, commit, report_sha256, transport_sha256):
+    path, envelope, metadata = m8_report(
+        evidence, f"smp8-wave3-{variant}-envelope", report_sha256)
+    directory = SAGIT / f"m8-pre-smp8-wave3-{variant}-static"
+    image_name = f"boot-sagit-m8-pre-smp8-wave3-{variant}-transport-test.pad64k.img"
+    trust = envelope["inputs"]["ValidTrustCaches.bin"]
+    files = envelope["artifacts"]
+    require(files[image_name]["sha256"] == transport_sha256,
+            f"{variant} envelope SHA-256 mismatch")
+    require(trust["sha256"] == envelope["fat16"]["files"][TRUST_ENTRY]["sha256"] == TRUST_SHA,
+            f"{variant} ValidTrustCaches.bin SHA-256 mismatch")
+    evidence.artifact(HARNESS, envelope["inputs"]["mi6_unattended.py"])
+    return {
+        "commit": commit, "report": path, "status": envelope["status"],
+        "artifacts": evidence.artifacts(directory, files),
+        "mounted_report": evidence.artifact(directory / "convergence-summary.json", metadata),
+        "transport_image": str(directory / image_name),
+        "valid_trust_caches": evidence.artifact(Path(trust["path"]), trust),
+        "fat16_files": envelope["fat16"]["files"],
+        "bootable": envelope["bootable"],
+        "device_tested": envelope["device_tested"],
+        "real_device_ladder_member": envelope["real_device_ladder_member"],
+        "runtime_qualified": envelope["runtime_qualified"],
+    }
+
+
 def collect_m8(evidence):
     link_path, link, _ = m8_report(
         evidence, "mobile-display-link",
@@ -251,16 +291,7 @@ def collect_m8(evidence):
         (14, "2a6b426", "unified-qemu", "unified-selftest/run-38dg2dsu",
          "3b303ef6c9052e81898b499b532558dd461284dd66cfb240d9f5fbd4a425fadf"),
     ):
-        path, source, metadata = m8_report(evidence, name, sha256)
-        directory = CLOSURE / f"qemu-wave3-{run}"
-        checkpoint = fingerprint(bytes.fromhex(source["result_hex"]))
-        waves[str(wave)] = {
-            "commit": commit, "report": path, "status": source["status"],
-            "observation": evidence.artifact(directory / "observation.json", metadata),
-            "checkpoint": evidence.artifact(directory / "checkpoint.bin", checkpoint),
-            "checkpoints_reached": source["checkpoints"],
-            "panic": source["panic"], "device_booted": source["device_booted"],
-        }
+        waves[str(wave)], source = collect_m8_selftest(evidence, commit, name, run, sha256)
         if wave == 12:
             waves["12"]["userclient_verified"] = source["userclient_verified"]
             waves["12"]["framebuffer_dimensions"] = source["result"]["uc_dims"]
@@ -273,29 +304,10 @@ def collect_m8(evidence):
             waves["14"]["framebuffer_coexisted_with_buttons"] = bool(
                 source["result"]["fb_coexisted_with_buttons"])
 
-    path, envelope, metadata = m8_report(
-        evidence, "smp8-wave3-unified-envelope",
-        "5fdd65ca57b3dfea5af217db8ed83fb2b6d2b9dde146cbe2e88a2d5756fe9c81")
-    directory = SAGIT / "m8-pre-smp8-wave3-unified-static"
-    image_name = "boot-sagit-m8-pre-smp8-wave3-unified-transport-test.pad64k.img"
-    trust = envelope["inputs"]["ValidTrustCaches.bin"]
-    files = envelope["artifacts"]
-    require(files[image_name]["sha256"] == TRANSPORT_SHA, "Unified envelope SHA-256 mismatch")
-    require(trust["sha256"] == envelope["fat16"]["files"][TRUST_ENTRY]["sha256"] == TRUST_SHA,
-            "ValidTrustCaches.bin SHA-256 mismatch")
-    waves["15"] = {
-        "commit": "8707789", "report": path, "status": envelope["status"],
-        "artifacts": evidence.artifacts(directory, files),
-        "mounted_report": evidence.artifact(directory / "convergence-summary.json", metadata),
-        "transport_image": str(directory / image_name),
-        "valid_trust_caches": evidence.artifact(Path(trust["path"]), trust),
-        "fat16_files": envelope["fat16"]["files"],
-        "bootable": envelope["bootable"],
-        "device_tested": envelope["device_tested"],
-        "real_device_ladder_member": envelope["real_device_ladder_member"],
-        "runtime_qualified": envelope["runtime_qualified"],
-    }
-    evidence.artifact(HARNESS, envelope["inputs"]["mi6_unattended.py"])
+    waves["15"] = collect_m8_envelope(
+        evidence, "unified", "8707789",
+        "5fdd65ca57b3dfea5af217db8ed83fb2b6d2b9dde146cbe2e88a2d5756fe9c81",
+        UNIFIED_TRANSPORT_SHA)
 
     path, selectors, _ = m8_report(
         evidence, "fb-selectors",
@@ -314,10 +326,24 @@ def collect_m8(evidence):
         "unclassified_stub_slots_hit": len(summary["sagit_unclassified_stubs_hit"]),
     }
 
+    quad_qemu, source = collect_m8_selftest(
+        evidence, "7bc599b", "quad-qemu", "quad-selftest/run-n6o4ppqc",
+        "830cfd4dd16943815f0b9796e322e0fd4b9afbb45e5073c67d331b0ec42c357b")
+    result = source["result"]
+    quad_qemu.update(
+        coexisted_all_four=bool(result["coexisted_all_four"]),
+        button_events_received=result["btn_events_received"],
+        touch_events_received=result["touch_events_received"],
+    )
+    quad_envelope = collect_m8_envelope(
+        evidence, "quad", "6a6bc5c",
+        "0229a82d4a01b201624e369d13af90c3abb3fdef5188a2fe0290453152f4dc5c",
+        QUAD_TRANSPORT_SHA)
+
     return {
         "milestone": "M8-pre",
         "baseline_branch": "ag/m8-pre-display-buttons",
-        "baseline_commit": "bdea0ff",
+        "baseline_commit": "6a6bc5c",
         "early_display_link_and_qemu": {
             "commit": "aac02aa", "reports": [link_path, runtime_path],
             "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
@@ -329,6 +355,7 @@ def collect_m8(evidence):
         },
         "waves_10_11_display_selftest_history": history,
         "waves_12_to_16": waves,
+        "waves_18_to_19": {"18": quad_qemu, "19": quad_envelope},
     }
 
 
@@ -399,13 +426,14 @@ def build_report():
     return {
         "schema_version": 1,
         "date": "2027-01-01",
-        "wave": 17,
+        "wave": 20,
         "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
         "status": "offline-evidence-verified-device-gates-pending",
         "adb_fastboot_executed": False,
         "partition_writes_authorized": False,
         "real_device_verified": False,
         "unified_envelope_bootable": False,
+        "quad_envelope_bootable": False,
         "tracks": {"16": m7f, "17": m7g, "19": m8},
         "remaining_device_gates": remaining_gates(m7f["ram_only_ladder"]),
         "file_evidence": evidence.files,
@@ -420,25 +448,32 @@ def verify_mounted_consistency(report):
     require(manifest["device"] == "415f884" and manifest["files"] == expected,
             f"{manifest_path}: backup manifest disagrees with audit")
 
-    wave = report["tracks"]["19"]["waves_12_to_16"]["15"]
     # Reuse only the existing, read-only format parsers. Verify the embedded
-    # bytes in the actual transport image as well as the loose source file.
+    # bytes in each actual transport image as well as the loose source file.
     parser = runpy.run_path(str(HARNESS))
-    image = Path(wave["transport_image"]).read_bytes()
+    m8 = report["tracks"]["19"]
+    for wave in (m8["waves_12_to_16"]["15"], m8["waves_18_to_19"]["19"]):
+        verify_embedded_payload(wave, report["file_evidence"], parser)
+
+
+def verify_embedded_payload(wave, files, parser):
+    transport = Path(wave["transport_image"])
+    image = parser["read_image"](transport)
+    require(fingerprint(image) == files[str(transport)],
+            f"{transport}: transport image fingerprint differs")
     _, ramdisk = parser["boot_sections"](image, {})
-    directory = Path(wave["transport_image"]).parent
-    files = report["file_evidence"]
+    directory = transport.parent
     require(fingerprint(ramdisk) == files[str(directory / "payload.img.lzma")],
-            "Embedded compressed payload differs from its staged file")
+            f"{transport}: embedded compressed payload differs from its staged file")
     raw = parser["unpack_ramdisk"](ramdisk, {})
     require(fingerprint(raw) == files[str(directory / "payload.img")],
-            "Embedded FAT16 differs from its staged file")
+            f"{transport}: embedded FAT16 differs from its staged file")
     fat = parser["Fat16"](raw)
     for name, metadata in wave["fat16_files"].items():
         entry = fat.locate(name)
-        require(entry is not None, f"File missing from transport FAT16: {name}")
+        require(entry is not None, f"{transport}: file missing from transport FAT16: {name}")
         require(fingerprint(fat.read(entry, metadata["bytes"])) == metadata,
-                f"Transport FAT16 file fingerprint differs: {name}")
+                f"{transport}: FAT16 file fingerprint differs: {name}")
 
 
 def canonical_json(report):
@@ -455,13 +490,19 @@ class OfflineMasterReadinessTest(unittest.TestCase):
 
     def test_device_and_partition_gates_remain_open(self):
         for name in ("adb_fastboot_executed", "partition_writes_authorized",
-                     "real_device_verified", "unified_envelope_bootable"):
+                     "real_device_verified", "unified_envelope_bootable",
+                     "quad_envelope_bootable"):
             with self.subTest(flag=name):
                 self.assertIs(self.report[name], False)
         tracks = self.report["tracks"]
         self.assertEqual([entry["label"] for entry in tracks["16"]["ram_only_ladder"]], LADDER)
         self.assertIs(tracks["17"]["partition_writes_authorized"], False)
         self.assertIs(tracks["19"]["waves_12_to_16"]["15"]["real_device_ladder_member"], False)
+        quad = tracks["19"]["waves_18_to_19"]
+        self.assertIs(quad["18"]["device_booted"], False)
+        for name in ("bootable", "device_tested", "real_device_ladder_member", "runtime_qualified"):
+            with self.subTest(quad_envelope_flag=name):
+                self.assertIs(quad["19"][name], False)
         qemu = tracks["16"]["wave3_qemu"]
         self.assertEqual(qemu["stop"], "_load_init_program")
         self.assertIs(qemu["native_launchd_pid1_verified"], False)

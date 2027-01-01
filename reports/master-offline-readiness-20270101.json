@@ -107,6 +107,50 @@
       "bytes": 5748736,
       "sha256": "5e7cf934a84c4c3180461a03fc22461af7bddb9a00f2d69bd02a46d667952a13"
     },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/boot-sagit-m8-pre-smp8-wave3-quad-transport-test.pad64k.img": {
+      "bytes": 16908288,
+      "sha256": "c12a93f311311c40fdd421e873d6ab48b29bfd3f66bd18a2c4ebca709c01cc65"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/convergence-summary.json": {
+      "bytes": 14843,
+      "sha256": "0229a82d4a01b201624e369d13af90c3abb3fdef5188a2fe0290453152f4dc5c"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel-link.map": {
+      "bytes": 7830551,
+      "sha256": "9f4dcd2ca15aa73469a08385a23fd201514d7f59c46124453dc621c09f6785c3"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.json": {
+      "bytes": 13932021,
+      "sha256": "7ba61899322a1178f8f11ee7e868e23af2d5ed58652d0bdfeaa929cc5abff682"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.macho": {
+      "bytes": 48230400,
+      "sha256": "4f33a57aedc9935898b950e2da05deaf166e377f310350ee19b6be74fec79642"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.native": {
+      "bytes": 19598536,
+      "sha256": "714807d96d1c6600ede404a674b3da90abff947ff2acf0b6c578a368b6f2425f"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.stripped.macho": {
+      "bytes": 40763392,
+      "sha256": "9304c4fd8bedec3c54c5f2f12ff8ca0bff91608f10fb262408aa5a882bb3c43c"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/payload.img": {
+      "bytes": 58720256,
+      "sha256": "7b83a2a89e43f26dbb84b6013aa8df1de4d5e5086823bdcf09fced6d01142feb"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/payload.img.lzma": {
+      "bytes": 5775360,
+      "sha256": "f8dd71ec7707dee593adf7c94bdd6e4ea958f6543b0dec990f5aad76c6b9dbe3"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/payload.json": {
+      "bytes": 1199,
+      "sha256": "f17d18a0f386cf0769badf6128d2f45348f31f5caa5bc76e7bbe3a554022d28c"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/verify-image.txt": {
+      "bytes": 1174,
+      "sha256": "f44bdb23bda0c2c3c74aae4f63f4b931589f274ddf900114199ada40b56ffec6"
+    },
     "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-unified-static/boot-sagit-m8-pre-smp8-wave3-unified-transport-test.pad64k.img": {
       "bytes": 16908288,
       "sha256": "88142b21ac7c9696df9fb80bbd598edbbdae83353cab0b7a23c13ead420b09be"
@@ -271,6 +315,14 @@
       "bytes": 3940,
       "sha256": "42b3ba4d5ad3a9cc8b9efc09bbf53fccf2505a9dfc219f7711040f33314e7123"
     },
+    "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-wave3-quad-selftest/run-n6o4ppqc/checkpoint.bin": {
+      "bytes": 424,
+      "sha256": "fdc3437299beb95e9fbdd180464d0da3713bb8aea33a96d61673880bf58323ba"
+    },
+    "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-wave3-quad-selftest/run-n6o4ppqc/observation.json": {
+      "bytes": 10186,
+      "sha256": "830cfd4dd16943815f0b9796e322e0fd4b9afbb45e5073c67d331b0ec42c357b"
+    },
     "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-wave3-unified-selftest/run-38dg2dsu/checkpoint.bin": {
       "bytes": 312,
       "sha256": "0a7a096a6b8ef11356ce7f9591c234975811e58dd7eb146e517a75c4a40736c3"
@@ -311,6 +363,14 @@
       "bytes": 4418,
       "sha256": "c2c1725d3f6da2ec52dc2252799c46a8f1639705871cd141cc310247c3001f9e"
     },
+    "reports/m8-pre-20h392-quad-qemu.json": {
+      "bytes": 10186,
+      "sha256": "830cfd4dd16943815f0b9796e322e0fd4b9afbb45e5073c67d331b0ec42c357b"
+    },
+    "reports/m8-pre-20h392-smp8-wave3-quad-envelope.json": {
+      "bytes": 14843,
+      "sha256": "0229a82d4a01b201624e369d13af90c3abb3fdef5188a2fe0290453152f4dc5c"
+    },
     "reports/m8-pre-20h392-smp8-wave3-unified-envelope.json": {
       "bytes": 13659,
       "sha256": "5fdd65ca57b3dfea5af217db8ed83fb2b6d2b9dde146cbe2e88a2d5756fe9c81"
@@ -321,6 +381,7 @@
     }
   },
   "partition_writes_authorized": false,
+  "quad_envelope_bootable": false,
   "real_device_verified": false,
   "remaining_device_gates": {
     "desktop_input_and_stage2": {
@@ -574,7 +635,7 @@
     },
     "19": {
       "baseline_branch": "ag/m8-pre-display-buttons",
-      "baseline_commit": "bdea0ff",
+      "baseline_commit": "6a6bc5c",
       "early_display_link_and_qemu": {
         "commit": "aac02aa",
         "link_artifacts": [
@@ -750,9 +811,79 @@
           "selector_count": 87,
           "unclassified_stub_slots_hit": 65
         }
+      },
+      "waves_18_to_19": {
+        "18": {
+          "button_events_received": 8,
+          "checkpoint": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-wave3-quad-selftest/run-n6o4ppqc/checkpoint.bin",
+          "checkpoints_reached": [
+            "_StartIOKitMatching",
+            "_IOKitBSDInit",
+            "IOMobileFramebuffer::C2",
+            "IOMobileFramebufferUserClient::start",
+            "IOMobileFramebufferUserClient::externalMethod",
+            "IOMobileFramebufferUserClient::stop",
+            "__ZN19IOMobileFramebufferD2Ev",
+            "_sagit_m8_pre_quad_checkpoint"
+          ],
+          "coexisted_all_four": true,
+          "commit": "7bc599b",
+          "device_booted": false,
+          "observation": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-wave3-quad-selftest/run-n6o4ppqc/observation.json",
+          "panic": null,
+          "report": "reports/m8-pre-20h392-quad-qemu.json",
+          "status": "passed",
+          "touch_events_received": 4
+        },
+        "19": {
+          "artifacts": [
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/boot-sagit-m8-pre-smp8-wave3-quad-transport-test.pad64k.img",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel-link.map",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.json",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.macho",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.native",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/kernel.stripped.macho",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/payload.img",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/payload.img.lzma",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/payload.json",
+            "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/verify-image.txt"
+          ],
+          "bootable": false,
+          "commit": "6a6bc5c",
+          "device_tested": false,
+          "fat16_files": {
+            "EFI/UniXNU/Payloads/ValidTrustCaches.bin": {
+              "bytes": 67620,
+              "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537"
+            },
+            "EFI/UniXNU/Payloads/kernel.macho": {
+              "bytes": 40763392,
+              "sha256": "9304c4fd8bedec3c54c5f2f12ff8ca0bff91608f10fb262408aa5a882bb3c43c"
+            },
+            "EFI/UniXNU/Payloads/kernel.macho.adt": {
+              "bytes": 17104,
+              "sha256": "a96e05fbbdb4bd35c7d47e7d78090214e3a76177d695ff678d3621ac6ee737a9"
+            },
+            "EFI/UniXNU/Payloads/root.img": {
+              "bytes": 8388608,
+              "sha256": "394a8cef8ad4df6b0bd58744c84908c3a597cfed2f76eb8da92b1a047c2cc613"
+            },
+            "EFI/UniXNU/unixnu.toml": {
+              "bytes": 573,
+              "sha256": "38ec64503f4860872215e476427f718aedf1e136c352de0966eb7bc1d47c301e"
+            }
+          },
+          "mounted_report": "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/convergence-summary.json",
+          "real_device_ladder_member": false,
+          "report": "reports/m8-pre-20h392-smp8-wave3-quad-envelope.json",
+          "runtime_qualified": false,
+          "status": "static-transport-verified",
+          "transport_image": "/Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/boot-sagit-m8-pre-smp8-wave3-quad-transport-test.pad64k.img",
+          "valid_trust_caches": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/ValidTrustCaches.bin"
+        }
       }
     }
   },
   "unified_envelope_bootable": false,
-  "wave": 17
+  "wave": 20
 }
