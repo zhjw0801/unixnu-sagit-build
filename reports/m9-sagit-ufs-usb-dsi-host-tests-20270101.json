@@ -1,0 +1,154 @@
+{
+  "compile_flags": {
+    "asan_ubsan": [
+      "-std=c++17",
+      "-Wall",
+      "-Wextra",
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all"
+    ],
+    "normal": [
+      "-std=c++17",
+      "-Wall",
+      "-Wextra"
+    ]
+  },
+  "compiler": "clang++",
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/display/QcomMIPIDSI/MIPIDSIProtocol.h": {
+      "sha256": "7a80e1c9cf4fc2bd381eb331e8b115d1fa016ba55971701f376ea7abed779057",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/storage/QcomUFS/UFSProtocol.h": {
+      "sha256": "6d59e1b4876523c8a409d7c8cdf464c1bcab00690d2de48054434072648771d3",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/usb/QcomUSB/DWC3Registers.h": {
+      "sha256": "b9495f52d499f03ee22589cf85e2d13282f808657d16ba1e1280b1b157c1e3a5",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/usb/QcomUSB/DWC3Transfer.h": {
+      "sha256": "851ee2aeeb6021bf1924d36e89af217e714366d42d929922417cd6e6b594090b",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/usb/QcomUSB/USBProtocol.h": {
+      "sha256": "587e92164185670ef51f661bcf8c8828d7acbc1a9885ffa2fc3ef75bdcb0955a",
+      "verified": true
+    }
+  },
+  "suites": {
+    "dwc3-xfer": {
+      "cases": {
+        "cancel_and_end_race": "PASS",
+        "command_errors_and_halt": "PASS",
+        "contradictory_completion_retains_dma": "PASS",
+        "control_stages": "PASS",
+        "event_fields": "PASS",
+        "event_filtering_and_errors": "PASS",
+        "full_descriptor_array_and_reuse": "PASS",
+        "initialization_bounds": "PASS",
+        "out_bounce_and_short_suffix": "PASS",
+        "rejects_invalid_td": "PASS",
+        "trb_publication_and_completion": "PASS"
+      },
+      "coverage_limit": "The suite exercises full descriptor capacity and reuse from slot zero. Event-ring wrap is implemented in DWC3Core.h.",
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/usb/QcomUSB/DWC3Registers.h",
+        "../ref-mc-xiaoxiao/drivers/usb/QcomUSB/USBProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/usb/QcomUSB/DWC3Transfer.h",
+      "runs": {
+        "asan_ubsan": {
+          "compile_exit_code": 0,
+          "run_exit_code": 0,
+          "test_count": 11,
+          "verdict": "PASS"
+        },
+        "normal": {
+          "compile_exit_code": 0,
+          "run_exit_code": 0,
+          "test_count": 11,
+          "verdict": "PASS"
+        }
+      },
+      "source": "tools/test-m9-dwc3-xfer-host.cpp",
+      "test_count": 11,
+      "verdict": "PASS"
+    },
+    "mipi-dsi": {
+      "cases": {
+        "dma_bounds_and_write_completion": "PASS",
+        "long_dma_headers_and_padding": "PASS",
+        "long_readback_layout": "PASS",
+        "malformed_command_rejected_without_writes": "PASS",
+        "maximum_payload_and_word_count": "PASS",
+        "read_dma_status_and_timeout": "PASS",
+        "rejects_readback_errors_and_lengths": "PASS",
+        "short_dma_headers": "PASS",
+        "short_readback_and_fallback": "PASS"
+      },
+      "coverage_limit": "Command framing uses a Qualcomm DMA descriptor. The readback parser checks types and lengths and extracts payload bytes. On-wire ECC and CRC validation is outside these APIs.",
+      "reference_dependencies": [],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/display/QcomMIPIDSI/MIPIDSIProtocol.h",
+      "runs": {
+        "asan_ubsan": {
+          "compile_exit_code": 0,
+          "run_exit_code": 0,
+          "test_count": 9,
+          "verdict": "PASS"
+        },
+        "normal": {
+          "compile_exit_code": 0,
+          "run_exit_code": 0,
+          "test_count": 9,
+          "verdict": "PASS"
+        }
+      },
+      "source": "tools/test-m9-mipi-dsi-host.cpp",
+      "test_count": 9,
+      "verdict": "PASS"
+    },
+    "ufs-proto": {
+      "cases": {
+        "cdb_rejects_bounds": "PASS",
+        "cdb_width_and_fua": "PASS",
+        "descriptors_and_slots": "PASS",
+        "last_lun_queue_depth": "PASS",
+        "management_responses": "PASS",
+        "prd_boundaries": "PASS",
+        "query_upiu": "PASS",
+        "response_identity_and_ocs": "PASS",
+        "response_transfer_and_status": "PASS",
+        "scsi_upiu": "PASS",
+        "sense_declared_length_bounds": "PASS",
+        "sense_formats": "PASS"
+      },
+      "coverage_limit": "The response API takes fixed 512-byte backing storage and checks declared lengths. It has no actual buffer length argument or query opcode echo check. It checks the expected LUN, while the driver checks supported LUN indices.",
+      "reference_dependencies": [],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/storage/QcomUFS/UFSProtocol.h",
+      "runs": {
+        "asan_ubsan": {
+          "compile_exit_code": 0,
+          "run_exit_code": 0,
+          "test_count": 12,
+          "verdict": "PASS"
+        },
+        "normal": {
+          "compile_exit_code": 0,
+          "run_exit_code": 0,
+          "test_count": 12,
+          "verdict": "PASS"
+        }
+      },
+      "source": "tools/test-m9-ufs-proto-host.cpp",
+      "test_count": 12,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 32,
+  "verdict": "PASS"
+}
