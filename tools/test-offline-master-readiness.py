@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""Generate or verify the Mi 6 415f884 offline readiness snapshot."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import stat
+import sys
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+VOLUME = Path("/Volumes/BACKUP_A")
+BACKUP = VOLUME / "mi6-backup/20270101"
+SAGIT = VOLUME / "sagit-20h392"
+CLOSURE = SAGIT / "offline-closure-20H392"
+M7F = ROOT.parent / "worktree-ag-m7f-smp-ram"
+M7G = ROOT.parent / "worktree-ag-m7g-storage"
+REPORT = ROOT / "reports/master-offline-readiness-20270101.json"
+HARNESS = ROOT.parent / "tools/mi6_unattended.py"
+BASELINE = "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0"
+STORAGE_SHA = "67f1c7a4caa3bcca12e58f798155ca740ca6bf7cd9fec297055b26a494ce5d3c"
+TRANSPORT_SHA = "88142b21ac7c9696df9fb80bbd598edbbdae83353cab0b7a23c13ead420b09be"
+TRUST_SHA = "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537"
+TRUST_ENTRY = "EFI/UniXNU/Payloads/ValidTrustCaches.bin"
+LADDER = ["c1-960m", "smp4-896m-hardened", "smp8-896m-hardened"]
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def fingerprint(data):
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def verify_file(path, expected):
+    digest = hashlib.sha256()
+    size = 0
+    # Nonblocking open lets an unexpected FIFO fail the regular-file check.
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK), "rb") as source:
+        attributes = os.fstat(source.fileno())
+        require(stat.S_ISREG(attributes.st_mode), f"{path}: expected a regular file")
+        require(attributes.st_size == expected["bytes"],
+                f"{path}: expected {expected['bytes']} bytes, got {attributes.st_size}")
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            size += len(block)
+            digest.update(block)
+    actual = {"bytes": size, "sha256": digest.hexdigest()}
+    require(actual == expected, f"{path}: expected {expected}, got {actual}")
+
+
+def display_path(path):
+    if VOLUME in path.parents:
+        return str(path)
+    return os.path.relpath(path, ROOT)
+
+
+class Evidence:
+    def __init__(self):
+        self.files = {}
+
+    def record(self, path, sha256, size):
+        name = display_path(path)
+        expected = {"bytes": size, "sha256": sha256}
+        require(self.files.setdefault(name, expected) == expected,
+                f"{name}: inconsistent evidence fingerprints")
+        return name
+
+    def source_report(self, path, sha256):
+        data = path.read_bytes()
+        actual = fingerprint(data)
+        require(actual["sha256"] == sha256, f"{path}: unexpected SHA-256 {actual['sha256']}")
+        self.record(path, sha256, actual["bytes"])
+        return json.loads(data), actual
+
+    def artifact(self, path, metadata):
+        return self.record(path, metadata["sha256"], metadata["bytes"])
+
+    def artifacts(self, directory, files):
+        return [self.artifact(directory / name, metadata) for name, metadata in files.items()]
+
+    def verify(self, mounted):
+        for name, expected in self.files.items():
+            path = ROOT / name
+            if (VOLUME in path.parents) == mounted:
+                verify_file(path, expected)
+
+
+def collect_m7f(evidence):
+    path = M7F / "reports/m7f-real-device-readiness-20270101.json"
+    source, _ = evidence.source_report(
+        path, "76df9d6a2e00d87f9747a3adf8f2f37b4bb06953b99892809c9ecc68d40c129d")
+    require(source["device_serial"] == "415f884", "M7f device identity mismatch")
+    backups = {entry["name"]: {"bytes": entry["bytes"], "sha256": entry["sha256"]}
+               for entry in source["backups"]}
+    require(set(backups) == {"sda-gpt-backup.img", "sda-gpt-primary.img",
+                            "sda14-persist.img", "sda15-recovery.img", "sda9-misc.img",
+                            "sde40-boot.img"}, "M7f backup set mismatch")
+    require(backups["sde40-boot.img"]["sha256"] == BASELINE, "sde40 baseline mismatch")
+    require([entry["label"] for entry in source["candidates"]] == LADDER,
+            "M7f RAM-only ladder order mismatch")
+
+    candidates = []
+    for candidate in source["candidates"]:
+        require(candidate["device_tested"] is False and candidate["verify_image_passed"] is True,
+                f"Unexpected ladder qualification for {candidate['label']}")
+        evidence.record(Path(candidate["image_path"]), candidate["image_sha256"],
+                        candidate["image_bytes"])
+        candidates.append(candidate)
+
+    reports = {}
+    report_paths = {}
+    for key, milestone in source["milestones"].items():
+        milestone_path = M7F / milestone["report_path"]
+        reports[key], _ = evidence.source_report(milestone_path, milestone["report_sha256"])
+        report_paths[key] = display_path(milestone_path)
+
+    wave2, wave3, qemu = (reports[key] for key in ("wave2_static", "wave3_static", "wave3_qemu"))
+    wave2_dir, wave3_dir, qemu_dir = (
+        Path(source["milestones"][key]["artifact_dir"])
+        for key in ("wave2_static", "wave3_static", "wave3_qemu"))
+    wave2_files = [
+        evidence.record(wave2_dir / name, wave2[sha_key], wave2[size_key])
+        for name, sha_key, size_key in (
+            ("kernel.macho", "candidate_sha256", "kernel_macho_bytes"),
+            ("kernel.native", "native_sha256", "native_bytes"),
+            ("kernel.stripped.macho", "kernel_stripped_sha256", "kernel_stripped_bytes"),
+        )
+    ]
+    wave3_files = [
+        evidence.record(wave3_dir / name, wave3[key + "_sha256"], wave3[key + "_bytes"])
+        for name, key in (
+            ("kernel.macho", "kernel_macho"),
+            ("kernel.stripped.macho", "kernel_stripped"),
+            ("payload.img", "payload_raw"),
+            ("payload.img.lzma", "payload_lzma"),
+            ("boot-sagit-m7f-smp8-wave3-transport-test.pad64k.img", "transport_image"),
+        )
+    ]
+    negative_log = evidence.record(
+        qemu_dir / "negative-control.txt",
+        "0989e309e74e22ee58db90c944c56466fbaa79d72719591d0cbb203ead427a95", 523)
+    manifest = evidence.record(
+        Path(source["backup_manifest_path"]),
+        "1ebe85ae77e8fda5a4c0efd297c512f34e8eeb3b823b81760a71c5134f485262", 1145)
+    evidence.record(CLOSURE / "ValidTrustCaches.bin", wave3["valid_trust_caches_sha256"],
+                    wave3["valid_trust_caches_bytes"])
+    return {
+        "milestone": "M7f",
+        "readiness_report": display_path(path),
+        "backup_manifest": manifest,
+        "backups": evidence.artifacts(BACKUP, backups),
+        "ram_only_ladder": candidates,
+        "wave2_static": {"report": report_paths["wave2_static"], "artifacts": wave2_files,
+                         "status": wave2["status"], "component_count": wave2["component_count"]},
+        "wave3_static": {"report": report_paths["wave3_static"], "artifacts": wave3_files,
+                         "status": wave3["status"], "component_count": wave3["component_count"],
+                         "bootable": wave3["bootable"]},
+        "wave3_qemu": {
+            "report": report_paths["wave3_qemu"],
+            "artifacts": runtime_artifacts(evidence, qemu_dir, qemu, 112336896, 104955904,
+                                          7767941),
+            "status": qemu["status"],
+            "stop": qemu["stop"],
+            "panic": qemu["panic"],
+            "owner_root_authorized_in_qemu": qemu["owner_root_authorized"],
+            "native_launchd_pid1_verified": qemu["native_launchd_pid1_verified"],
+            "negative_control": {"log": negative_log, **qemu["negative_control"]},
+        },
+    }, backups
+
+
+def runtime_artifacts(evidence, directory, report, macho_bytes, stripped_bytes, map_bytes):
+    return [
+        evidence.record(directory / name, report[sha_key], size)
+        for name, sha_key, size in (
+            ("qemu-report.json", "qemu_report_sha256", 8355),
+            ("wave2/kernel.macho", "candidate_sha256", macho_bytes),
+            ("wave2/kernel.stripped.macho", "kernel_stripped_sha256", stripped_bytes),
+            ("wave2/kernel-link.map", "map_sha256", map_bytes),
+            ("wave2/kernel.json", "plan_sha256", 13932025),
+        )
+    ]
+
+
+def collect_m7g(evidence, backups):
+    path = M7G / "reports/m7g-backup-and-plan-20270101.json"
+    source, _ = evidence.source_report(path, STORAGE_SHA)
+    captured = source["backup_manifest"]
+    require(captured["device"] == "415f884" and captured["files"] == backups,
+            "M7g capture disagrees with M7f backups")
+    plan = source["plan"]
+    require(plan["unixnu"]["bytes"] == 12 * 1024**3 and source["read_only"] is True,
+            "M7g expected a read-only plan for 12 GiB unixnu")
+    return {
+        "milestone": "M7g",
+        "report": display_path(path),
+        "read_only_plan": source["read_only"],
+        "partition_writes_authorized": False,
+        "logical_sector_bytes": source["original_gpt"]["logical_sector_bytes"],
+        "original_sda17": source["original_gpt"]["partitions"][16],
+        "planned_sda17": plan["userdata"],
+        "planned_p18_unixnu": plan["unixnu"],
+        "planned_unallocated_usable_tail": plan["unallocated_usable_tail"],
+    }
+
+
+def m8_report(evidence, name, sha256):
+    path = ROOT / f"reports/m8-pre-20h392-{name}.json"
+    source, metadata = evidence.source_report(path, sha256)
+    return display_path(path), source, metadata
+
+
+def collect_m8(evidence):
+    link_path, link, _ = m8_report(
+        evidence, "mobile-display-link",
+        "03ab993f82c8ac8984f72df24c214f7da996eb337033c13d3b769c7d263d2137")
+    runtime_path, runtime, _ = m8_report(
+        evidence, "mobile-display-qemu",
+        "c2c1725d3f6da2ec52dc2252799c46a8f1639705871cd141cc310247c3001f9e")
+    history = [
+        {
+            "commit": commit,
+            "status": status,
+            "observation": evidence.record(
+                CLOSURE / "qemu-wave3-mobile-display-selftest" / run / "observation.json",
+                sha256, size),
+        }
+        for commit, run, size, sha256, status in (
+            ("625d793", "run-nsy02p5b", 3416,
+             "c3e7f21964e9ac3abc6b2e279baabbe0260eb59e7622069f3f8c2d6362cfb626",
+             "abi-and-buttons-passed-prelinked-metaclasses-unregistered"),
+            ("821fd65", "run-8j_yx0of", 3738,
+             "30f3c227d7e6e6a5cdd4ca85586de745d6a1d60add05daf14c9bfa1c740d265f",
+             "passed"),
+            ("455e77a", "run-zg75bekc", 3940,
+             "42b3ba4d5ad3a9cc8b9efc09bbf53fccf2505a9dfc219f7711040f33314e7123",
+             "passed"),
+        )
+    ]
+    waves = {}
+    for wave, commit, name, run, sha256 in (
+        (12, "efc0311", "mobile-display-qemu-selftest", "mobile-display-selftest/run-893q2hiy",
+         "23d09a9dc875f185cfd14940eabe2ccd7c11aa432e3dba7351c874879860ff62"),
+        (13, "26b1e10", "buttons-iohid-qemu", "buttons-iohid-selftest/run-s3xcsys1",
+         "1996f3520e2aa1e289d50bfa0db08661f13fe6e3003f4cbdba0ac3770b94d587"),
+        (14, "2a6b426", "unified-qemu", "unified-selftest/run-38dg2dsu",
+         "3b303ef6c9052e81898b499b532558dd461284dd66cfb240d9f5fbd4a425fadf"),
+    ):
+        path, source, metadata = m8_report(evidence, name, sha256)
+        directory = CLOSURE / f"qemu-wave3-{run}"
+        checkpoint = fingerprint(bytes.fromhex(source["result_hex"]))
+        waves[str(wave)] = {
+            "commit": commit, "report": path, "status": source["status"],
+            "observation": evidence.artifact(directory / "observation.json", metadata),
+            "checkpoint": evidence.artifact(directory / "checkpoint.bin", checkpoint),
+            "checkpoints_reached": source["checkpoints"],
+            "panic": source["panic"], "device_booted": source["device_booted"],
+        }
+        if wave == 12:
+            waves["12"]["userclient_verified"] = source["userclient_verified"]
+            waves["12"]["framebuffer_dimensions"] = source["result"]["uc_dims"]
+        if wave == 13:
+            waves["13"]["events_received"] = source["result"]["events_received"]
+        if wave == 14:
+            waves["14"]["events_received"] = source["result"]["btn_events_received"]
+            waves["14"]["iosurface_root_published"] = bool(
+                source["result"]["iosurface_root_published"])
+            waves["14"]["framebuffer_coexisted_with_buttons"] = bool(
+                source["result"]["fb_coexisted_with_buttons"])
+
+    path, envelope, metadata = m8_report(
+        evidence, "smp8-wave3-unified-envelope",
+        "5fdd65ca57b3dfea5af217db8ed83fb2b6d2b9dde146cbe2e88a2d5756fe9c81")
+    directory = SAGIT / "m8-pre-smp8-wave3-unified-static"
+    image_name = "boot-sagit-m8-pre-smp8-wave3-unified-transport-test.pad64k.img"
+    trust = envelope["inputs"]["ValidTrustCaches.bin"]
+    files = envelope["artifacts"]
+    require(files[image_name]["sha256"] == TRANSPORT_SHA, "Unified envelope SHA-256 mismatch")
+    require(trust["sha256"] == envelope["fat16"]["files"][TRUST_ENTRY]["sha256"] == TRUST_SHA,
+            "ValidTrustCaches.bin SHA-256 mismatch")
+    waves["15"] = {
+        "commit": "8707789", "report": path, "status": envelope["status"],
+        "artifacts": evidence.artifacts(directory, files),
+        "mounted_report": evidence.artifact(directory / "convergence-summary.json", metadata),
+        "transport_image": str(directory / image_name),
+        "valid_trust_caches": evidence.artifact(Path(trust["path"]), trust),
+        "fat16_files": envelope["fat16"]["files"],
+        "bootable": envelope["bootable"],
+        "device_tested": envelope["device_tested"],
+        "real_device_ladder_member": envelope["real_device_ladder_member"],
+        "runtime_qualified": envelope["runtime_qualified"],
+    }
+    evidence.artifact(HARNESS, envelope["inputs"]["mi6_unattended.py"])
+
+    path, selectors, _ = m8_report(
+        evidence, "fb-selectors",
+        "72abe8cdcdfeed1f36b3a9d662804630409ab6249fa046aca0eb6a5100d7068d")
+    stock = selectors["kernelcache"]
+    selector_inputs = [evidence.record(ROOT / stock["path"], stock["sha256"], stock["size"])]
+    for entry, sha256 in {selectors["legacy_map"]["path"]: selectors["legacy_map"]["sha256"],
+                          **selectors["sagit_source_inputs"]}.items():
+        selector_inputs.append(evidence.record(ROOT / entry, sha256, (ROOT / entry).stat().st_size))
+    summary = selectors["summary"]
+    waves["16"] = {
+        "commit": "bdea0ff", "report": path, "inputs": selector_inputs,
+        "selector_count": summary["selector_count"],
+        "classification_counts": summary["classification_counts"],
+        "implemented_slots_hit": summary["sagit_implemented_slots_hit"],
+        "unclassified_stub_slots_hit": len(summary["sagit_unclassified_stubs_hit"]),
+    }
+
+    return {
+        "milestone": "M8-pre",
+        "baseline_branch": "ag/m8-pre-display-buttons",
+        "baseline_commit": "bdea0ff",
+        "early_display_link_and_qemu": {
+            "commit": "aac02aa", "reports": [link_path, runtime_path],
+            "link_artifacts": evidence.artifacts(CLOSURE / "m8-pre-mobile-display-linked",
+                                                 link["artifacts"]),
+            "qemu_artifacts": runtime_artifacts(
+                evidence, CLOSURE / "qemu-wave3-mobile-display-20H392", runtime,
+                112369664, 104972288, 7779188),
+            "qemu_stop": runtime["stop"],
+        },
+        "waves_10_11_display_selftest_history": history,
+        "waves_12_to_16": waves,
+    }
+
+
+def remaining_gates(ladder):
+    return {
+        "m7f_device_return": {
+            "issue": 16, "milestone": "M7f", "device_serial": "415f884",
+            "starting_condition": "Wave 1 smp4-960m hung on the physical Mi 6.",
+            "steps": [
+                {"action": "Hard reboot to stock Android", "button": "Power",
+                 "hold_seconds": [10, 15]},
+                {"action": "Verify stock boot and device identity. Read /dev/block/sde40 and "
+                           "require the baseline SHA-256. Collect and inspect console-ramoops-0 "
+                           "before another RAM boot. Record its absence if it is unavailable.",
+                 "sde40_baseline_sha256": BASELINE,
+                 "pstore_file": "/sys/fs/pstore/console-ramoops-0",
+                 "pstore_command": ["python3", display_path(HARNESS), "--harvest-pstore"]},
+                {"action": "Run preflight from this worktree and repeat before each rung.",
+                 "command": ["python3", display_path(HARNESS), "--check"],
+                 "temperature_max_celsius_exclusive": 45,
+                 "battery_min_percent_inclusive": 20,
+                 "battery_health": "good"},
+                {"action": "Use only the staged RAM-only ladder in order. For each rung, "
+                           "capture the boot outcome and console/pstore evidence, return to "
+                           "stock Android and require sde40 to match the baseline before and "
+                           "after. Stop on timeout, unexpected outcome, failed preflight, "
+                           "or unavailable or mismatched post-boot hash.",
+                 "ladder": [
+                     {"candidate": item["label"],
+                      "command": ["python3", display_path(HARNESS), "--boot-ram",
+                                  item["image_path"]],
+                      "sde40_baseline_checks": ["before", "after"]}
+                     for item in ladder
+                 ]},
+            ],
+        },
+        "m7g_storage_authorization": {
+            "issue": 17, "milestone": "M7g", "explicit_user_authorization_required": True,
+            "gate": "Obtain explicit user authorization before any GPT or ext4 change to "
+                    "shrink sda17 and carve p18 unixnu (12 GiB, intended read-only use). "
+                    "Before any authorized resize, verify a separate restorable userdata "
+                    "backup and revalidate live disk geometry, filesystem health and capacity.",
+        },
+        "native_pid1_and_userspace": {
+            "issues": {"14": "M7e", "13": "M7d", "12": "M7c", "11": "M7b", "10": "M7a"},
+            "gate": "Verify native launchd as PID 1 and original userspace under the owner "
+                    "RSA-3072 VROOT root policy with stock Apple TrustCache, AMFI, "
+                    "CoreTrust and sandbox enforcement.",
+        },
+        "desktop_input_and_stage2": {
+            "issues": {"15": "M8a", "8": "M8", "9": "M6d", "18": "M9"},
+            "gates": [
+                "Verify the SpringBoard desktop and real display presentation.",
+                "Verify real S3330 touch delivery.",
+                "Verify physical buttons and lock/wake behavior.",
+                "Complete and validate the daily-driver Stage 2 roadmap.",
+            ],
+        },
+    }
+
+
+def build_report():
+    evidence = Evidence()
+    m7f, backups = collect_m7f(evidence)
+    m7g = collect_m7g(evidence, backups)
+    m8 = collect_m8(evidence)
+    evidence.verify(mounted=False)
+    return {
+        "schema_version": 1,
+        "date": "2027-01-01",
+        "wave": 17,
+        "device": {"model": "Mi 6", "product": "sagit", "serial": "415f884"},
+        "status": "offline-evidence-verified-device-gates-pending",
+        "adb_fastboot_executed": False,
+        "partition_writes_authorized": False,
+        "real_device_verified": False,
+        "unified_envelope_bootable": False,
+        "tracks": {"16": m7f, "17": m7g, "19": m8},
+        "remaining_device_gates": remaining_gates(m7f["ram_only_ladder"]),
+        "file_evidence": evidence.files,
+    }, evidence
+
+
+def verify_mounted_consistency(report):
+    m7f = report["tracks"]["16"]
+    manifest_path = Path(m7f["backup_manifest"])
+    manifest = json.loads(manifest_path.read_bytes())
+    expected = {Path(path).name: report["file_evidence"][path] for path in m7f["backups"]}
+    require(manifest["device"] == "415f884" and manifest["files"] == expected,
+            f"{manifest_path}: backup manifest disagrees with audit")
+
+    wave = report["tracks"]["19"]["waves_12_to_16"]["15"]
+    # Reuse only the existing, read-only format parsers. Verify the embedded
+    # bytes in the actual transport image as well as the loose source file.
+    parser = runpy.run_path(str(HARNESS))
+    image = Path(wave["transport_image"]).read_bytes()
+    _, ramdisk = parser["boot_sections"](image, {})
+    directory = Path(wave["transport_image"]).parent
+    files = report["file_evidence"]
+    require(fingerprint(ramdisk) == files[str(directory / "payload.img.lzma")],
+            "Embedded compressed payload differs from its staged file")
+    raw = parser["unpack_ramdisk"](ramdisk, {})
+    require(fingerprint(raw) == files[str(directory / "payload.img")],
+            "Embedded FAT16 differs from its staged file")
+    fat = parser["Fat16"](raw)
+    for name, metadata in wave["fat16_files"].items():
+        entry = fat.locate(name)
+        require(entry is not None, f"File missing from transport FAT16: {name}")
+        require(fingerprint(fat.read(entry, metadata["bytes"])) == metadata,
+                f"Transport FAT16 file fingerprint differs: {name}")
+
+
+def canonical_json(report):
+    return (json.dumps(report, indent=2, sort_keys=True, ensure_ascii=True) + "\n").encode("utf-8")
+
+
+class OfflineMasterReadinessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.report, cls.evidence = build_report()
+
+    def test_canonical_report_matches_local_evidence(self):
+        self.assertEqual(REPORT.read_bytes(), canonical_json(self.report))
+
+    def test_device_and_partition_gates_remain_open(self):
+        for name in ("adb_fastboot_executed", "partition_writes_authorized",
+                     "real_device_verified", "unified_envelope_bootable"):
+            with self.subTest(flag=name):
+                self.assertIs(self.report[name], False)
+        tracks = self.report["tracks"]
+        self.assertEqual([entry["label"] for entry in tracks["16"]["ram_only_ladder"]], LADDER)
+        self.assertIs(tracks["17"]["partition_writes_authorized"], False)
+        self.assertIs(tracks["19"]["waves_12_to_16"]["15"]["real_device_ladder_member"], False)
+        qemu = tracks["16"]["wave3_qemu"]
+        self.assertEqual(qemu["stop"], "_load_init_program")
+        self.assertIs(qemu["native_launchd_pid1_verified"], False)
+        self.assertIs(qemu["negative_control"]["tampered_block_refused"], True)
+        self.assertIs(qemu["negative_control"]["owner_root_authorized"], False)
+
+    def test_mounted_artifact_sizes_and_sha256(self):
+        if not VOLUME.is_mount():
+            self.skipTest(f"{VOLUME} is not mounted")
+        self.evidence.verify(mounted=True)
+
+    def test_mounted_backup_manifest_and_embedded_transport_payload(self):
+        if not VOLUME.is_mount():
+            self.skipTest(f"{VOLUME} is not mounted")
+        verify_mounted_consistency(self.report)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--write-report"]:
+        try:
+            require(VOLUME.is_mount(), f"{VOLUME} must be mounted to generate the report")
+            report, evidence = build_report()
+            evidence.verify(mounted=True)
+            verify_mounted_consistency(report)
+            data = canonical_json(report)
+            REPORT.write_bytes(data)
+            print(f"{hashlib.sha256(data).hexdigest()}  {display_path(REPORT)}")
+        except (OSError, ValueError) as exc:
+            sys.exit(f"Offline readiness report failed: {exc}")
+    else:
+        unittest.main()
