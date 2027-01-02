@@ -23,7 +23,8 @@ typedef unsigned long u64;
 #define DKIOCGETBASE 0x40086449UL
 
 #define WANT_BLOCKSIZE 4096U
-#define WANT_BLOCKCOUNT 13895680ULL
+#define WANT_BLOCKCOUNT_64G 13895680ULL /* 415f884 */
+#define WANT_BLOCKCOUNT_128G 29515776ULL /* 1f5d8ec */
 #define DISK_MAX 15
 #define PROBE_TRIES 5
 #define PROBE_DELAY_MS 100
@@ -232,7 +233,8 @@ void main_user(void)
 			say(" wr=");
 			say_num(w);
 			say("\n");
-			if (b == WANT_BLOCKSIZE && c == WANT_BLOCKCOUNT) {
+			if (b == WANT_BLOCKSIZE &&
+			    (c == WANT_BLOCKCOUNT_64G || c == WANT_BLOCKCOUNT_128G)) {
 				disk = i;
 				dfd = f;
 				bs = b;
