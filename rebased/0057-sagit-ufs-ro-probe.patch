@@ -1,0 +1,1696 @@
+diff --git a/osfmk/arm64/sagit_ufs_ro_probe.h b/osfmk/arm64/sagit_ufs_ro_probe.h
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_ufs_ro_probe.h
+@@ -0,0 +1,144 @@
++#ifndef SAGIT_UFS_RO_PROBE_H
++#define SAGIT_UFS_RO_PROBE_H
++
++#include <stddef.h>
++#include <stdint.h>
++#include <stdbool.h>
++
++void sagit_ufs_ro_probe_start(void);
++
++#ifdef SAGIT_UFS_HOST_TEST
++
++#define SAGIT_UFS_GCC_BASE       0x00100000UL
++#define SAGIT_UFS_GCC_SIZE       0x00094000UL
++#define SAGIT_UFS_HC_BASE        0x01da4000UL
++#define SAGIT_UFS_HC_SIZE        0x00002500UL
++#define SAGIT_UFS_PHY_BASE       0x01da7000UL
++#define SAGIT_UFS_PHY_SIZE       0x00001000UL
++
++#define SAGIT_UFS_GCC_BCR        0x75000U
++#define SAGIT_UFS_GCC_GDSC       0x75004U
++#define SAGIT_UFS_GCC_RCG_AXI    0x7501cU
++#define SAGIT_UFS_GCC_RCG_UNIPRO 0x7602cU
++#define SAGIT_UFS_PHY_PCS_READY  0x00d60U
++
++#define SAGIT_UFS_REG_CAP        0x00U
++#define SAGIT_UFS_REG_VER        0x08U
++#define SAGIT_UFS_REG_HCDDID     0x10U
++#define SAGIT_UFS_REG_HCPMID     0x14U
++#define SAGIT_UFS_REG_IS         0x20U
++#define SAGIT_UFS_REG_IE         0x24U
++#define SAGIT_UFS_REG_HCS        0x30U
++#define SAGIT_UFS_REG_HCE        0x34U
++#define SAGIT_UFS_REG_UTRLBA     0x50U
++#define SAGIT_UFS_REG_UTRLBAU    0x54U
++#define SAGIT_UFS_REG_UTRLDBR    0x58U
++#define SAGIT_UFS_REG_UTRLCLR    0x5cU
++#define SAGIT_UFS_REG_UTRLRSR    0x60U
++#define SAGIT_UFS_REG_UTMRLBA    0x70U
++#define SAGIT_UFS_REG_UTMRLBAU   0x74U
++#define SAGIT_UFS_REG_UTMRLDBR   0x78U
++#define SAGIT_UFS_REG_UTMRLCLR   0x7cU
++#define SAGIT_UFS_REG_UTMRLRSR   0x80U
++#define SAGIT_UFS_REG_UICCMD     0x90U
++#define SAGIT_UFS_REG_UICARG1    0x94U
++#define SAGIT_UFS_REG_UICARG2    0x98U
++#define SAGIT_UFS_REG_UICARG3    0x9cU
++#define SAGIT_UFS_REG_CFG1       0xdcU
++#define SAGIT_UFS_REG_HWVER      0xe4U
++
++#define SAGIT_UFS_HWVER_MSM8998  0x30010000U
++#define SAGIT_UFS_CAP_64AS       (1U << 24)
++#define SAGIT_UFS_IS_UTRCS       (1U << 0)
++#define SAGIT_UFS_IS_UCCS        (1U << 10)
++#define SAGIT_UFS_IS_FATAL_MASK  0x00071880U
++#define SAGIT_UFS_HCS_DP         (1U << 0)
++#define SAGIT_UFS_HCS_UTRLRDY    (1U << 1)
++#define SAGIT_UFS_HCS_UTMRLRDY   (1U << 2)
++#define SAGIT_UFS_HCS_UCRDY      (1U << 3)
++#define SAGIT_UFS_UIC_LINKSTART  0x16U
++
++#define SAGIT_UFS_DMA_SIZE       0x10000U
++#define SAGIT_UFS_DMA_PAGE       0x01000U
++#define SAGIT_UFS_UTRL_OFF       0x0000U
++#define SAGIT_UFS_UTMRL_OFF      0x0800U
++#define SAGIT_UFS_UCD_OFF        0x1000U
++#define SAGIT_UFS_UCD_REQ_OFF    0x0000U
++#define SAGIT_UFS_UCD_RESP_OFF   0x0200U
++#define SAGIT_UFS_UCD_PRDT_OFF   0x0400U
++#define SAGIT_UFS_DATA_OFF       0x2000U
++#define SAGIT_UFS_DATA_SIZE      0x4000U
++
++#define SAGIT_UFS_DD_NONE        0U
++#define SAGIT_UFS_DD_SYS_TO_DEV  1U
++#define SAGIT_UFS_DD_DEV_TO_SYS  2U
++
++struct sagit_ufs_ops {
++	void *ctx;
++	uint32_t (*reg_read)(void *ctx, unsigned region, uint32_t offset);
++	void (*reg_write)(void *ctx, unsigned region, uint32_t offset, uint32_t value);
++	void (*delay_us)(void *ctx, unsigned us);
++	void (*dma_cache_civac)(void *ctx, const void *addr, size_t len);
++	uint64_t (*kvtophys)(void *ctx, const void *addr);
++	void (*log)(void *ctx, const char *line);
++};
++
++enum sagit_ufs_region {
++	SAGIT_UFS_REGION_GCC = 0,
++	SAGIT_UFS_REGION_HC  = 1,
++	SAGIT_UFS_REGION_PHY = 2,
++};
++
++struct sagit_ufs_gpt_header {
++	uint32_t revision;
++	uint32_t header_size;
++	uint32_t header_crc32;
++	uint64_t my_lba;
++	uint64_t alternate_lba;
++	uint64_t first_usable_lba;
++	uint64_t last_usable_lba;
++	uint64_t partition_entry_lba;
++	uint32_t num_partition_entries;
++	uint32_t size_of_partition_entry;
++	uint32_t partition_entry_array_crc32;
++};
++
++struct sagit_ufs_ctx {
++	const struct sagit_ufs_ops *ops;
++	uint8_t *dma;
++	uint64_t dma_pa;
++	uint32_t cap;
++	uint8_t next_tag;
++	unsigned unit_attention_retries;
++	unsigned cmds_submitted;
++	unsigned cmds_rejected;
++	unsigned cache_ops;
++	bool linkstartup_issued;
++	bool hce_cycled;
++};
++
++uint32_t sagit_ufs_crc32(const uint8_t *data, size_t len);
++uint32_t sagit_ufs_utrlclr_abort_mask(unsigned slot);
++bool sagit_ufs_is_fatal(uint32_t is_val);
++bool sagit_ufs_scsi_cmd_allowed(const uint8_t *cdb, size_t cdb_len,
++    uint32_t data_len, unsigned dd);
++bool sagit_ufs_query_allowed(uint8_t query_func, uint8_t opcode,
++    uint8_t idn, uint8_t index, uint8_t selector);
++bool sagit_ufs_check_dma_arena(const struct sagit_ufs_ops *ops,
++    const uint8_t *dma, uint64_t raw_pa, uint64_t pa, uint32_t cap);
++bool sagit_ufs_parse_gpt_header(const uint8_t *buf, size_t len,
++    uint32_t block_size, struct sagit_ufs_gpt_header *out);
++void sagit_ufs_decode_utf16_name(const uint8_t *utf16_le, size_t max_bytes,
++    char *out, size_t out_size);
++bool sagit_ufs_run_probe(struct sagit_ufs_ctx *ctx, uint8_t *raw_dma,
++    size_t raw_dma_size);
++bool sagit_ufs_test_submit_scsi(struct sagit_ufs_ctx *ctx, uint8_t lun,
++    const uint8_t *cdb, size_t cdb_len, uint32_t data_len, unsigned dd,
++    uint8_t *out_status, uint8_t *out_sense_key);
++bool sagit_ufs_test_submit_query(struct sagit_ufs_ctx *ctx,
++    uint8_t query_func, uint8_t opcode, uint8_t idn,
++    uint8_t index, uint8_t selector, uint8_t *out_val);
++
++#endif /* SAGIT_UFS_HOST_TEST */
++
++#endif /* SAGIT_UFS_RO_PROBE_H */
+diff --git a/osfmk/arm64/sagit_ufs_ro_probe.c b/osfmk/arm64/sagit_ufs_ro_probe.c
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_ufs_ro_probe.c
+@@ -0,0 +1,1518 @@
++/*
++ * Clean-room, opt-in, strictly read-only MSM8998 UFSHCI warm-link probe.
++ * Hardware addresses, offsets, and bit positions come from the Mi 6 Stage 2C
++ * hardware specification and public JEDEC UFSHCI 2.1 / UFS 2.1 definitions.
++ *
++ * Zero write/erase/format/unmap/mode-select commands are permitted anywhere
++ * in this file. No SMMU (0x01680000/0x016c0000) or ICE (0x01db0000) access.
++ */
++
++#ifdef SAGIT_UFS_HOST_TEST
++#define SAGIT_UFS_BUILD_CORE 1
++#else
++#include <pexpert/arm64/board_config.h>
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++#define SAGIT_UFS_BUILD_CORE 1
++#endif
++#endif
++
++#ifdef SAGIT_UFS_BUILD_CORE
++
++#include "sagit_ufs_ro_probe.h"
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#ifdef SAGIT_UFS_HOST_TEST
++#include <stdio.h>
++#else
++#include <arm/pmap.h>
++#include <kern/clock.h>
++#include <kern/misc_protos.h>
++#include <machine/machine_routines.h>
++#include <pexpert/pexpert.h>
++#include <vm/pmap.h>
++#include <vm/vm_map.h>
++#endif
++
++#define UFS_BIT(n) (1U << (n))
++
++#ifndef SAGIT_UFS_HOST_TEST
++#define SAGIT_UFS_GCC_BASE       0x00100000UL
++#define SAGIT_UFS_GCC_SIZE       0x00094000UL
++#define SAGIT_UFS_HC_BASE        0x01da4000UL
++#define SAGIT_UFS_HC_SIZE        0x00002500UL
++#define SAGIT_UFS_PHY_BASE       0x01da7000UL
++#define SAGIT_UFS_PHY_SIZE       0x00001000UL
++
++#define SAGIT_UFS_GCC_BCR        0x75000U
++#define SAGIT_UFS_GCC_GDSC       0x75004U
++#define SAGIT_UFS_GCC_RCG_AXI    0x7501cU
++#define SAGIT_UFS_GCC_RCG_UNIPRO 0x7602cU
++#define SAGIT_UFS_PHY_PCS_READY  0x00d60U
++
++#define SAGIT_UFS_REG_CAP        0x00U
++#define SAGIT_UFS_REG_VER        0x08U
++#define SAGIT_UFS_REG_HCDDID     0x10U
++#define SAGIT_UFS_REG_HCPMID     0x14U
++#define SAGIT_UFS_REG_IS         0x20U
++#define SAGIT_UFS_REG_IE         0x24U
++#define SAGIT_UFS_REG_HCS        0x30U
++#define SAGIT_UFS_REG_HCE        0x34U
++#define SAGIT_UFS_REG_UTRLBA     0x50U
++#define SAGIT_UFS_REG_UTRLBAU    0x54U
++#define SAGIT_UFS_REG_UTRLDBR    0x58U
++#define SAGIT_UFS_REG_UTRLCLR    0x5cU
++#define SAGIT_UFS_REG_UTRLRSR    0x60U
++#define SAGIT_UFS_REG_UTMRLBA    0x70U
++#define SAGIT_UFS_REG_UTMRLBAU   0x74U
++#define SAGIT_UFS_REG_UTMRLDBR   0x78U
++#define SAGIT_UFS_REG_UTMRLCLR   0x7cU
++#define SAGIT_UFS_REG_UTMRLRSR   0x80U
++#define SAGIT_UFS_REG_UICCMD     0x90U
++#define SAGIT_UFS_REG_UICARG1    0x94U
++#define SAGIT_UFS_REG_UICARG2    0x98U
++#define SAGIT_UFS_REG_UICARG3    0x9cU
++#define SAGIT_UFS_REG_CFG1       0xdcU
++#define SAGIT_UFS_REG_HWVER      0xe4U
++
++#define SAGIT_UFS_HWVER_MSM8998  0x30010000U
++#define SAGIT_UFS_CAP_64AS       UFS_BIT(24)
++#define SAGIT_UFS_IS_UTRCS       UFS_BIT(0)
++#define SAGIT_UFS_IS_UCCS        UFS_BIT(10)
++#define SAGIT_UFS_IS_FATAL_MASK  0x00071880U
++#define SAGIT_UFS_HCS_DP         UFS_BIT(0)
++#define SAGIT_UFS_HCS_UTRLRDY    UFS_BIT(1)
++#define SAGIT_UFS_HCS_UTMRLRDY   UFS_BIT(2)
++#define SAGIT_UFS_HCS_UCRDY      UFS_BIT(3)
++#define SAGIT_UFS_UIC_LINKSTART  0x16U
++
++#define SAGIT_UFS_DMA_SIZE       0x10000U
++#define SAGIT_UFS_DMA_PAGE       0x01000U
++#define SAGIT_UFS_UTRL_OFF       0x0000U
++#define SAGIT_UFS_UTMRL_OFF      0x0800U
++#define SAGIT_UFS_UCD_OFF        0x1000U
++#define SAGIT_UFS_UCD_REQ_OFF    0x0000U
++#define SAGIT_UFS_UCD_RESP_OFF   0x0200U
++#define SAGIT_UFS_UCD_PRDT_OFF   0x0400U
++#define SAGIT_UFS_DATA_OFF       0x2000U
++#define SAGIT_UFS_DATA_SIZE      0x4000U
++
++#define SAGIT_UFS_DD_NONE        0U
++#define SAGIT_UFS_DD_SYS_TO_DEV  1U
++#define SAGIT_UFS_DD_DEV_TO_SYS  2U
++
++struct sagit_ufs_ops {
++	void *ctx;
++	uint32_t (*reg_read)(void *ctx, unsigned region, uint32_t offset);
++	void (*reg_write)(void *ctx, unsigned region, uint32_t offset, uint32_t value);
++	void (*delay_us)(void *ctx, unsigned us);
++	void (*dma_cache_civac)(void *ctx, const void *addr, size_t len);
++	uint64_t (*kvtophys)(void *ctx, const void *addr);
++	void (*log)(void *ctx, const char *line);
++};
++
++enum sagit_ufs_region {
++	SAGIT_UFS_REGION_GCC = 0,
++	SAGIT_UFS_REGION_HC  = 1,
++	SAGIT_UFS_REGION_PHY = 2,
++};
++
++struct sagit_ufs_gpt_header {
++	uint32_t revision;
++	uint32_t header_size;
++	uint32_t header_crc32;
++	uint64_t my_lba;
++	uint64_t alternate_lba;
++	uint64_t first_usable_lba;
++	uint64_t last_usable_lba;
++	uint64_t partition_entry_lba;
++	uint32_t num_partition_entries;
++	uint32_t size_of_partition_entry;
++	uint32_t partition_entry_array_crc32;
++};
++
++struct sagit_ufs_ctx {
++	const struct sagit_ufs_ops *ops;
++	uint8_t *dma;
++	uint64_t dma_pa;
++	uint32_t cap;
++	uint8_t next_tag;
++	unsigned unit_attention_retries;
++	unsigned cmds_submitted;
++	unsigned cmds_rejected;
++	unsigned cache_ops;
++	bool linkstartup_issued;
++	bool hce_cycled;
++};
++#endif /* !SAGIT_UFS_HOST_TEST */
++
++enum {
++	UFS_UTRL_BYTES      = 0x0400U,
++	UFS_UTMRL_BYTES     = 0x0400U,
++	UFS_UCD_UPIU_BYTES  = 0x0200U,
++	UFS_UCD_PRDT_BYTES  = 0x0010U,
++	UFS_UTRD_BYTES      = 0x0020U,
++	UFS_CACHE_LINE      = 64U,
++	UFS_LOW_RAM_LIMIT   = 0x80000000U,
++	UFS_CT_STORAGE      = 1U,
++	UFS_UTR_INT_BIT     = UFS_BIT(24),
++
++	UFS_UPIU_NOP_OUT    = 0x00U,
++	UFS_UPIU_CMD        = 0x01U,
++	UFS_UPIU_QUERY_REQ  = 0x16U,
++	UFS_UPIU_NOP_IN     = 0x20U,
++	UFS_UPIU_RESPONSE   = 0x21U,
++	UFS_UPIU_QUERY_RESP = 0x36U,
++	UFS_UPIU_FLAG_READ  = 0x40U,
++	UFS_UPIU_FLAG_WRITE = 0x20U,
++
++	UFS_QFUNC_STD_READ  = 0x01U,
++	UFS_QFUNC_STD_WRITE = 0x81U,
++	UFS_QOP_READ_FLAG   = 0x05U,
++	UFS_QOP_SET_FLAG    = 0x06U,
++	UFS_IDN_DEV_INIT    = 0x01U,
++
++	UFS_SCSI_TUR        = 0x00U,
++	UFS_SCSI_REQ_SENSE  = 0x03U,
++	UFS_SCSI_INQUIRY    = 0x12U,
++	UFS_SCSI_RD_CAP10   = 0x25U,
++	UFS_SCSI_READ10     = 0x28U,
++	UFS_SCSI_SA_IN16    = 0x9eU,
++	UFS_SCSI_SA_RDCAP16 = 0x10U,
++	UFS_SCSI_RPT_LUNS   = 0xa0U,
++
++	UFS_ST_GOOD         = 0x00U,
++	UFS_ST_CHECK_COND   = 0x02U,
++	UFS_RSP_TARGET_FAILURE = 0x01U,
++	UFS_SENSE_UNIT_ATTN = 0x06U,
++
++	UFS_MAX_PROBE_LUNS  = 6U,
++	UFS_MAX_GPT_ENTRIES = 128U,
++	UFS_GPT_HDR_MIN     = 92U,
++	UFS_GPT_ENT_MIN     = 128U,
++
++	UFS_HCE_TIMEOUT_US  = 100000U,
++	UFS_LINK_TIMEOUT_US = 500000U,
++	UFS_CMD_TIMEOUT_US  = 250000U,
++	UFS_INIT_POLL_COUNT = 100U,
++	UFS_INIT_POLL_US    = 10000U,
++	UFS_POLL_STEP_US    = 50U,
++};
++
++_Static_assert(SAGIT_UFS_UTRL_OFF + UFS_UTRL_BYTES <= SAGIT_UFS_UTMRL_OFF,
++    "UTRL must not overlap UTMRL");
++_Static_assert(SAGIT_UFS_UTMRL_OFF + UFS_UTMRL_BYTES <= SAGIT_UFS_UCD_OFF,
++    "UTMRL must not overlap UCD");
++_Static_assert(SAGIT_UFS_UCD_REQ_OFF + UFS_UCD_UPIU_BYTES <= SAGIT_UFS_UCD_RESP_OFF,
++    "Request UPIU must not overlap Response UPIU");
++_Static_assert(SAGIT_UFS_UCD_RESP_OFF + UFS_UCD_UPIU_BYTES <= SAGIT_UFS_UCD_PRDT_OFF,
++    "Response UPIU must not overlap PRDT");
++_Static_assert(SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_PRDT_OFF + UFS_UCD_PRDT_BYTES <= SAGIT_UFS_DATA_OFF,
++    "UCD must not overlap data bounce buffer");
++_Static_assert(SAGIT_UFS_DATA_OFF + SAGIT_UFS_DATA_SIZE <= SAGIT_UFS_DMA_SIZE,
++    "Data bounce buffer must fit inside 64 KiB DMA arena");
++_Static_assert((SAGIT_UFS_UTRL_OFF & 1023U) == 0 && (SAGIT_UFS_UTMRL_OFF & 1023U) == 0,
++    "UTRL and UTMRL must be 1024-byte aligned");
++_Static_assert((SAGIT_UFS_UCD_OFF & 127U) == 0,
++    "UCD must be 128-byte aligned");
++_Static_assert((SAGIT_UFS_UCD_RESP_OFF & 3U) == 0 && (SAGIT_UFS_UCD_PRDT_OFF & 3U) == 0,
++    "Response UPIU and PRDT offsets must be DWORD-aligned");
++_Static_assert((SAGIT_UFS_DATA_OFF & (SAGIT_UFS_DMA_PAGE - 1U)) == 0,
++    "Data bounce buffer must be page-aligned");
++_Static_assert((SAGIT_UFS_IS_FATAL_MASK & SAGIT_UFS_IS_UCCS) == 0,
++    "UCCS (IS bit 10) must never be classified as fatal");
++
++static const uint32_t k_ufs_gcc_clocks[] = {
++	0x75008U, 0x7500cU, 0x75010U, 0x75014U,
++	0x76008U, 0x76040U, 0x82028U, 0x88004U,
++};
++
++#define UFS_LOG_LINE(ctx, fmt, ...)                                      \
++	do {                                                             \
++		char _ufs_log_buf[224];                                  \
++		(void)snprintf(_ufs_log_buf, sizeof(_ufs_log_buf),       \
++		    fmt, ##__VA_ARGS__);                                 \
++		(ctx)->ops->log((ctx)->ops->ctx, _ufs_log_buf);          \
++	} while (0)
++
++static inline uint16_t
++ufs_get_le16(const uint8_t *p)
++{
++	return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
++}
++
++static inline uint32_t
++ufs_get_le32(const uint8_t *p)
++{
++	return (uint32_t)p[0] |
++	       ((uint32_t)p[1] << 8) |
++	       ((uint32_t)p[2] << 16) |
++	       ((uint32_t)p[3] << 24);
++}
++
++static inline uint64_t
++ufs_get_le64(const uint8_t *p)
++{
++	return (uint64_t)ufs_get_le32(p) |
++	       ((uint64_t)ufs_get_le32(p + 4) << 32);
++}
++
++static inline void
++ufs_put_le32(uint8_t *p, uint32_t v)
++{
++	p[0] = (uint8_t)(v & 0xffU);
++	p[1] = (uint8_t)((v >> 8) & 0xffU);
++	p[2] = (uint8_t)((v >> 16) & 0xffU);
++	p[3] = (uint8_t)((v >> 24) & 0xffU);
++}
++
++static inline uint16_t
++ufs_get_be16(const uint8_t *p)
++{
++	return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
++}
++
++static inline uint32_t
++ufs_get_be32(const uint8_t *p)
++{
++	return ((uint32_t)p[0] << 24) |
++	       ((uint32_t)p[1] << 16) |
++	       ((uint32_t)p[2] << 8) |
++	       (uint32_t)p[3];
++}
++
++static inline uint64_t
++ufs_get_be64(const uint8_t *p)
++{
++	return ((uint64_t)ufs_get_be32(p) << 32) |
++	       (uint64_t)ufs_get_be32(p + 4);
++}
++
++static inline void
++ufs_put_be32(uint8_t *p, uint32_t v)
++{
++	p[0] = (uint8_t)((v >> 24) & 0xffU);
++	p[1] = (uint8_t)((v >> 16) & 0xffU);
++	p[2] = (uint8_t)((v >> 8) & 0xffU);
++	p[3] = (uint8_t)(v & 0xffU);
++}
++
++static inline uint32_t
++ufs_rd(const struct sagit_ufs_ctx *ctx, unsigned region, uint32_t off)
++{
++	return ctx->ops->reg_read(ctx->ops->ctx, region, off);
++}
++
++static inline void
++ufs_wr(const struct sagit_ufs_ctx *ctx, unsigned region, uint32_t off, uint32_t val)
++{
++	ctx->ops->reg_write(ctx->ops->ctx, region, off, val);
++}
++
++static void
++ufs_cache_sync(struct sagit_ufs_ctx *ctx, const void *addr, size_t len)
++{
++	if (len == 0) {
++		return;
++	}
++	ctx->ops->dma_cache_civac(ctx->ops->ctx, addr, len);
++	ctx->cache_ops++;
++}
++
++static bool
++ufs_wait_reg(const struct sagit_ufs_ctx *ctx, unsigned region, uint32_t off,
++    uint32_t mask, uint32_t expected, unsigned timeout_us)
++{
++	unsigned elapsed = 0;
++	for (;;) {
++		if ((ufs_rd(ctx, region, off) & mask) == expected) {
++			return true;
++		}
++		if (elapsed >= timeout_us) {
++			return false;
++		}
++		unsigned step = timeout_us - elapsed;
++		if (step > UFS_POLL_STEP_US) {
++			step = UFS_POLL_STEP_US;
++		}
++		ctx->ops->delay_us(ctx->ops->ctx, step);
++		elapsed += step;
++	}
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++uint32_t
++sagit_ufs_utrlclr_abort_mask(unsigned slot)
++{
++	/* UTRLCLR (0x5c) is active-LOW: 0 aborts slot n, 1 leaves slot n untouched. */
++	if (slot >= 32U) {
++		return 0xffffffffU;
++	}
++	return ~UFS_BIT(slot);
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++bool
++sagit_ufs_is_fatal(uint32_t is_val)
++{
++	/* IS bit 10 (0x400, UCCS) is a benign sticky W1C UIC completion flag. */
++	return (is_val & SAGIT_UFS_IS_FATAL_MASK) != 0U;
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++bool
++sagit_ufs_scsi_cmd_allowed(const uint8_t *cdb, size_t cdb_len,
++    uint32_t data_len, unsigned dd)
++{
++	if (cdb == NULL || cdb_len < 6U || cdb_len > 16U) {
++		return false;
++	}
++	if (dd == SAGIT_UFS_DD_SYS_TO_DEV) {
++		return false;
++	}
++	if (data_len > SAGIT_UFS_DATA_SIZE || (data_len & 3U) != 0U) {
++		return false;
++	}
++
++	switch (cdb[0]) {
++	case UFS_SCSI_TUR:
++		return dd == SAGIT_UFS_DD_NONE && data_len == 0U;
++	case UFS_SCSI_REQ_SENSE:
++		return dd == SAGIT_UFS_DD_DEV_TO_SYS &&
++		       data_len > 0U && data_len <= 252U;
++	case UFS_SCSI_INQUIRY:
++		return dd == SAGIT_UFS_DD_DEV_TO_SYS &&
++		       data_len > 0U && data_len <= 252U;
++	case UFS_SCSI_RD_CAP10:
++		return cdb_len >= 10U && dd == SAGIT_UFS_DD_DEV_TO_SYS &&
++		       data_len == 8U;
++	case UFS_SCSI_READ10:
++		return cdb_len >= 10U && dd == SAGIT_UFS_DD_DEV_TO_SYS &&
++		       data_len > 0U;
++	case UFS_SCSI_SA_IN16:
++		return cdb_len >= 16U && (cdb[1] & 0x1fU) == UFS_SCSI_SA_RDCAP16 &&
++		       dd == SAGIT_UFS_DD_DEV_TO_SYS && data_len == 32U;
++	case UFS_SCSI_RPT_LUNS:
++		return cdb_len >= 12U && dd == SAGIT_UFS_DD_DEV_TO_SYS &&
++		       data_len >= 16U;
++	default:
++		/* Reject WRITE(6/10/12/16), UNMAP, FORMAT UNIT, MODE SELECT, etc. */
++		return false;
++	}
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++bool
++sagit_ufs_query_allowed(uint8_t query_func, uint8_t opcode,
++    uint8_t idn, uint8_t index, uint8_t selector)
++{
++	/* Only allow reading or setting the fDeviceInit bootstrap flag. */
++	if (idn != UFS_IDN_DEV_INIT || index != 0U || selector != 0U) {
++		return false;
++	}
++	if (query_func == UFS_QFUNC_STD_READ && opcode == UFS_QOP_READ_FLAG) {
++		return true;
++	}
++	if (query_func == UFS_QFUNC_STD_WRITE && opcode == UFS_QOP_SET_FLAG) {
++		return true;
++	}
++	return false;
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++bool
++sagit_ufs_check_dma_arena(const struct sagit_ufs_ops *ops,
++    const uint8_t *dma, uint64_t raw_pa, uint64_t pa, uint32_t cap)
++{
++	if (ops == NULL || dma == NULL || raw_pa == 0ULL || pa == 0ULL) {
++		return false;
++	}
++	if ((pa & (SAGIT_UFS_DMA_SIZE - 1U)) != 0ULL) {
++		return false;
++	}
++	if (pa > UINT64_MAX - SAGIT_UFS_DMA_SIZE) {
++		return false;
++	}
++	if (pa > (uint64_t)UFS_LOW_RAM_LIMIT - SAGIT_UFS_DMA_SIZE &&
++	    (cap & SAGIT_UFS_CAP_64AS) == 0U) {
++		return false;
++	}
++	for (uint32_t off = 0; off < SAGIT_UFS_DMA_SIZE; off += SAGIT_UFS_DMA_PAGE) {
++		if (ops->kvtophys(ops->ctx, dma + off) != pa + off) {
++			return false;
++		}
++	}
++	return true;
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++uint32_t
++sagit_ufs_crc32(const uint8_t *data, size_t len)
++{
++	uint32_t crc = 0xffffffffU;
++	for (size_t i = 0; i < len; i++) {
++		crc ^= (uint32_t)data[i];
++		for (unsigned b = 0; b < 8U; b++) {
++			uint32_t mask = (uint32_t)-(int32_t)(crc & 1U);
++			crc = (crc >> 1) ^ (0xedb88320U & mask);
++		}
++	}
++	return ~crc;
++}
++
++static uint32_t
++ufs_crc32_gpt_header(const uint8_t *buf, uint32_t header_size)
++{
++	uint32_t crc = 0xffffffffU;
++	for (uint32_t i = 0; i < header_size; i++) {
++		uint8_t byte = (i >= 16U && i < 20U) ? 0U : buf[i];
++		crc ^= (uint32_t)byte;
++		for (unsigned b = 0; b < 8U; b++) {
++			uint32_t mask = (uint32_t)-(int32_t)(crc & 1U);
++			crc = (crc >> 1) ^ (0xedb88320U & mask);
++		}
++	}
++	return ~crc;
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++bool
++sagit_ufs_parse_gpt_header(const uint8_t *buf, size_t len,
++    uint32_t block_size, struct sagit_ufs_gpt_header *out)
++{
++	static const uint8_t sig[8] = { 'E', 'F', 'I', ' ', 'P', 'A', 'R', 'T' };
++
++	if (buf == NULL || out == NULL) {
++		return false;
++	}
++	if ((block_size != 512U && block_size != 4096U) ||
++	    len < UFS_GPT_HDR_MIN || len < block_size) {
++		return false;
++	}
++	if (memcmp(buf, sig, sizeof(sig)) != 0) {
++		return false;
++	}
++	uint32_t header_size = ufs_get_le32(buf + 12);
++	if (header_size < UFS_GPT_HDR_MIN || header_size > block_size) {
++		return false;
++	}
++	uint32_t stored_crc = ufs_get_le32(buf + 16);
++	if (ufs_crc32_gpt_header(buf, header_size) != stored_crc) {
++		return false;
++	}
++	uint64_t entry_lba = ufs_get_le64(buf + 72);
++	uint32_t num_entries = ufs_get_le32(buf + 80);
++	uint32_t entry_size = ufs_get_le32(buf + 84);
++	if (entry_lba < 2ULL || num_entries == 0U ||
++	    entry_size < UFS_GPT_ENT_MIN || entry_size > block_size ||
++	    (entry_size & 7U) != 0U) {
++		return false;
++	}
++
++	out->revision = ufs_get_le32(buf + 8);
++	out->header_size = header_size;
++	out->header_crc32 = stored_crc;
++	out->my_lba = ufs_get_le64(buf + 24);
++	out->alternate_lba = ufs_get_le64(buf + 32);
++	out->first_usable_lba = ufs_get_le64(buf + 40);
++	out->last_usable_lba = ufs_get_le64(buf + 48);
++	out->partition_entry_lba = entry_lba;
++	out->num_partition_entries = num_entries;
++	out->size_of_partition_entry = entry_size;
++	out->partition_entry_array_crc32 = ufs_get_le32(buf + 88);
++	return true;
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++void
++sagit_ufs_decode_utf16_name(const uint8_t *utf16_le, size_t max_bytes,
++    char *out, size_t out_size)
++{
++	if (out == NULL || out_size == 0U) {
++		return;
++	}
++	size_t n = 0;
++	for (size_t off = 0; off + 1U < max_bytes && n + 1U < out_size; off += 2U) {
++		uint16_t ch = ufs_get_le16(utf16_le + off);
++		if (ch == 0U) {
++			break;
++		}
++		out[n++] = (ch >= 0x20U && ch <= 0x7eU) ? (char)ch : '?';
++	}
++	out[n] = '\0';
++}
++
++static bool
++ufs_align_dma(struct sagit_ufs_ctx *ctx, uint8_t *raw_dma, size_t raw_size,
++    uint32_t cap)
++{
++	if (raw_dma == NULL || raw_size < SAGIT_UFS_DMA_SIZE * 2U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: invalid raw DMA buffer size=%lu",
++		    (unsigned long)raw_size);
++		return false;
++	}
++	uint64_t raw_pa = ctx->ops->kvtophys(ctx->ops->ctx, raw_dma);
++	unsigned align_off = (SAGIT_UFS_DMA_SIZE -
++	    (unsigned)(raw_pa & (SAGIT_UFS_DMA_SIZE - 1U))) & (SAGIT_UFS_DMA_SIZE - 1U);
++	uint8_t *aligned = raw_dma + align_off;
++	uint64_t pa = raw_pa != 0ULL ? ctx->ops->kvtophys(ctx->ops->ctx, aligned) : 0ULL;
++
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: raw_pa=%#llx dma_pa=%#llx align_off=%#x size=%#x",
++	    (unsigned long long)raw_pa, (unsigned long long)pa,
++	    align_off, (unsigned)SAGIT_UFS_DMA_SIZE);
++
++	if (!sagit_ufs_check_dma_arena(ctx->ops, aligned, raw_pa, pa, cap)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena validation failed (CAP.64AS=%u)",
++		    (unsigned)((cap & SAGIT_UFS_CAP_64AS) != 0U));
++		return false;
++	}
++	if (pa > (uint64_t)UFS_LOW_RAM_LIMIT - SAGIT_UFS_DMA_SIZE) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: DMA pa>=2GiB permitted via verified CAP.64AS=1");
++	}
++	ctx->dma = aligned;
++	ctx->dma_pa = pa;
++	return true;
++}
++
++static bool
++ufs_preflight_m0(struct sagit_ufs_ctx *ctx, uint32_t *out_cap, uint32_t *out_hcs)
++{
++	uint32_t bcr = ufs_rd(ctx, SAGIT_UFS_REGION_GCC, SAGIT_UFS_GCC_BCR);
++	uint32_t gdsc = ufs_rd(ctx, SAGIT_UFS_REGION_GCC, SAGIT_UFS_GCC_GDSC);
++	bool clocks_ok = (bcr & UFS_BIT(0)) == 0U && (gdsc & UFS_BIT(31)) != 0U;
++
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: GCC BCR[0x75000]=%#x GDSC[0x75004]=%#x",
++	    bcr, gdsc);
++	for (size_t i = 0; i < sizeof(k_ufs_gcc_clocks) / sizeof(k_ufs_gcc_clocks[0]); i++) {
++		uint32_t off = k_ufs_gcc_clocks[i];
++		uint32_t val = ufs_rd(ctx, SAGIT_UFS_REGION_GCC, off);
++		UFS_LOG_LINE(ctx, "sagit_ufs M0: GCC[%#x]=%#x", off, val);
++		/* Hardware-gated AHB clocks may report CLK_OFF (bit 31); gate only on CBCR enable bit 0. */
++		if ((val & UFS_BIT(0)) == 0U) {
++			clocks_ok = false;
++		}
++	}
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: RCG[0x7501c]=%#x RCG[0x7602c]=%#x",
++	    ufs_rd(ctx, SAGIT_UFS_REGION_GCC, SAGIT_UFS_GCC_RCG_AXI),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_GCC, SAGIT_UFS_GCC_RCG_UNIPRO));
++
++	uint32_t phy = ufs_rd(ctx, SAGIT_UFS_REGION_PHY, SAGIT_UFS_PHY_PCS_READY);
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: PHY PCS_READY[0x1da7d60]=%#x", phy);
++
++	uint32_t hwver = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HWVER);
++	uint32_t cfg1 = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_CFG1);
++	uint32_t cap = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_CAP);
++	uint32_t ver = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_VER);
++	uint32_t is_val = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS);
++	uint32_t hcs = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS);
++	uint32_t hce = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE);
++
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: HWVER=%#x CFG1=%#x CAP=%#x VER=%#x HCDDID=%#x HCPMID=%#x",
++	    hwver, cfg1, cap, ver,
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCDDID),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCPMID));
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: IS=%#x IE=%#x HCS=%#x HCE=%#x UCCS=%u FATAL=%u",
++	    is_val, ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IE),
++	    hcs, hce, (unsigned)((is_val & SAGIT_UFS_IS_UCCS) != 0U),
++	    (unsigned)sagit_ufs_is_fatal(is_val));
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: UTRLBA=%#x/%#x UTRLDBR=%#x UTRLRSR=%#x",
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLBA),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLBAU),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLDBR),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLRSR));
++	UFS_LOG_LINE(ctx, "sagit_ufs M0: UTMRLBA=%#x/%#x UTMRLDBR=%#x UTMRLRSR=%#x",
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLBA),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLBAU),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLDBR),
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLRSR));
++
++	if ((is_val & SAGIT_UFS_IS_UCCS) != 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs M0: IS=0x400 UCCS treated as benign sticky W1C");
++	}
++	if (!clocks_ok) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: GCC clock/GDSC/BCR preflight failed");
++		return false;
++	}
++	if ((phy & UFS_BIT(0)) == 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: UFS PHY PCS not ready");
++		return false;
++	}
++	if (hwver != SAGIT_UFS_HWVER_MSM8998 || (cfg1 & UFS_BIT(26)) == 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: unexpected HWVER/CFG1");
++		return false;
++	}
++	if (sagit_ufs_is_fatal(is_val)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: fatal IS bits set before takeover: %#x",
++		    is_val & SAGIT_UFS_IS_FATAL_MASK);
++		return false;
++	}
++	*out_cap = cap;
++	*out_hcs = hcs;
++	return true;
++}
++
++static bool
++ufs_dme_linkstartup(struct sagit_ufs_ctx *ctx)
++{
++	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS,
++	    SAGIT_UFS_HCS_UCRDY, SAGIT_UFS_HCS_UCRDY, UFS_HCE_TIMEOUT_US)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: UCRDY timeout before DME_LINKSTARTUP");
++		return false;
++	}
++	ctx->ops->delay_us(ctx->ops->ctx, 1000U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, SAGIT_UFS_IS_UCCS);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UICARG1, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UICARG2, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UICARG3, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UICCMD, SAGIT_UFS_UIC_LINKSTART);
++	ctx->linkstartup_issued = true;
++
++	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS,
++	    SAGIT_UFS_IS_UCCS, SAGIT_UFS_IS_UCCS, UFS_LINK_TIMEOUT_US)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: DME_LINKSTARTUP timeout");
++		return false;
++	}
++	uint32_t res = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UICARG2) & 0xffU;
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, SAGIT_UFS_IS_UCCS);
++	if (res != 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: DME_LINKSTARTUP failed arg2=%#x", res);
++		return false;
++	}
++	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS,
++	    SAGIT_UFS_HCS_DP, SAGIT_UFS_HCS_DP, UFS_HCE_TIMEOUT_US)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: DP not asserted after DME_LINKSTARTUP");
++		return false;
++	}
++	return true;
++}
++
++static bool
++ufs_warm_takeover(struct sagit_ufs_ctx *ctx)
++{
++	/* Keep clocks, GDSC, and UniPro PHY warm; fence only the UFSHCI list state. */
++	UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena validated; clearing buffers");
++	memset(ctx->dma, 0, SAGIT_UFS_DMA_SIZE);
++	UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena cleared; synchronizing cache");
++	ufs_cache_sync(ctx, ctx->dma, SAGIT_UFS_DMA_SIZE);
++
++	UFS_LOG_LINE(ctx, "sagit_ufs: DMA arena synchronized; writing IE=0");
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IE, 0U);
++	UFS_LOG_LINE(ctx, "sagit_ufs: IE=0 write returned; stopping transfer and task lists");
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLRSR, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLRSR, 0U);
++	UFS_LOG_LINE(ctx, "sagit_ufs: list stop writes returned; writing HCE=0");
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE, 0U);
++	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE,
++	    UFS_BIT(0), 0U, UFS_HCE_TIMEOUT_US)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: HCE=0 timeout");
++		return false;
++	}
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, 0xffffffffU);
++
++	UFS_LOG_LINE(ctx, "sagit_ufs: HCE=0 confirmed and IS cleared; writing HCE=1");
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE, UFS_BIT(0));
++	ctx->hce_cycled = true;
++	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCE,
++	    UFS_BIT(0), UFS_BIT(0), UFS_HCE_TIMEOUT_US) ||
++	    !ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS,
++	    SAGIT_UFS_HCS_UCRDY, SAGIT_UFS_HCS_UCRDY, UFS_HCE_TIMEOUT_US)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: HCE=1/UCRDY timeout");
++		return false;
++	}
++
++	uint32_t hcs = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS);
++	if ((hcs & SAGIT_UFS_HCS_DP) == 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: HCS.DP=0 after HCE cycle; issuing DME_LINKSTARTUP");
++		if (!ufs_dme_linkstartup(ctx)) {
++			return false;
++		}
++	}
++
++	uint64_t utrl_pa = ctx->dma_pa + SAGIT_UFS_UTRL_OFF;
++	uint64_t utmrl_pa = ctx->dma_pa + SAGIT_UFS_UTMRL_OFF;
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLBA, (uint32_t)utrl_pa);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLBAU, (uint32_t)(utrl_pa >> 32));
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLBA, (uint32_t)utmrl_pa);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTMRLBAU, (uint32_t)(utmrl_pa >> 32));
++
++	uint32_t ready_mask = SAGIT_UFS_HCS_UTRLRDY | SAGIT_UFS_HCS_UTMRLRDY |
++	    SAGIT_UFS_HCS_UCRDY;
++	if (!ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS,
++	    ready_mask, ready_mask, UFS_HCE_TIMEOUT_US)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: list ready timeout HCS=%#x",
++		    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS));
++		return false;
++	}
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLRSR, UFS_BIT(0));
++	UFS_LOG_LINE(ctx, "sagit_ufs: warm-link takeover complete HCS=%#x linkstartup=%u",
++	    ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_HCS),
++	    (unsigned)ctx->linkstartup_issued);
++	return true;
++}
++
++static uint8_t
++ufs_alloc_tag(struct sagit_ufs_ctx *ctx)
++{
++	uint8_t tag = ++ctx->next_tag;
++	if (tag == 0U) {
++		tag = ++ctx->next_tag;
++	}
++	return tag;
++}
++
++static bool
++ufs_submit_slot0(struct sagit_ufs_ctx *ctx, unsigned dd, uint32_t data_len,
++    uint8_t *out_ocs)
++{
++	uint8_t *utrd = ctx->dma + SAGIT_UFS_UTRL_OFF;
++	uint8_t *ucd = ctx->dma + SAGIT_UFS_UCD_OFF;
++	uint8_t *req = ucd + SAGIT_UFS_UCD_REQ_OFF;
++	uint8_t *resp = ucd + SAGIT_UFS_UCD_RESP_OFF;
++	uint8_t *prdt = ucd + SAGIT_UFS_UCD_PRDT_OFF;
++	uint8_t *data = ctx->dma + SAGIT_UFS_DATA_OFF;
++
++	/* Hard read-only defense-in-depth gate before touching any doorbell. */
++	if (dd == SAGIT_UFS_DD_SYS_TO_DEV ||
++	    (dd != SAGIT_UFS_DD_NONE && dd != SAGIT_UFS_DD_DEV_TO_SYS)) {
++		ctx->cmds_rejected++;
++		return false;
++	}
++	if (data_len > SAGIT_UFS_DATA_SIZE || (data_len & 3U) != 0U) {
++		ctx->cmds_rejected++;
++		return false;
++	}
++	if ((dd == SAGIT_UFS_DD_NONE) != (data_len == 0U)) {
++		ctx->cmds_rejected++;
++		return false;
++	}
++	if (req[0] == UFS_UPIU_CMD) {
++		if ((req[1] & UFS_UPIU_FLAG_WRITE) != 0U ||
++		    !sagit_ufs_scsi_cmd_allowed(req + 16, 16U, data_len, dd)) {
++			ctx->cmds_rejected++;
++			return false;
++		}
++		if (dd == SAGIT_UFS_DD_NONE &&
++		    (req[1] != 0U || ufs_get_be32(req + 12) != 0U)) {
++			ctx->cmds_rejected++;
++			return false;
++		}
++	} else if (req[0] == UFS_UPIU_QUERY_REQ) {
++		if (dd != SAGIT_UFS_DD_NONE ||
++		    !sagit_ufs_query_allowed(req[5], req[12], req[13], req[14], req[15])) {
++			ctx->cmds_rejected++;
++			return false;
++		}
++	} else if (req[0] != UFS_UPIU_NOP_OUT || dd != SAGIT_UFS_DD_NONE) {
++		ctx->cmds_rejected++;
++		return false;
++	}
++
++	memset(utrd, 0, UFS_UTRD_BYTES);
++	memset(resp, 0, UFS_UCD_UPIU_BYTES);
++	memset(prdt, 0, UFS_UCD_PRDT_BYTES);
++	if (data_len != 0U) {
++		memset(data, 0, data_len);
++		uint64_t data_pa = ctx->dma_pa + SAGIT_UFS_DATA_OFF;
++		ufs_put_le32(prdt + 0, (uint32_t)data_pa);
++		ufs_put_le32(prdt + 4, (uint32_t)(data_pa >> 32));
++		ufs_put_le32(prdt + 12, data_len - 1U);
++	}
++
++	uint64_t ucd_pa = ctx->dma_pa + SAGIT_UFS_UCD_OFF;
++	uint32_t dw0 = (UFS_CT_STORAGE << 28) | (dd << 25) | UFS_UTR_INT_BIT;
++	uint32_t dw6 = ((uint32_t)(SAGIT_UFS_UCD_RESP_OFF >> 2) << 16) |
++	    (uint32_t)(UFS_UCD_UPIU_BYTES >> 2);
++	uint32_t dw7 = ((uint32_t)(SAGIT_UFS_UCD_PRDT_OFF >> 2) << 16) |
++	    (data_len != 0U ? 1U : 0U);
++	ufs_put_le32(utrd + 0, dw0);
++	ufs_put_le32(utrd + 8, 0x0fU);
++	ufs_put_le32(utrd + 16, (uint32_t)ucd_pa);
++	ufs_put_le32(utrd + 20, (uint32_t)(ucd_pa >> 32));
++	ufs_put_le32(utrd + 24, dw6);
++	ufs_put_le32(utrd + 28, dw7);
++
++	ufs_cache_sync(ctx, utrd, UFS_UTRD_BYTES);
++	ufs_cache_sync(ctx, ucd, SAGIT_UFS_UCD_PRDT_OFF + UFS_UCD_PRDT_BYTES);
++	if (data_len != 0U) {
++		ufs_cache_sync(ctx, data, data_len);
++	}
++
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, 0xffffffffU);
++	ctx->cmds_submitted++;
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLDBR, UFS_BIT(0));
++
++	unsigned elapsed = 0;
++	bool done = false;
++	for (;;) {
++		uint32_t is_val = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS);
++		if (sagit_ufs_is_fatal(is_val)) {
++			UFS_LOG_LINE(ctx, "sagit_ufs: fatal IS=%#x during slot 0 cmd", is_val);
++			ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLCLR,
++			    sagit_ufs_utrlclr_abort_mask(0U));
++			ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, is_val);
++			return false;
++		}
++		if ((ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLDBR) & UFS_BIT(0)) == 0U) {
++			done = true;
++			break;
++		}
++		if (elapsed >= UFS_CMD_TIMEOUT_US) {
++			break;
++		}
++		ctx->ops->delay_us(ctx->ops->ctx, UFS_POLL_STEP_US);
++		elapsed += UFS_POLL_STEP_US;
++	}
++
++	if (!done) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: slot 0 timeout; aborting via active-LOW UTRLCLR");
++		ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLCLR,
++		    sagit_ufs_utrlclr_abort_mask(0U));
++		(void)ufs_wait_reg(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLDBR,
++		    UFS_BIT(0), 0U, 10000U);
++		return false;
++	}
++
++	uint32_t is_post = ufs_rd(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS);
++	if (is_post != 0U) {
++		ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IS, is_post);
++	}
++
++	ufs_cache_sync(ctx, utrd, UFS_UTRD_BYTES);
++	ufs_cache_sync(ctx, resp, UFS_UCD_UPIU_BYTES);
++	if (data_len != 0U) {
++		ufs_cache_sync(ctx, data, data_len);
++	}
++
++	uint8_t ocs = (uint8_t)(ufs_get_le32(utrd + 8) & 0xffU);
++	if (out_ocs != NULL) {
++		*out_ocs = ocs;
++	}
++	return ocs == 0U;
++}
++
++static bool
++ufs_nop_out(struct sagit_ufs_ctx *ctx)
++{
++	uint8_t *req = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_REQ_OFF;
++	const uint8_t *resp = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_RESP_OFF;
++	uint8_t ocs = 0xffU;
++
++	memset(req, 0, UFS_UCD_UPIU_BYTES);
++	req[0] = UFS_UPIU_NOP_OUT;
++	req[3] = ufs_alloc_tag(ctx);
++	if (!ufs_submit_slot0(ctx, SAGIT_UFS_DD_NONE, 0U, &ocs)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: NOP OUT failed ocs=%#x", ocs);
++		return false;
++	}
++	if (resp[0] != UFS_UPIU_NOP_IN || resp[6] != 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: unexpected NOP IN type=%#x resp=%#x",
++		    resp[0], resp[6]);
++		return false;
++	}
++	UFS_LOG_LINE(ctx, "sagit_ufs: NOP IN ok");
++	return true;
++}
++
++static bool
++ufs_query_flag(struct sagit_ufs_ctx *ctx, uint8_t query_func, uint8_t opcode,
++    uint8_t idn, uint8_t index, uint8_t selector, uint8_t *out_val)
++{
++	if (!sagit_ufs_query_allowed(query_func, opcode, idn, index, selector)) {
++		ctx->cmds_rejected++;
++		return false;
++	}
++	uint8_t *req = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_REQ_OFF;
++	const uint8_t *resp = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_RESP_OFF;
++	uint8_t ocs = 0xffU;
++
++	memset(req, 0, UFS_UCD_UPIU_BYTES);
++	req[0] = UFS_UPIU_QUERY_REQ;
++	req[3] = ufs_alloc_tag(ctx);
++	req[5] = query_func;
++	req[12] = opcode;
++	req[13] = idn;
++	req[14] = index;
++	req[15] = selector;
++
++	if (!ufs_submit_slot0(ctx, SAGIT_UFS_DD_NONE, 0U, &ocs)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: Query op=%#x idn=%#x failed ocs=%#x",
++		    opcode, idn, ocs);
++		return false;
++	}
++	if (resp[0] != UFS_UPIU_QUERY_RESP || resp[6] != 0U) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: Query bad resp type=%#x resp=%#x",
++		    resp[0], resp[6]);
++		return false;
++	}
++	if (out_val != NULL) {
++		*out_val = resp[23];
++	}
++	return true;
++}
++
++static bool
++ufs_device_init(struct sagit_ufs_ctx *ctx)
++{
++	if (!ufs_query_flag(ctx, UFS_QFUNC_STD_WRITE, UFS_QOP_SET_FLAG,
++	    UFS_IDN_DEV_INIT, 0U, 0U, NULL)) {
++		return false;
++	}
++	for (unsigned i = 0; i < UFS_INIT_POLL_COUNT; i++) {
++		uint8_t flag = 1U;
++		if (!ufs_query_flag(ctx, UFS_QFUNC_STD_READ, UFS_QOP_READ_FLAG,
++		    UFS_IDN_DEV_INIT, 0U, 0U, &flag)) {
++			return false;
++		}
++		if ((flag & 1U) == 0U) {
++			UFS_LOG_LINE(ctx, "sagit_ufs: fDeviceInit complete (polls=%u)", i + 1U);
++			return true;
++		}
++		ctx->ops->delay_us(ctx->ops->ctx, UFS_INIT_POLL_US);
++	}
++	UFS_LOG_LINE(ctx, "sagit_ufs: fDeviceInit timeout");
++	return false;
++}
++
++static uint8_t
++ufs_extract_sense_key(const uint8_t *sense, size_t sense_len)
++{
++	if (sense == NULL || sense_len < 3U) {
++		return 0xffU;
++	}
++	uint8_t code = sense[0] & 0x7fU;
++	if (code == 0x70U || code == 0x71U) {
++		return sense[2] & 0x0fU;
++	}
++	if (code == 0x72U || code == 0x73U) {
++		return sense[1] & 0x0fU;
++	}
++	return 0xffU;
++}
++
++static bool
++ufs_scsi_exec_once(struct sagit_ufs_ctx *ctx, uint8_t lun,
++    const uint8_t *cdb, size_t cdb_len, uint32_t data_len, unsigned dd,
++    uint8_t *out_status, uint8_t *out_sense_key)
++{
++	if (!sagit_ufs_scsi_cmd_allowed(cdb, cdb_len, data_len, dd)) {
++		ctx->cmds_rejected++;
++		return false;
++	}
++	uint8_t *req = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_REQ_OFF;
++	const uint8_t *resp = ctx->dma + SAGIT_UFS_UCD_OFF + SAGIT_UFS_UCD_RESP_OFF;
++	uint8_t ocs = 0xffU;
++
++	memset(req, 0, UFS_UCD_UPIU_BYTES);
++	req[0] = UFS_UPIU_CMD;
++	req[1] = (dd == SAGIT_UFS_DD_DEV_TO_SYS) ? UFS_UPIU_FLAG_READ : 0U;
++	req[2] = lun;
++	req[3] = ufs_alloc_tag(ctx);
++	ufs_put_be32(req + 12, data_len);
++	memcpy(req + 16, cdb, cdb_len);
++
++	if (!ufs_submit_slot0(ctx, dd, data_len, &ocs)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: SCSI lun=%u op=%#x failed ocs=%#x",
++		    lun, cdb[0], ocs);
++		return false;
++	}
++	const uint8_t status = resp[7];
++	const uint8_t response = resp[6];
++	/* Samsung UFS reports reset UNIT ATTENTION with TARGET FAILURE. */
++	if (resp[0] != UFS_UPIU_RESPONSE || (response != 0U &&
++	    (response != UFS_RSP_TARGET_FAILURE || status != UFS_ST_CHECK_COND))) {
++		uint16_t dslen = ufs_get_be16(resp + 10);
++		UFS_LOG_LINE(ctx,
++		    "sagit_ufs: SCSI lun=%u op=%#x bad resp type=%#x fl=%#x lun=%#x tag=%#x cs=%#x resp=%#x st=%#x ehs=%#x dslen=%u res=%#x",
++		    lun, cdb[0], resp[0], resp[1], resp[2], resp[3], resp[4],
++		    resp[6], resp[7], resp[8], (unsigned)dslen, ufs_get_be32(resp + 12));
++		if (dslen >= 2U && (size_t)dslen <= UFS_UCD_UPIU_BYTES - 32U) {
++			uint16_t slen = ufs_get_be16(resp + 32);
++			size_t show = slen < 18U ? slen : 18U;
++			if (show > (size_t)(dslen - 2U)) {
++				show = (size_t)(dslen - 2U);
++			}
++			char hex[18 * 2 + 1];
++			static const char hx[] = "0123456789abcdef";
++			for (size_t i = 0; i < show; i++) {
++				hex[i * 2] = hx[resp[34 + i] >> 4];
++				hex[i * 2 + 1] = hx[resp[34 + i] & 0x0fU];
++			}
++			hex[show * 2] = '\0';
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun=%u op=%#x resp_sense[%u]=%s",
++			    lun, cdb[0], (unsigned)slen, hex);
++		}
++		return false;
++	}
++	uint8_t sense_key = 0U;
++	if (status == UFS_ST_CHECK_COND) {
++		sense_key = 0xffU;
++		uint16_t dslen = ufs_get_be16(resp + 10);
++		if (dslen >= 2U && (size_t)dslen <= UFS_UCD_UPIU_BYTES - 32U) {
++			uint16_t slen = ufs_get_be16(resp + 32);
++			if (slen <= dslen - 2U) {
++				sense_key = ufs_extract_sense_key(resp + 34, slen);
++			}
++		}
++	}
++	if (out_status != NULL) {
++		*out_status = status;
++	}
++	if (out_sense_key != NULL) {
++		*out_sense_key = sense_key;
++	}
++	return true;
++}
++
++static uint8_t
++ufs_request_sense(struct sagit_ufs_ctx *ctx, uint8_t lun)
++{
++	uint8_t cdb[6] = { UFS_SCSI_REQ_SENSE, 0U, 0U, 0U, 20U, 0U };
++	uint8_t status = 0xffU;
++	uint8_t dummy_sk = 0xffU;
++
++	if (!ufs_scsi_exec_once(ctx, lun, cdb, sizeof(cdb), 20U,
++	    SAGIT_UFS_DD_DEV_TO_SYS, &status, &dummy_sk) || status != UFS_ST_GOOD) {
++		return 0xffU;
++	}
++	return ufs_extract_sense_key(ctx->dma + SAGIT_UFS_DATA_OFF, 20U);
++}
++
++static bool
++ufs_scsi_exec(struct sagit_ufs_ctx *ctx, uint8_t lun,
++    const uint8_t *cdb, size_t cdb_len, uint32_t data_len, unsigned dd,
++    uint8_t *out_status, uint8_t *out_sense_key)
++{
++	for (unsigned attempt = 0; attempt < 2U; attempt++) {
++		uint8_t status = 0xffU;
++		uint8_t sense_key = 0U;
++		if (!ufs_scsi_exec_once(ctx, lun, cdb, cdb_len, data_len, dd,
++		    &status, &sense_key)) {
++			return false;
++		}
++		if (status == UFS_ST_CHECK_COND && sense_key == 0xffU &&
++		    cdb[0] != UFS_SCSI_REQ_SENSE) {
++			sense_key = ufs_request_sense(ctx, lun);
++			/* Re-run caller's command once if REQUEST SENSE reported UNIT ATTENTION. */
++			if (sense_key != UFS_SENSE_UNIT_ATTN) {
++				if (out_status != NULL) {
++					*out_status = status;
++				}
++				if (out_sense_key != NULL) {
++					*out_sense_key = sense_key;
++				}
++				return false;
++			}
++		}
++		if (out_status != NULL) {
++			*out_status = status;
++		}
++		if (out_sense_key != NULL) {
++			*out_sense_key = sense_key;
++		}
++		if (status == UFS_ST_GOOD) {
++			return true;
++		}
++		if (status == UFS_ST_CHECK_COND && sense_key == UFS_SENSE_UNIT_ATTN &&
++		    attempt == 0U) {
++			ctx->unit_attention_retries++;
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun=%u op=%#x UNIT ATTENTION; retrying once",
++			    lun, cdb[0]);
++			continue;
++		}
++		UFS_LOG_LINE(ctx, "sagit_ufs: lun=%u op=%#x status=%#x sense=%#x",
++		    lun, cdb[0], status, sense_key);
++		return false;
++	}
++	return false;
++}
++
++static bool
++ufs_read10(struct sagit_ufs_ctx *ctx, uint8_t lun, uint64_t lba,
++    uint16_t blocks, uint32_t block_size, uint64_t last_lba)
++{
++	if (blocks == 0U || lba > UINT32_MAX ||
++	    (uint64_t)blocks * block_size > SAGIT_UFS_DATA_SIZE) {
++		return false;
++	}
++	if (lba > last_lba || (uint64_t)(blocks - 1U) > last_lba - lba) {
++		return false;
++	}
++	uint8_t cdb[10] = { 0 };
++	cdb[0] = UFS_SCSI_READ10;
++	ufs_put_be32(cdb + 2, (uint32_t)lba);
++	cdb[7] = (uint8_t)(blocks >> 8);
++	cdb[8] = (uint8_t)(blocks & 0xffU);
++	return ufs_scsi_exec(ctx, lun, cdb, sizeof(cdb),
++	    (uint32_t)blocks * block_size, SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL);
++}
++
++static void
++ufs_copy_ascii(char *dst, size_t dst_size, const uint8_t *src, size_t src_len)
++{
++	size_t n = 0;
++	for (size_t i = 0; i < src_len && n + 1U < dst_size; i++) {
++		uint8_t ch = src[i];
++		dst[n++] = (ch >= 0x20U && ch <= 0x7eU) ? (char)ch : '.';
++	}
++	while (n > 0U && dst[n - 1U] == ' ') {
++		n--;
++	}
++	dst[n] = '\0';
++}
++
++static void
++ufs_probe_gpt(struct sagit_ufs_ctx *ctx, uint8_t lun, const char *label,
++    uint64_t last_lba, uint32_t block_size)
++{
++	const uint8_t *data = ctx->dma + SAGIT_UFS_DATA_OFF;
++	if ((block_size != 512U && block_size != 4096U) || last_lba < 2ULL) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) skipping GPT (bs=%u last=%llu)",
++		    label, lun, block_size, (unsigned long long)last_lba);
++		return;
++	}
++
++	if (!ufs_read10(ctx, lun, 0ULL, 1U, block_size, last_lba)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) READ(10) LBA 0 failed", label, lun);
++		return;
++	}
++	uint8_t mbr_sig0 = data[510];
++	uint8_t mbr_sig1 = data[511];
++	uint8_t mbr_type = data[446 + 4];
++	UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) LBA0 MBR sig=%02x%02x part0_type=%#x",
++	    label, lun, mbr_sig0, mbr_sig1, mbr_type);
++
++	if (!ufs_read10(ctx, lun, 1ULL, 1U, block_size, last_lba)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) READ(10) LBA 1 failed", label, lun);
++		return;
++	}
++	struct sagit_ufs_gpt_header hdr;
++	if (!sagit_ufs_parse_gpt_header(data, block_size, block_size, &hdr)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) invalid GPT header at LBA 1", label, lun);
++		return;
++	}
++	UFS_LOG_LINE(ctx,
++	    "sagit_ufs: %s (lun%u) GPT 'EFI PART' rev=%#x crc=%#x entries=%u ent_sz=%u ent_lba=%llu usable=[%llu..%llu]",
++	    label, lun, hdr.revision, hdr.header_crc32,
++	    hdr.num_partition_entries, hdr.size_of_partition_entry,
++	    (unsigned long long)hdr.partition_entry_lba,
++	    (unsigned long long)hdr.first_usable_lba,
++	    (unsigned long long)hdr.last_usable_lba);
++
++	uint64_t total_bytes = (uint64_t)hdr.num_partition_entries * hdr.size_of_partition_entry;
++	uint64_t total_blocks = (total_bytes + block_size - 1U) / block_size;
++	uint64_t max_blocks = SAGIT_UFS_DATA_SIZE / block_size;
++	uint16_t read_blocks = (uint16_t)(total_blocks < max_blocks ? total_blocks : max_blocks);
++	bool full_table = (total_blocks <= max_blocks);
++
++	if (!ufs_read10(ctx, lun, hdr.partition_entry_lba, read_blocks, block_size, last_lba)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) GPT entry read failed lba=%llu blocks=%u",
++		    label, lun, (unsigned long long)hdr.partition_entry_lba, read_blocks);
++		return;
++	}
++	if (full_table && total_bytes <= (uint64_t)read_blocks * block_size) {
++		uint32_t arr_crc = sagit_ufs_crc32(data, (size_t)total_bytes);
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s (lun%u) GPT array crc=%#x expected=%#x %s",
++		    label, lun, arr_crc, hdr.partition_entry_array_crc32,
++		    arr_crc == hdr.partition_entry_array_crc32 ? "OK" : "MISMATCH");
++	}
++
++	uint32_t max_entries = (uint32_t)(((uint64_t)read_blocks * block_size) /
++	    hdr.size_of_partition_entry);
++	if (max_entries > hdr.num_partition_entries) {
++		max_entries = hdr.num_partition_entries;
++	}
++	if (max_entries > UFS_MAX_GPT_ENTRIES) {
++		max_entries = UFS_MAX_GPT_ENTRIES;
++	}
++	static const uint8_t zero_guid[16] = { 0 };
++	for (uint32_t i = 0; i < max_entries; i++) {
++		const uint8_t *ent = data + (size_t)i * hdr.size_of_partition_entry;
++		if (memcmp(ent, zero_guid, sizeof(zero_guid)) == 0) {
++			continue;
++		}
++		uint64_t first = ufs_get_le64(ent + 32);
++		uint64_t last = ufs_get_le64(ent + 40);
++		char name[40];
++		sagit_ufs_decode_utf16_name(ent + 56, 72U, name, sizeof(name));
++		UFS_LOG_LINE(ctx, "sagit_ufs: %s%u '%s' [%llu..%llu]",
++		    label, i + 1U, name, (unsigned long long)first, (unsigned long long)last);
++	}
++}
++
++static bool
++ufs_discover_ro(struct sagit_ufs_ctx *ctx)
++{
++	const uint8_t *data = ctx->dma + SAGIT_UFS_DATA_OFF;
++	uint8_t rpt_cdb[12] = { 0 };
++	rpt_cdb[0] = UFS_SCSI_RPT_LUNS;
++	ufs_put_be32(rpt_cdb + 6, 256U);
++
++	if (!ufs_scsi_exec(ctx, 0U, rpt_cdb, sizeof(rpt_cdb), 256U,
++	    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
++		UFS_LOG_LINE(ctx, "sagit_ufs: REPORT LUNS failed");
++		return false;
++	}
++
++	uint32_t list_len = ufs_get_be32(data);
++	uint32_t avail = 256U - 8U;
++	uint32_t usable = list_len < avail ? list_len : avail;
++	uint32_t lun_count = usable / 8U;
++	bool present[UFS_MAX_PROBE_LUNS] = { false };
++
++	UFS_LOG_LINE(ctx, "sagit_ufs: REPORT LUNS list_len=%u count=%u", list_len, lun_count);
++	for (uint32_t i = 0; i < lun_count; i++) {
++		const uint8_t *ent = data + 8U + i * 8U;
++		if (ent[0] == 0U && ent[1] < UFS_MAX_PROBE_LUNS) {
++			present[ent[1]] = true;
++		}
++		UFS_LOG_LINE(ctx, "sagit_ufs: LUN entry[%u]=%02x%02x%02x%02x%02x%02x%02x%02x",
++		    i, ent[0], ent[1], ent[2], ent[3], ent[4], ent[5], ent[6], ent[7]);
++	}
++
++	for (uint8_t lun = 0; lun < UFS_MAX_PROBE_LUNS; lun++) {
++		if (!present[lun]) {
++			continue;
++		}
++		uint8_t tur_cdb[6] = { UFS_SCSI_TUR, 0U, 0U, 0U, 0U, 0U };
++		if (!ufs_scsi_exec(ctx, lun, tur_cdb, sizeof(tur_cdb), 0U,
++		    SAGIT_UFS_DD_NONE, NULL, NULL)) {
++			/* Diagnostic only: do not abort read-only discovery on TUR failure. */
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun%u TUR failed (continuing RO probe)", lun);
++		}
++
++		uint8_t inq_cdb[6] = { UFS_SCSI_INQUIRY, 0U, 0U, 0U, 96U, 0U };
++		if (ufs_scsi_exec(ctx, lun, inq_cdb, sizeof(inq_cdb), 96U,
++		    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
++			char vendor[9], product[17], rev[5];
++			ufs_copy_ascii(vendor, sizeof(vendor), data + 8, 8U);
++			ufs_copy_ascii(product, sizeof(product), data + 16, 16U);
++			ufs_copy_ascii(rev, sizeof(rev), data + 32, 4U);
++			UFS_LOG_LINE(ctx, "sagit_ufs: lun%u INQUIRY vendor='%s' product='%s' rev='%s'",
++			    lun, vendor, product, rev);
++		}
++
++		uint64_t last_lba = 0ULL;
++		uint32_t block_size = 0U;
++		uint8_t cap16_cdb[16] = { 0 };
++		cap16_cdb[0] = UFS_SCSI_SA_IN16;
++		cap16_cdb[1] = UFS_SCSI_SA_RDCAP16;
++		ufs_put_be32(cap16_cdb + 10, 32U);
++		if (ufs_scsi_exec(ctx, lun, cap16_cdb, sizeof(cap16_cdb), 32U,
++		    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
++			last_lba = ufs_get_be64(data);
++			block_size = ufs_get_be32(data + 8);
++		} else {
++			uint8_t cap10_cdb[10] = { UFS_SCSI_RD_CAP10, 0U };
++			if (ufs_scsi_exec(ctx, lun, cap10_cdb, sizeof(cap10_cdb), 8U,
++			    SAGIT_UFS_DD_DEV_TO_SYS, NULL, NULL)) {
++				last_lba = (uint64_t)ufs_get_be32(data);
++				block_size = ufs_get_be32(data + 4);
++			} else {
++				UFS_LOG_LINE(ctx, "sagit_ufs: lun%u READ CAPACITY failed", lun);
++				continue;
++			}
++		}
++		UFS_LOG_LINE(ctx, "sagit_ufs: lun%u capacity last_lba=%llu block_size=%u",
++		    lun, (unsigned long long)last_lba, block_size);
++
++		if (lun == 0U) {
++			ufs_probe_gpt(ctx, lun, "sda", last_lba, block_size);
++		} else if (lun == 4U) {
++			ufs_probe_gpt(ctx, lun, "sde", last_lba, block_size);
++		}
++	}
++	return true;
++}
++
++#ifndef SAGIT_UFS_HOST_TEST
++static
++#endif
++bool
++sagit_ufs_run_probe(struct sagit_ufs_ctx *ctx, uint8_t *raw_dma,
++    size_t raw_dma_size)
++{
++	uint32_t cap = 0U;
++	uint32_t hcs = 0U;
++
++	if (ctx == NULL || ctx->ops == NULL) {
++		return false;
++	}
++	if (!ufs_preflight_m0(ctx, &cap, &hcs)) {
++		return false;
++	}
++	ctx->cap = cap;
++	(void)hcs;
++	if (!ufs_align_dma(ctx, raw_dma, raw_dma_size, cap)) {
++		return false;
++	}
++	if (!ufs_warm_takeover(ctx)) {
++		return false;
++	}
++
++	bool ok = ufs_nop_out(ctx) && ufs_device_init(ctx) && ufs_discover_ro(ctx);
++	/* Stop the transfer list cleanly when the read-only probe finishes. */
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_UTRLRSR, 0U);
++	ufs_wr(ctx, SAGIT_UFS_REGION_HC, SAGIT_UFS_REG_IE, 0U);
++	UFS_LOG_LINE(ctx, "sagit_ufs: done ok=%u cmds=%u rejected=%u ua_retries=%u cache_ops=%u",
++	    (unsigned)ok, ctx->cmds_submitted, ctx->cmds_rejected,
++	    ctx->unit_attention_retries, ctx->cache_ops);
++	return ok;
++}
++
++#ifdef SAGIT_UFS_HOST_TEST
++
++bool
++sagit_ufs_test_submit_scsi(struct sagit_ufs_ctx *ctx, uint8_t lun,
++    const uint8_t *cdb, size_t cdb_len, uint32_t data_len, unsigned dd,
++    uint8_t *out_status, uint8_t *out_sense_key)
++{
++	return ufs_scsi_exec(ctx, lun, cdb, cdb_len, data_len, dd,
++	    out_status, out_sense_key);
++}
++
++bool
++sagit_ufs_test_submit_query(struct sagit_ufs_ctx *ctx,
++    uint8_t query_func, uint8_t opcode, uint8_t idn,
++    uint8_t index, uint8_t selector, uint8_t *out_val)
++{
++	return ufs_query_flag(ctx, query_func, opcode, idn, index, selector, out_val);
++}
++
++#else /* !SAGIT_UFS_HOST_TEST */
++
++static uint8_t g_sagit_ufs_dma_raw[SAGIT_UFS_DMA_SIZE * 2U]
++    __attribute__((aligned(SAGIT_UFS_DMA_PAGE)));
++
++struct sagit_ufs_xnu_mmio {
++	volatile uint32_t *regions[3];
++};
++
++static uint32_t
++xnu_ufs_reg_read(void *opaque, unsigned region, uint32_t offset)
++{
++	struct sagit_ufs_xnu_mmio *mmio = opaque;
++	return mmio->regions[region][offset / sizeof(uint32_t)];
++}
++
++static void
++xnu_ufs_reg_write(void *opaque, unsigned region, uint32_t offset, uint32_t value)
++{
++	struct sagit_ufs_xnu_mmio *mmio = opaque;
++	mmio->regions[region][offset / sizeof(uint32_t)] = value;
++	__asm__ volatile("dsb sy" ::: "memory");
++}
++
++static void
++xnu_ufs_delay_us(void *opaque, unsigned us)
++{
++	(void)opaque;
++	if (us > 1000000U) {
++		us = 1000000U;
++	}
++	delay((int)us);
++}
++
++static void
++xnu_ufs_dma_cache_civac(void *opaque, const void *addr, size_t len)
++{
++	(void)opaque;
++	if (addr == NULL || len == 0U) {
++		return;
++	}
++	uintptr_t start = (uintptr_t)addr;
++	uintptr_t end = start + len;
++	if (end < start) {
++		return;
++	}
++	for (uintptr_t line = start & ~(uintptr_t)(UFS_CACHE_LINE - 1U);
++	    line < end; line += UFS_CACHE_LINE) {
++		__asm__ volatile("dc civac, %0" :: "r"(line) : "memory");
++	}
++	__asm__ volatile("dsb sy" ::: "memory");
++}
++
++static uint64_t
++xnu_ufs_kvtophys(void *opaque, const void *addr)
++{
++	(void)opaque;
++	return (uint64_t)kvtophys((vm_offset_t)addr);
++}
++
++static void
++xnu_ufs_log(void *opaque, const char *line)
++{
++	(void)opaque;
++	printf("%s\n", line);
++}
++
++void
++sagit_ufs_ro_probe_start(void)
++{
++	static bool attempted;
++	int enabled = 0;
++
++	if (!PE_parse_boot_argn("sagit_ufs_probe", &enabled, sizeof(enabled)) ||
++	    enabled != 1) {
++		return;
++	}
++	if (attempted) {
++		return;
++	}
++	attempted = true;
++
++	/* Never map or touch ANOC1/ANOC2 SMMU (0x01680000/0x016c0000) or UFS ICE (0x01db0000). */
++	struct sagit_ufs_xnu_mmio mmio = {
++		.regions = {
++			[SAGIT_UFS_REGION_GCC] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_UFS_GCC_BASE, SAGIT_UFS_GCC_SIZE, VM_WIMG_IO),
++			[SAGIT_UFS_REGION_HC] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_UFS_HC_BASE, SAGIT_UFS_HC_SIZE, VM_WIMG_IO),
++			[SAGIT_UFS_REGION_PHY] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_UFS_PHY_BASE, SAGIT_UFS_PHY_SIZE, VM_WIMG_IO),
++		},
++	};
++	if (mmio.regions[SAGIT_UFS_REGION_GCC] == NULL ||
++	    mmio.regions[SAGIT_UFS_REGION_HC] == NULL ||
++	    mmio.regions[SAGIT_UFS_REGION_PHY] == NULL) {
++		printf("sagit_ufs: MMIO mapping failed (gcc=%u hc=%u phy=%u)\n",
++		    mmio.regions[SAGIT_UFS_REGION_GCC] != NULL,
++		    mmio.regions[SAGIT_UFS_REGION_HC] != NULL,
++		    mmio.regions[SAGIT_UFS_REGION_PHY] != NULL);
++		return;
++	}
++
++	const struct sagit_ufs_ops ops = {
++		.ctx = &mmio,
++		.reg_read = xnu_ufs_reg_read,
++		.reg_write = xnu_ufs_reg_write,
++		.delay_us = xnu_ufs_delay_us,
++		.dma_cache_civac = xnu_ufs_dma_cache_civac,
++		.kvtophys = xnu_ufs_kvtophys,
++		.log = xnu_ufs_log,
++	};
++	struct sagit_ufs_ctx ctx = { .ops = &ops };
++	(void)sagit_ufs_run_probe(&ctx, g_sagit_ufs_dma_raw, sizeof(g_sagit_ufs_dma_raw));
++}
++
++#endif /* !SAGIT_UFS_HOST_TEST */
++
++#endif /* SAGIT_UFS_BUILD_CORE */
+diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
+--- a/osfmk/conf/files.arm64
++++ b/osfmk/conf/files.arm64
+@@ -42,5 +42,6 @@
+ osfmk/arm64/arm_vm_init.c	optional config_pmap_ppl
+ osfmk/arm64/arm64_hypercall.c	standard
+ osfmk/arm64/sagit_dwc3_console.c	standard
++osfmk/arm64/sagit_ufs_ro_probe.c	standard
+ osfmk/arm/io_map.c		standard
+ osfmk/arm64/loose_ends.c	standard
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -714,8 +714,10 @@
+ 	vm_commpage_init();
+ 	vm_commpage_text_init();
+ #if defined(ARM64_BOARD_CONFIG_BCM2837)
+ 	extern void sagit_dwc3_console_start(void);
+ 	sagit_dwc3_console_start();
++	extern void sagit_ufs_ro_probe_start(void);
++	sagit_ufs_ro_probe_start();
+ #endif
+ 
+ #if CONFIG_MACF

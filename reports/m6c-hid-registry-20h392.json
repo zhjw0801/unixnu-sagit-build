@@ -1,0 +1,85 @@
+{
+  "scope": "IOHIDEventService discovery in the QEMU development kernel and an offline MSM8998 RAM payload",
+  "probe_sha256": "ec1a573064a9a39f2142f226c70e95c67a7a644f80649a50d5d6d437e126f8e4",
+  "service_class": "IOHIDEventService",
+  "device_usage_page": 13,
+  "screen_usage": 4,
+  "negative_touchpad_usage": 5,
+  "filter": "HIDDefaultBehavior",
+  "before": {
+    "service_source_sha256": "4fbbcf81df5619d9aa2b70ccfd9c1e016bd5cb5899b9164c7176f5dc3e8ae00d",
+    "kernel_sha256": "2f16623885e6c06a7c5136abfe0ef38849bed780fc012607a955c2bc8c388887",
+    "result": "verify-storage.py: event probe failed at stage 20 after 0 frames / 0 events",
+    "verify_exit": 2
+  },
+  "qemu": [
+    {
+      "input": "synthetic",
+      "kernel_sha256": "df96d817631b91b853bb9320b455d37835288d8322bdc7a9d7b15dd41c8e86a2",
+      "archive_sha256": "2d8525461374bfb1fe6190129d75882e6bcbe1353584b2a13a929072772e3d99",
+      "full_report_sha256": "23cc6777573d8cba7fbb2ec20744ef4d361416e7fdb15497433b5cba28d22121",
+      "service_registry_id": 4294967709,
+      "frames": 10,
+      "queue": {
+        "capacity": 4096,
+        "wraps": 1,
+        "final_cursor": 1176,
+        "payload_bytes": 4772,
+        "macos_iokit_collections": 7,
+        "macos_iokit_children": 37
+      },
+      "closed": true,
+      "verify_exit": 0
+    },
+    {
+      "input": "replayed F12 log",
+      "kernel_sha256": "34962bf8c0c29a8416578367f0ec899c085949b1603252cee2baff7ac1fde5de",
+      "archive_sha256": "acc754397936fad10f4bd1d247c5dedcb3b245ef3945d2387738a6e6b1994f88",
+      "full_report_sha256": "73148761b8c438fa417c894887dd04f85b77cada92615b9a6cfb148a71c5ac1b",
+      "service_registry_id": 4294967709,
+      "frames": 241,
+      "queue": {
+        "capacity": 4096,
+        "wraps": 9,
+        "final_cursor": 3984,
+        "payload_bytes": 38276,
+        "macos_iokit_collections": 119,
+        "macos_iokit_children": 217
+      },
+      "closed": true,
+      "verify_exit": 0
+    }
+  ],
+  "board": {
+    "target": "MSM8998 source HID RAM development kernel",
+    "parent_kernel_sha256": "e5c1b5666bf1563609422d0500b9d106cdb4e39293c086acb1d038811d4c67b5",
+    "kernel_sha256": "62d151b3fce1f5cd16bfb903ea1df3ef1aef79d6e48ef1a8ec1a2a2aa1bf42dd",
+    "prelink_sha256": "261108522bf0c3900daff5abe7ba2b5e9ddee7dadedd66834b1eb19782b9162e",
+    "native_sha256": "bb3f6224634265185925a431c39b06138cb063a0d50f5c9f881d8ba0c633dd90",
+    "hid_archive_sha256": "6a65b5cc81d0c26c24cd13f77245ecbd1f051e74a29dd8967293cde95a597890",
+    "service_source_sha256": "e6f9cb9afc94362ee6588efa2ecc6b68f95a7cd565de0c40fa945c84ae9a577f",
+    "event_service_object_sha256": "9bfde6b15b7dcc46fced2abbf23ac55ff103fc0cc6c5a85ca3be6cbf085d9e7b",
+    "defined_once": 54,
+    "undefined": 0,
+    "component_count": 5,
+    "qemu_probe_linked": false,
+    "hardware_tested": false,
+    "payload_sha256": "92281088ed6d196d84556193e25cc026125444776ac4da1ccd2701c7e2d55447",
+    "compressed_sha256": "03d6d657f3aba8474460fb2ad4c8a7d79e40401bec54a154b234b0ee6c4eb77e",
+    "payload_bytes": 58720256,
+    "compressed_bytes": 4003840,
+    "reused_adt_sha256": "a09a53bc7c163c8703b4c9d914db3a509ae02a03809258987107115db3ddd251",
+    "reused_development_hfs_sha256": "701a3983c2dd267e314ced6d1af72d4045eaaa6ca9a8004cdb1c2f18c130eccc",
+    "boot_config_sha256": "e7143c54393b6d338fc02f167a7757bcc422c3b6e0b3f2f7a4a4fdd99cdd024b",
+    "fat_readback_verified": true,
+    "root": "HFS+ development RAM disk",
+    "android_boot_image_built": false
+  },
+  "backboardd_consumption_verified": false,
+  "native_launchd_pid1_verified": false,
+  "notes": [
+    "The two positive lookups must identify the active Sagit service before the first input frame.",
+    "The negative lookup must reject the touchpad usage. The receiver uses the service acquired from IOKit.",
+    "The board kernel uses the earlier five-component RAM root link recipe with rebuilt HID archives and the prior development ADT and HFS seed."
+  ]
+}

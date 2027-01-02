@@ -1,0 +1,960 @@
+diff --git a/osfmk/arm64/sagit_disp_probe.h b/osfmk/arm64/sagit_disp_probe.h
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_disp_probe.h
+@@ -0,0 +1,129 @@
++#ifndef SAGIT_DISP_PROBE_H
++#define SAGIT_DISP_PROBE_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++void sagit_disp_probe_start(void);
++
++#ifdef SAGIT_DISP_HOST_TEST
++
++#define SAGIT_DISP_MMCC_BASE       0x0c8c0000UL
++#define SAGIT_DISP_MMCC_SIZE       0x00040000UL
++#define SAGIT_DISP_MDSS_TOP_BASE   0x0c900000UL
++#define SAGIT_DISP_MDSS_TOP_SIZE   0x00001000UL
++#define SAGIT_DISP_MDP_BASE        0x0c901000UL
++#define SAGIT_DISP_MDP_SIZE        0x0008f000UL
++#define SAGIT_DISP_DSI0_BASE       0x0c994000UL
++#define SAGIT_DISP_DSI0_SIZE       0x00000400UL
++
++#define SAGIT_DISP_FB_PA           0x9d400000UL
++#define SAGIT_DISP_FB_WIDTH        1080U
++#define SAGIT_DISP_FB_HEIGHT       1920U
++#define SAGIT_DISP_FB_ROWBYTES     4320U
++#define SAGIT_DISP_FB_SIZE         0x007e9000UL
++
++#define SAGIT_MMCC_MDSS_GDSC       0x2304U
++#define SAGIT_MMCC_MDP_CBCR        0x2308U
++#define SAGIT_MMCC_AHB_CBCR        0x2310U
++#define SAGIT_MMCC_AXI_CBCR        0x231cU
++#define SAGIT_MMCC_VSYNC_CBCR      0x2328U
++#define SAGIT_MMCC_DSI0_PCLK_CBCR  0x2314U
++#define SAGIT_MMCC_DSI0_BYTE_CBCR  0x233cU
++#define SAGIT_MMCC_DSI0_ESC_CBCR   0x2344U
++#define SAGIT_MMCC_DSI0_INTF_CBCR  0x2374U
++
++#define SAGIT_MDP_HW_VER           0x0000U
++#define SAGIT_MDP_TOP              0x0004U
++#define SAGIT_MDP_INTR_EN          0x0010U
++#define SAGIT_MDP_INTR_STATUS      0x0014U
++
++#define SAGIT_MDP_CTL0_LAYER0      0x1000U
++#define SAGIT_MDP_CTL0_TOP         0x1014U
++#define SAGIT_MDP_CTL0_FLUSH       0x1018U
++#define SAGIT_MDP_CTL0_START       0x101cU
++
++#define SAGIT_MDP_SSPP_VIG0        0x4000U
++#define SAGIT_MDP_SSPP_DMA0        0x24000U
++#define SAGIT_SSPP_SRC_SIZE        0x00U
++#define SAGIT_SSPP_OUT_SIZE        0x0cU
++#define SAGIT_SSPP_SRC0_ADDR       0x14U
++#define SAGIT_SSPP_YSTRIDE0        0x24U
++#define SAGIT_SSPP_FORMAT          0x30U
++#define SAGIT_SSPP_UNPACK          0x34U
++#define SAGIT_SSPP_OP_MODE         0x38U
++
++#define SAGIT_MDP_PP_BASE(pp)      (0x70000U + 0x800U * (uint32_t)(pp))
++#define SAGIT_PP_TEAR_CHECK_EN     0x00U
++#define SAGIT_PP_SYNC_CFG_VSYNC    0x04U
++#define SAGIT_PP_VSYNC_INIT_VAL    0x08U
++#define SAGIT_PP_START_POS         0x0cU
++#define SAGIT_PP_VSYNC_HEIGHT      0x10U
++#define SAGIT_PP_SYNC_THRESH       0x18U
++#define SAGIT_PP_WR_PTR_IRQ        0x1cU
++#define SAGIT_PP_RD_PTR_IRQ        0x20U
++#define SAGIT_PP_LINE_COUNT        0x2cU
++#define SAGIT_PP_AUTOREFRESH_CFG   0x30U
++
++#define SAGIT_DSI_CTRL             0x04U
++#define SAGIT_DSI_STATUS           0x08U
++
++#define SAGIT_DISP_BGRA_FORMAT     0x000236ffU
++#define SAGIT_DISP_BGRA_UNPACK     0x03020001U
++
++enum sagit_disp_region {
++	SAGIT_DISP_REGION_MMCC     = 0,
++	SAGIT_DISP_REGION_MDSS_TOP = 1,
++	SAGIT_DISP_REGION_MDP      = 2,
++	SAGIT_DISP_REGION_DSI0     = 3,
++};
++
++enum sagit_disp_pipe {
++	SAGIT_DISP_PIPE_NONE = 0,
++	SAGIT_DISP_PIPE_VIG0 = 1,
++	SAGIT_DISP_PIPE_DMA0 = 2,
++};
++
++enum sagit_disp_regime {
++	SAGIT_DISP_REGIME_UNKNOWN = 0,
++	SAGIT_DISP_REGIME_A_AUTO  = 1,
++	SAGIT_DISP_REGIME_B_CMD   = 2,
++};
++
++struct sagit_disp_ops {
++	void *ctx;
++	uint32_t (*reg_read)(void *ctx, unsigned region, uint32_t offset);
++	void (*reg_write)(void *ctx, unsigned region, uint32_t offset, uint32_t value);
++	void (*delay_us)(void *ctx, unsigned us);
++	uint8_t *(*map_fb)(void *ctx, uint64_t pa, size_t size);
++	void (*fb_barrier)(void *ctx);
++	void (*log)(void *ctx, const char *line);
++};
++
++struct sagit_disp_report {
++	bool clocks_ok;
++	bool dsi_cmd_ok;
++	bool ctl_cmd_ok;
++	bool fb_pipe_ok;
++	enum sagit_disp_pipe active_pipe;
++	unsigned active_pp;
++	enum sagit_disp_regime regime;
++	uint32_t autorefresh_cfg;
++	bool corner_drawn;
++	bool flush_issued;
++	bool flush_completed;
++	bool autorefresh_stopped;
++	bool autorefresh_restored;
++	bool tearcheck_updated;
++};
++
++bool sagit_disp_draw_corner(uint8_t *fb, size_t fb_bytes,
++    uint32_t width, uint32_t height, uint32_t rowbytes,
++    uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t bgra);
++bool sagit_disp_run_probe(const struct sagit_disp_ops *ops, int mode,
++    struct sagit_disp_report *out);
++
++#endif /* SAGIT_DISP_HOST_TEST */
++
++#endif /* SAGIT_DISP_PROBE_H */
+diff --git a/osfmk/arm64/sagit_disp_probe.c b/osfmk/arm64/sagit_disp_probe.c
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_disp_probe.c
+@@ -0,0 +1,791 @@
++/*
++ * Clean-room, opt-in MSM8998 MDSS command-mode display probe for Xiaomi Mi 6
++ * (sagit, jdi_fhd_r63452_cmd, GOP framebuffer 0x9d400000, 1080x1920 BGRA).
++ * Hardware addresses, offsets, and bitmasks come from the Mi 6 Stage 2C plan.
++ *
++ * Boot-arg sagit_disp_probe:
++ *   0 / absent: disabled (zero MMIO mappings, zero writes)
++ *   1: strictly read-only M0 probe of MMCC, MDSS/MDP, SSPP, PP, and DSI0
++ *   2: M0 probe + non-destructive corner status draw; flushes with CTL0_START
++ *      ONLY when PP_AUTOREFRESH (bit 31) is confirmed off (Regime B)
++ *   3: M0 probe + corner draw + explicit Regime A->B TearCheck drain and
++ *      single CTL0_START flush (restores PP_AUTOREFRESH afterwards)
++ *
++ * Never writes MMCC clocks/GDSC, never enables IRQs, never maps MMSS SMMU
++ * (0x0cd00000) or SPMI backlight registers.
++ */
++
++#ifdef SAGIT_DISP_HOST_TEST
++#define SAGIT_DISP_BUILD_CORE 1
++#else
++#include <pexpert/arm64/board_config.h>
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++#define SAGIT_DISP_BUILD_CORE 1
++#endif
++#endif
++
++#ifdef SAGIT_DISP_BUILD_CORE
++
++#include "sagit_disp_probe.h"
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifdef SAGIT_DISP_HOST_TEST
++#include <stdio.h>
++#else
++#include <arm/pmap.h>
++#include <kern/clock.h>
++#include <kern/misc_protos.h>
++#include <machine/machine_routines.h>
++#include <pexpert/pexpert.h>
++#include <vm/pmap.h>
++#include <vm/vm_map.h>
++#endif
++
++#define DISP_BIT(n) (1U << (n))
++
++#ifndef SAGIT_DISP_HOST_TEST
++#define SAGIT_DISP_MMCC_BASE       0x0c8c0000UL
++#define SAGIT_DISP_MMCC_SIZE       0x00040000UL
++#define SAGIT_DISP_MDSS_TOP_BASE   0x0c900000UL
++#define SAGIT_DISP_MDSS_TOP_SIZE   0x00001000UL
++#define SAGIT_DISP_MDP_BASE        0x0c901000UL
++#define SAGIT_DISP_MDP_SIZE        0x0008f000UL
++#define SAGIT_DISP_DSI0_BASE       0x0c994000UL
++#define SAGIT_DISP_DSI0_SIZE       0x00000400UL
++
++#define SAGIT_DISP_FB_PA           0x9d400000UL
++#define SAGIT_DISP_FB_WIDTH        1080U
++#define SAGIT_DISP_FB_HEIGHT       1920U
++#define SAGIT_DISP_FB_ROWBYTES     4320U
++#define SAGIT_DISP_FB_SIZE         0x007e9000UL
++
++#define SAGIT_MMCC_MDSS_GDSC       0x2304U
++#define SAGIT_MMCC_MDP_CBCR        0x2308U
++#define SAGIT_MMCC_AHB_CBCR        0x2310U
++#define SAGIT_MMCC_AXI_CBCR        0x231cU
++#define SAGIT_MMCC_VSYNC_CBCR      0x2328U
++#define SAGIT_MMCC_DSI0_PCLK_CBCR  0x2314U
++#define SAGIT_MMCC_DSI0_BYTE_CBCR  0x233cU
++#define SAGIT_MMCC_DSI0_ESC_CBCR   0x2344U
++#define SAGIT_MMCC_DSI0_INTF_CBCR  0x2374U
++
++#define SAGIT_MDP_HW_VER           0x0000U
++#define SAGIT_MDP_TOP              0x0004U
++#define SAGIT_MDP_INTR_EN          0x0010U
++#define SAGIT_MDP_INTR_STATUS      0x0014U
++
++#define SAGIT_MDP_CTL0_LAYER0      0x1000U
++#define SAGIT_MDP_CTL0_TOP         0x1014U
++#define SAGIT_MDP_CTL0_FLUSH       0x1018U
++#define SAGIT_MDP_CTL0_START       0x101cU
++
++#define SAGIT_MDP_SSPP_VIG0        0x4000U
++#define SAGIT_MDP_SSPP_DMA0        0x24000U
++#define SAGIT_SSPP_SRC_SIZE        0x00U
++#define SAGIT_SSPP_OUT_SIZE        0x0cU
++#define SAGIT_SSPP_SRC0_ADDR       0x14U
++#define SAGIT_SSPP_YSTRIDE0        0x24U
++#define SAGIT_SSPP_FORMAT          0x30U
++#define SAGIT_SSPP_UNPACK          0x34U
++#define SAGIT_SSPP_OP_MODE         0x38U
++
++#define SAGIT_MDP_PP_BASE(pp)      (0x70000U + 0x800U * (uint32_t)(pp))
++#define SAGIT_PP_TEAR_CHECK_EN     0x00U
++#define SAGIT_PP_SYNC_CFG_VSYNC    0x04U
++#define SAGIT_PP_VSYNC_INIT_VAL    0x08U
++#define SAGIT_PP_START_POS         0x0cU
++#define SAGIT_PP_VSYNC_HEIGHT      0x10U
++#define SAGIT_PP_SYNC_THRESH       0x18U
++#define SAGIT_PP_WR_PTR_IRQ        0x1cU
++#define SAGIT_PP_RD_PTR_IRQ        0x20U
++#define SAGIT_PP_LINE_COUNT        0x2cU
++#define SAGIT_PP_AUTOREFRESH_CFG   0x30U
++
++#define SAGIT_DSI_CTRL             0x04U
++#define SAGIT_DSI_STATUS           0x08U
++
++#define SAGIT_DISP_BGRA_FORMAT     0x000236ffU
++#define SAGIT_DISP_BGRA_UNPACK     0x03020001U
++
++enum sagit_disp_region {
++	SAGIT_DISP_REGION_MMCC     = 0,
++	SAGIT_DISP_REGION_MDSS_TOP = 1,
++	SAGIT_DISP_REGION_MDP      = 2,
++	SAGIT_DISP_REGION_DSI0     = 3,
++};
++
++enum sagit_disp_pipe {
++	SAGIT_DISP_PIPE_NONE = 0,
++	SAGIT_DISP_PIPE_VIG0 = 1,
++	SAGIT_DISP_PIPE_DMA0 = 2,
++};
++
++enum sagit_disp_regime {
++	SAGIT_DISP_REGIME_UNKNOWN = 0,
++	SAGIT_DISP_REGIME_A_AUTO  = 1,
++	SAGIT_DISP_REGIME_B_CMD   = 2,
++};
++
++struct sagit_disp_ops {
++	void *ctx;
++	uint32_t (*reg_read)(void *ctx, unsigned region, uint32_t offset);
++	void (*reg_write)(void *ctx, unsigned region, uint32_t offset, uint32_t value);
++	void (*delay_us)(void *ctx, unsigned us);
++	uint8_t *(*map_fb)(void *ctx, uint64_t pa, size_t size);
++	void (*fb_barrier)(void *ctx);
++	void (*log)(void *ctx, const char *line);
++};
++
++struct sagit_disp_report {
++	bool clocks_ok;
++	bool dsi_cmd_ok;
++	bool ctl_cmd_ok;
++	bool fb_pipe_ok;
++	enum sagit_disp_pipe active_pipe;
++	unsigned active_pp;
++	enum sagit_disp_regime regime;
++	uint32_t autorefresh_cfg;
++	bool corner_drawn;
++	bool flush_issued;
++	bool flush_completed;
++	bool autorefresh_stopped;
++	bool autorefresh_restored;
++	bool tearcheck_updated;
++};
++#endif /* !SAGIT_DISP_HOST_TEST */
++
++enum {
++	DISP_PP_COUNT           = 4U,
++	DISP_CTL_CMD_MODE_BIT   = DISP_BIT(17),
++	DISP_CTL_FLUSH_VIG0     = DISP_BIT(0),
++	DISP_CTL_FLUSH_DMA0     = DISP_BIT(11),
++	DISP_CTL_FLUSH_CTL      = DISP_BIT(17),
++	DISP_PP_VSYNC_CNT_EN    = DISP_BIT(19),
++	DISP_PP_EXT_TE_EN       = DISP_BIT(20),
++	DISP_PP_AUTOREFRESH_EN  = DISP_BIT(31),
++	DISP_DSI_EN             = DISP_BIT(0),
++	DISP_DSI_VIDEO_MODE     = DISP_BIT(1),
++	DISP_DSI_CMD_MODE       = DISP_BIT(2),
++
++	DISP_CORNER_X           = 1000U,
++	DISP_CORNER_Y           = 16U,
++	DISP_CORNER_W           = 64U,
++	DISP_CORNER_H           = 16U,
++	DISP_COLOR_REGIME_A     = 0xff00ff80U, /* spring green (BGRA) */
++	DISP_COLOR_REGIME_B     = 0xff00ffffU, /* cyan/yellow check (BGRA) */
++
++	DISP_DRAIN_TIMEOUT_US   = 100000U,
++	DISP_RESTORE_TIMEOUT_US = 30000U,
++	DISP_FLUSH_TIMEOUT_US   = 100000U,
++	DISP_POLL_STEP_US       = 250U,
++};
++
++_Static_assert(SAGIT_DISP_FB_WIDTH * 4U == SAGIT_DISP_FB_ROWBYTES,
++    "Mi 6 framebuffer rowbytes must match 1080 * 4");
++_Static_assert((uint64_t)SAGIT_DISP_FB_ROWBYTES * SAGIT_DISP_FB_HEIGHT == SAGIT_DISP_FB_SIZE,
++    "Mi 6 framebuffer size must match 4320 * 1920");
++_Static_assert(DISP_CORNER_X + DISP_CORNER_W <= SAGIT_DISP_FB_WIDTH &&
++    DISP_CORNER_Y + DISP_CORNER_H <= SAGIT_DISP_FB_HEIGHT,
++    "Corner status indicator must stay inside 1080x1920");
++_Static_assert(SAGIT_MDP_PP_BASE(DISP_PP_COUNT - 1U) + SAGIT_PP_AUTOREFRESH_CFG + 4U <=
++    SAGIT_DISP_MDP_SIZE, "PP registers must fit inside MDP mapping");
++_Static_assert(SAGIT_DSI_STATUS + 4U <= SAGIT_DISP_DSI0_SIZE,
++    "DSI0 status register must fit inside DSI0 mapping");
++
++static const struct {
++	const char *name;
++	uint32_t off;
++	bool required;
++} k_disp_mmcc_clocks[] = {
++	{ "mdp",        SAGIT_MMCC_MDP_CBCR,       true },
++	{ "ahb",        SAGIT_MMCC_AHB_CBCR,       true },
++	{ "axi",        SAGIT_MMCC_AXI_CBCR,       true },
++	{ "vsync",      SAGIT_MMCC_VSYNC_CBCR,     true },
++	{ "dsi0_pclk",  SAGIT_MMCC_DSI0_PCLK_CBCR, true },
++	{ "dsi0_byte",  SAGIT_MMCC_DSI0_BYTE_CBCR, true },
++	{ "dsi0_esc",   SAGIT_MMCC_DSI0_ESC_CBCR,  true },
++	{ "dsi0_intf",  SAGIT_MMCC_DSI0_INTF_CBCR, true },
++	{ "dsi1_pclk",  0x2318U,                   false },
++	{ "dsi1_byte",  0x2340U,                   false },
++	{ "dsi1_esc",   0x2348U,                   false },
++	{ "dsi1_intf",  0x2378U,                   false },
++};
++
++#define DISP_LOG_LINE(ops, fmt, ...)                                      \
++	do {                                                              \
++		char _disp_log_buf[224];                                  \
++		(void)snprintf(_disp_log_buf, sizeof(_disp_log_buf),      \
++		    fmt, ##__VA_ARGS__);                                  \
++		(ops)->log((ops)->ctx, _disp_log_buf);                    \
++	} while (0)
++
++static inline uint32_t
++disp_rd(const struct sagit_disp_ops *ops, unsigned region, uint32_t off)
++{
++	return ops->reg_read(ops->ctx, region, off);
++}
++
++static inline void
++disp_wr(const struct sagit_disp_ops *ops, unsigned region, uint32_t off, uint32_t val)
++{
++	ops->reg_write(ops->ctx, region, off, val);
++}
++
++static bool
++disp_wait_idle_line(const struct sagit_disp_ops *ops, uint32_t pp_base,
++    bool check_autorefresh_zero, bool check_ctl_idle, unsigned timeout_us)
++{
++	unsigned elapsed = 0U;
++	for (;;) {
++		bool ar_ok = !check_autorefresh_zero ||
++		    disp_rd(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_AUTOREFRESH_CFG) == 0U;
++		bool ctl_ok = !check_ctl_idle ||
++		    (disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_START) & DISP_BIT(0)) == 0U;
++		uint32_t line = disp_rd(ops, SAGIT_DISP_REGION_MDP,
++		    pp_base + SAGIT_PP_LINE_COUNT) & 0xffffU;
++		bool line_ok = (line == 0U || line >= SAGIT_DISP_FB_HEIGHT);
++		if (ar_ok && ctl_ok && line_ok) {
++			return true;
++		}
++		if (elapsed >= timeout_us) {
++			return false;
++		}
++		unsigned step = timeout_us - elapsed;
++		if (step > DISP_POLL_STEP_US) {
++			step = DISP_POLL_STEP_US;
++		}
++		ops->delay_us(ops->ctx, step);
++		elapsed += step;
++	}
++}
++
++static bool
++disp_wait_ctl_idle(const struct sagit_disp_ops *ops, unsigned timeout_us)
++{
++	unsigned elapsed = 0U;
++	for (;;) {
++		if ((disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_START) &
++		    DISP_BIT(0)) == 0U) {
++			return true;
++		}
++		if (elapsed >= timeout_us) {
++			return false;
++		}
++		unsigned step = timeout_us - elapsed;
++		if (step > DISP_POLL_STEP_US) {
++			step = DISP_POLL_STEP_US;
++		}
++		ops->delay_us(ops->ctx, step);
++		elapsed += step;
++	}
++}
++
++static bool
++disp_wait_flush_clear(const struct sagit_disp_ops *ops, uint32_t mask,
++    unsigned timeout_us)
++{
++	unsigned elapsed = 0U;
++	for (;;) {
++		if ((disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_FLUSH) & mask) == 0U) {
++			return true;
++		}
++		if (elapsed >= timeout_us) {
++			return false;
++		}
++		unsigned step = timeout_us - elapsed;
++		if (step > DISP_POLL_STEP_US) {
++			step = DISP_POLL_STEP_US;
++		}
++		ops->delay_us(ops->ctx, step);
++		elapsed += step;
++	}
++}
++
++#ifndef SAGIT_DISP_HOST_TEST
++static
++#endif
++bool
++sagit_disp_draw_corner(uint8_t *fb, size_t fb_bytes,
++    uint32_t width, uint32_t height, uint32_t rowbytes,
++    uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t bgra)
++{
++	if (fb == NULL || width == 0U || height == 0U || w == 0U || h == 0U) {
++		return false;
++	}
++	if ((rowbytes & 3U) != 0U || (uint64_t)width * 4ULL > rowbytes) {
++		return false;
++	}
++	if (x >= width || w > width - x || y >= height || h > height - y) {
++		return false;
++	}
++	uint64_t full_bytes = (uint64_t)height * rowbytes;
++	if (full_bytes > fb_bytes) {
++		return false;
++	}
++	uint64_t last_off = (uint64_t)(y + h - 1U) * rowbytes + (uint64_t)(x + w) * 4ULL;
++	if (last_off > fb_bytes) {
++		return false;
++	}
++
++	uint8_t b0 = (uint8_t)(bgra & 0xffU);
++	uint8_t b1 = (uint8_t)((bgra >> 8) & 0xffU);
++	uint8_t b2 = (uint8_t)((bgra >> 16) & 0xffU);
++	uint8_t b3 = (uint8_t)((bgra >> 24) & 0xffU);
++
++	for (uint32_t row = 0U; row < h; row++) {
++		uint8_t *dst = fb + (size_t)(y + row) * rowbytes + (size_t)x * 4U;
++		for (uint32_t col = 0U; col < w; col++) {
++			/* Outer 1-px dark border makes the indicator visible on bright or dark screens. */
++			bool border = (row == 0U || row + 1U == h || col == 0U || col + 1U == w);
++			dst[col * 4U + 0U] = border ? 0x00U : b0;
++			dst[col * 4U + 1U] = border ? 0x00U : b1;
++			dst[col * 4U + 2U] = border ? 0x00U : b2;
++			dst[col * 4U + 3U] = border ? 0xffU : b3;
++		}
++	}
++	return true;
++}
++
++static bool
++disp_probe_clocks(const struct sagit_disp_ops *ops)
++{
++	uint32_t gdsc = disp_rd(ops, SAGIT_DISP_REGION_MMCC, SAGIT_MMCC_MDSS_GDSC);
++	bool ok = (gdsc & DISP_BIT(31)) != 0U;
++	DISP_LOG_LINE(ops, "sagit_disp M0: MMCC MDSS_GDSC[0x2304]=%#x pwr_on=%u",
++	    gdsc, (unsigned)((gdsc & DISP_BIT(31)) != 0U));
++
++	for (size_t i = 0; i < sizeof(k_disp_mmcc_clocks) / sizeof(k_disp_mmcc_clocks[0]); i++) {
++		uint32_t val = disp_rd(ops, SAGIT_DISP_REGION_MMCC, k_disp_mmcc_clocks[i].off);
++		DISP_LOG_LINE(ops, "sagit_disp M0: MMCC %s[%#x]=%#x en=%u clk_off=%u",
++		    k_disp_mmcc_clocks[i].name, k_disp_mmcc_clocks[i].off, val,
++		    (unsigned)((val & DISP_BIT(0)) != 0U),
++		    (unsigned)((val & DISP_BIT(31)) != 0U));
++		/* Gate required clocks on enable bit 0; HW-gated AHB may report CLK_OFF=1. */
++		if (k_disp_mmcc_clocks[i].required && (val & DISP_BIT(0)) == 0U) {
++			ok = false;
++		}
++	}
++	return ok;
++}
++
++static bool
++disp_probe_pipe(const struct sagit_disp_ops *ops, const char *name, uint32_t base)
++{
++	uint32_t src_sz = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_SRC_SIZE);
++	uint32_t out_sz = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_OUT_SIZE);
++	uint32_t addr = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_SRC0_ADDR);
++	uint32_t stride = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_YSTRIDE0);
++	uint32_t fmt = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_FORMAT);
++	uint32_t unpack = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_UNPACK);
++	uint32_t op_mode = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_SSPP_OP_MODE);
++
++	uint32_t src_w = src_sz & 0xffffU;
++	uint32_t src_h = src_sz >> 16;
++	uint32_t ystride = stride & 0xffffU;
++	DISP_LOG_LINE(ops,
++	    "sagit_disp M0: %s[+%#x] addr=%#x src=%ux%u out=%#x stride=%u fmt=%#x unpack=%#x op=%#x",
++	    name, base, addr, src_w, src_h, out_sz, ystride, fmt, unpack, op_mode);
++
++	return addr == (uint32_t)SAGIT_DISP_FB_PA &&
++	       src_w == SAGIT_DISP_FB_WIDTH &&
++	       src_h == SAGIT_DISP_FB_HEIGHT &&
++	       ystride == SAGIT_DISP_FB_ROWBYTES &&
++	       (fmt & ~0x100U) == SAGIT_DISP_BGRA_FORMAT &&
++	       unpack == SAGIT_DISP_BGRA_UNPACK;
++}
++
++static bool
++disp_do_cmd_flush(const struct sagit_disp_ops *ops, int mode,
++    struct sagit_disp_report *rep)
++{
++	uint32_t pp_base = SAGIT_MDP_PP_BASE(rep->active_pp);
++	uint32_t sync = disp_rd(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_SYNC_CFG_VSYNC);
++	uint32_t te_en = disp_rd(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_TEAR_CHECK_EN);
++	uint32_t autorefresh = disp_rd(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_AUTOREFRESH_CFG);
++	uint32_t threshold = disp_rd(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_SYNC_THRESH) & 0xffffU;
++	uint32_t vsync_init = disp_rd(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_VSYNC_INIT_VAL) & 0xffffU;
++	uint32_t start_pos = SAGIT_DISP_FB_HEIGHT + threshold + 1U;
++	bool was_auto = (autorefresh & DISP_PP_AUTOREFRESH_EN) != 0U;
++
++	if (was_auto && mode < 3) {
++		DISP_LOG_LINE(ops, "sagit_disp: Regime A (PP%u autorefresh=%#x) active; skipping CTL0_START",
++		    rep->active_pp, autorefresh);
++		return true;
++	}
++
++	if ((sync & DISP_PP_VSYNC_CNT_EN) == 0U || te_en > 1U) {
++		DISP_LOG_LINE(ops, "sagit_disp: unsafe PP%u TearCheck state sync=%#x te_en=%#x; aborting flush",
++		    rep->active_pp, sync, te_en);
++		return false;
++	}
++	if (was_auto || te_en == 0U) {
++		if (vsync_init <= start_pos) {
++			DISP_LOG_LINE(ops,
++			    "sagit_disp: PP%u vsync_init=%u <= start_pos=%u (thresh=%u); aborting adoption",
++			    rep->active_pp, vsync_init, start_pos, threshold);
++			return false;
++		}
++	}
++
++	bool stopped_auto = false;
++	if (was_auto) {
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_SYNC_CFG_VSYNC,
++		    sync & ~DISP_PP_EXT_TE_EN);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_AUTOREFRESH_CFG, 0U);
++		bool drained = disp_wait_idle_line(ops, pp_base, true, true, DISP_DRAIN_TIMEOUT_US);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_SYNC_CFG_VSYNC, sync);
++		if (!drained) {
++			DISP_LOG_LINE(ops, "sagit_disp: PP%u drain timed out; restoring autorefresh=%#x",
++			    rep->active_pp, autorefresh);
++			disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_AUTOREFRESH_CFG, autorefresh);
++			return false;
++		}
++		stopped_auto = true;
++		rep->autorefresh_stopped = true;
++	}
++
++	if (stopped_auto || te_en == 0U) {
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_TEAR_CHECK_EN, 0U);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_VSYNC_HEIGHT, SAGIT_DISP_FB_HEIGHT);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_RD_PTR_IRQ, SAGIT_DISP_FB_HEIGHT + 1U);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_WR_PTR_IRQ, SAGIT_DISP_FB_HEIGHT);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_START_POS, start_pos);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_TEAR_CHECK_EN, 1U);
++		rep->tearcheck_updated = true;
++	}
++
++	uint32_t pipe_flush = (rep->active_pipe == SAGIT_DISP_PIPE_VIG0) ?
++	    DISP_CTL_FLUSH_VIG0 : DISP_CTL_FLUSH_DMA0;
++	bool ok = false;
++	if (!disp_wait_ctl_idle(ops, DISP_FLUSH_TIMEOUT_US)) {
++		DISP_LOG_LINE(ops, "sagit_disp: CTL0_START busy timeout before flush");
++	} else if (!disp_wait_flush_clear(ops, pipe_flush, DISP_FLUSH_TIMEOUT_US / 2U)) {
++		DISP_LOG_LINE(ops, "sagit_disp: CTL0_FLUSH bit %#x stayed busy", pipe_flush);
++	} else {
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_FLUSH,
++		    pipe_flush | DISP_CTL_FLUSH_CTL);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_START, DISP_BIT(0));
++		rep->flush_issued = true;
++		ok = disp_wait_ctl_idle(ops, DISP_FLUSH_TIMEOUT_US);
++		rep->flush_completed = ok;
++		uint32_t intr = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_INTR_STATUS);
++		DISP_LOG_LINE(ops,
++		    "sagit_disp: CTL0_START flush ok=%u PP%u intr=%#x pp_done=%u rd_ptr=%u",
++		    (unsigned)ok, rep->active_pp, intr,
++		    (unsigned)((intr >> (8U + rep->active_pp)) & 1U),
++		    (unsigned)((intr >> (12U + rep->active_pp)) & 1U));
++	}
++
++	if (stopped_auto) {
++		(void)disp_wait_idle_line(ops, pp_base, false, true, DISP_RESTORE_TIMEOUT_US);
++		disp_wr(ops, SAGIT_DISP_REGION_MDP, pp_base + SAGIT_PP_AUTOREFRESH_CFG, autorefresh);
++		rep->autorefresh_restored = true;
++	}
++	return ok;
++}
++
++#ifndef SAGIT_DISP_HOST_TEST
++static
++#endif
++bool
++sagit_disp_run_probe(const struct sagit_disp_ops *ops, int mode,
++    struct sagit_disp_report *out)
++{
++	struct sagit_disp_report rep = { 0 };
++	if (ops == NULL || mode <= 0) {
++		if (out != NULL) {
++			*out = rep;
++		}
++		return false;
++	}
++
++	rep.clocks_ok = disp_probe_clocks(ops);
++	if (!rep.clocks_ok) {
++		DISP_LOG_LINE(ops, "sagit_disp: required MMCC display clock/GDSC off; stopping read-only");
++		if (out != NULL) {
++			*out = rep;
++		}
++		return false;
++	}
++
++	uint32_t mdss_ver = disp_rd(ops, SAGIT_DISP_REGION_MDSS_TOP, 0x0000U);
++	uint32_t mdp_ver = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_HW_VER);
++	uint32_t mdp_top = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_TOP);
++	uint32_t intr_en = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_INTR_EN);
++	uint32_t intr_st = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_INTR_STATUS);
++	DISP_LOG_LINE(ops, "sagit_disp M0: MDSS_VER=%#x MDP_VER=%#x TOP=%#x INTR_EN=%#x INTR_ST=%#x",
++	    mdss_ver, mdp_ver, mdp_top, intr_en, intr_st);
++
++	uint32_t ctl_l0 = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_LAYER0);
++	uint32_t ctl_top = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_TOP);
++	uint32_t ctl_flush = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_FLUSH);
++	uint32_t ctl_start = disp_rd(ops, SAGIT_DISP_REGION_MDP, SAGIT_MDP_CTL0_START);
++	unsigned intf = (ctl_top >> 4) & 7U;
++	rep.ctl_cmd_ok = (ctl_top & DISP_CTL_CMD_MODE_BIT) != 0U;
++	DISP_LOG_LINE(ops,
++	    "sagit_disp M0: CTL0 L0=%#x TOP=%#x (cmd=%u intf=%u) FLUSH=%#x START=%#x",
++	    ctl_l0, ctl_top, (unsigned)rep.ctl_cmd_ok, intf, ctl_flush, ctl_start);
++
++	bool vig0_ok = disp_probe_pipe(ops, "VIG0", SAGIT_MDP_SSPP_VIG0);
++	bool dma0_ok = disp_probe_pipe(ops, "DMA0", SAGIT_MDP_SSPP_DMA0);
++	if (vig0_ok) {
++		rep.active_pipe = SAGIT_DISP_PIPE_VIG0;
++		rep.fb_pipe_ok = true;
++	} else if (dma0_ok) {
++		rep.active_pipe = SAGIT_DISP_PIPE_DMA0;
++		rep.fb_pipe_ok = true;
++	}
++
++	uint32_t dsi_ctrl = disp_rd(ops, SAGIT_DISP_REGION_DSI0, SAGIT_DSI_CTRL);
++	uint32_t dsi_st = disp_rd(ops, SAGIT_DISP_REGION_DSI0, SAGIT_DSI_STATUS);
++	rep.dsi_cmd_ok = (dsi_ctrl & DISP_DSI_EN) != 0U &&
++	    (dsi_ctrl & DISP_DSI_VIDEO_MODE) == 0U &&
++	    (dsi_ctrl & DISP_DSI_CMD_MODE) != 0U;
++	DISP_LOG_LINE(ops, "sagit_disp M0: DSI0 CTRL=%#x (en=%u vid=%u cmd=%u) STATUS=%#x",
++	    dsi_ctrl, (unsigned)((dsi_ctrl & DISP_DSI_EN) != 0U),
++	    (unsigned)((dsi_ctrl & DISP_DSI_VIDEO_MODE) != 0U),
++	    (unsigned)((dsi_ctrl & DISP_DSI_CMD_MODE) != 0U), dsi_st);
++
++	bool found_auto_pp = false;
++	bool found_te_pp = false;
++	for (unsigned pp = 0U; pp < DISP_PP_COUNT; pp++) {
++		uint32_t base = SAGIT_MDP_PP_BASE(pp);
++		uint32_t te_en = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_TEAR_CHECK_EN);
++		uint32_t sync = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_SYNC_CFG_VSYNC);
++		uint32_t init = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_VSYNC_INIT_VAL);
++		uint32_t spos = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_START_POS);
++		uint32_t thresh = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_SYNC_THRESH);
++		uint32_t line = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_LINE_COUNT);
++		uint32_t ar = disp_rd(ops, SAGIT_DISP_REGION_MDP, base + SAGIT_PP_AUTOREFRESH_CFG);
++		DISP_LOG_LINE(ops,
++		    "sagit_disp M0: PP%u te=%u sync=%#x init=%#x spos=%#x thresh=%#x line=%u ar=%#x",
++		    pp, te_en, sync, init, spos, thresh, line & 0xffffU, ar);
++		if (!found_auto_pp && (ar & DISP_PP_AUTOREFRESH_EN) != 0U) {
++			found_auto_pp = true;
++			rep.active_pp = pp;
++			rep.autorefresh_cfg = ar;
++		} else if (!found_auto_pp && !found_te_pp &&
++		    te_en == 1U && (sync & DISP_PP_VSYNC_CNT_EN) != 0U) {
++			found_te_pp = true;
++			rep.active_pp = pp;
++			rep.autorefresh_cfg = ar;
++		}
++	}
++
++	if (found_auto_pp) {
++		rep.regime = SAGIT_DISP_REGIME_A_AUTO;
++		DISP_LOG_LINE(ops,
++		    "sagit_disp M0: verdict=RegimeA PP%u AUTOREFRESH=%#x fb_pipe=%u",
++		    rep.active_pp, rep.autorefresh_cfg, (unsigned)rep.active_pipe);
++	} else {
++		rep.regime = SAGIT_DISP_REGIME_B_CMD;
++		DISP_LOG_LINE(ops,
++		    "sagit_disp M0: verdict=RegimeB PP%u manual CTL0_START needed fb_pipe=%u",
++		    rep.active_pp, (unsigned)rep.active_pipe);
++	}
++
++	bool ok = true;
++	if (mode >= 2) {
++		if (!rep.ctl_cmd_ok || !rep.dsi_cmd_ok || !rep.fb_pipe_ok) {
++			DISP_LOG_LINE(ops,
++			    "sagit_disp: refusing mode=%d draw/flush (ctl_cmd=%u dsi_cmd=%u fb_pipe=%u)",
++			    mode, (unsigned)rep.ctl_cmd_ok, (unsigned)rep.dsi_cmd_ok,
++			    (unsigned)rep.fb_pipe_ok);
++			ok = false;
++		} else if (ops->map_fb == NULL) {
++			DISP_LOG_LINE(ops, "sagit_disp: framebuffer mapper unavailable");
++			ok = false;
++		} else {
++			uint8_t *fb = ops->map_fb(ops->ctx, SAGIT_DISP_FB_PA, SAGIT_DISP_FB_SIZE);
++			uint32_t color = (rep.regime == SAGIT_DISP_REGIME_A_AUTO) ?
++			    DISP_COLOR_REGIME_A : DISP_COLOR_REGIME_B;
++			if (!sagit_disp_draw_corner(fb, SAGIT_DISP_FB_SIZE,
++			    SAGIT_DISP_FB_WIDTH, SAGIT_DISP_FB_HEIGHT, SAGIT_DISP_FB_ROWBYTES,
++			    DISP_CORNER_X, DISP_CORNER_Y, DISP_CORNER_W, DISP_CORNER_H, color)) {
++				DISP_LOG_LINE(ops, "sagit_disp: corner draw failed or FB unmapped");
++				ok = false;
++			} else {
++				ops->fb_barrier(ops->ctx);
++				rep.corner_drawn = true;
++				DISP_LOG_LINE(ops, "sagit_disp: drew %ux%u corner bar at (%u,%u) color=%#x",
++				    DISP_CORNER_W, DISP_CORNER_H, DISP_CORNER_X, DISP_CORNER_Y, color);
++				ok = disp_do_cmd_flush(ops, mode, &rep);
++			}
++		}
++	}
++
++	if (out != NULL) {
++		*out = rep;
++	}
++	return ok;
++}
++
++#ifndef SAGIT_DISP_HOST_TEST
++
++struct sagit_disp_xnu_ctx {
++	volatile uint32_t *regions[4];
++	uint8_t *fb_va;
++};
++
++static uint32_t
++xnu_disp_reg_read(void *opaque, unsigned region, uint32_t offset)
++{
++	struct sagit_disp_xnu_ctx *d = opaque;
++	return d->regions[region][offset / sizeof(uint32_t)];
++}
++
++static void
++xnu_disp_reg_write(void *opaque, unsigned region, uint32_t offset, uint32_t value)
++{
++	struct sagit_disp_xnu_ctx *d = opaque;
++	d->regions[region][offset / sizeof(uint32_t)] = value;
++	__asm__ volatile("dsb sy" ::: "memory");
++}
++
++static void
++xnu_disp_delay_us(void *opaque, unsigned us)
++{
++	(void)opaque;
++	if (us > 1000000U) {
++		us = 1000000U;
++	}
++	delay((int)us);
++}
++
++static uint8_t *
++xnu_disp_map_fb(void *opaque, uint64_t pa, size_t size)
++{
++	struct sagit_disp_xnu_ctx *d = opaque;
++	if (d->fb_va == NULL) {
++		d->fb_va = (uint8_t *)ml_io_map_unmappable((vm_offset_t)pa,
++		    (vm_size_t)size, VM_WIMG_WCOMB);
++	}
++	return d->fb_va;
++}
++
++static void
++xnu_disp_fb_barrier(void *opaque)
++{
++	(void)opaque;
++	__asm__ volatile("dsb sy" ::: "memory");
++}
++
++static void
++xnu_disp_log(void *opaque, const char *line)
++{
++	(void)opaque;
++	printf("%s\n", line);
++}
++
++/* A single bounded readback of the existing GOP mapping, independent of USB.
++ * Each line fits in a single ramoops record. Keep the original BGRA byte order. */
++extern void sagit_ramoops_puts_raw(const char *s);
++
++static void
++sagit_fb_sample_rows(const volatile uint32_t *pixels, const char *kind,
++    uint32_t left, uint32_t top, uint32_t width, uint32_t height, uint32_t step)
++{
++	static const char hex[] = "0123456789abcdef";
++	char row[896];
++
++	if (width == 0 || width > 108U || height == 0 || step == 0 ||
++	    left >= SAGIT_DISP_FB_WIDTH || top >= SAGIT_DISP_FB_HEIGHT ||
++	    (width - 1U) > (SAGIT_DISP_FB_WIDTH - 1U - left) / step ||
++	    (height - 1U) > (SAGIT_DISP_FB_HEIGHT - 1U - top) / step) {
++		return;
++	}
++	for (uint32_t y = 0; y < height; ++y) {
++		int prefix = snprintf(row, sizeof(row), "\nSAGITFB1 %s %u ", kind, (unsigned)y);
++		if (prefix < 0 || (size_t)prefix + width * 8U + 2U > sizeof(row)) {
++			return;
++		}
++		const volatile uint32_t *src = pixels +
++		    (top + y * step) * (SAGIT_DISP_FB_ROWBYTES / 4U) + left;
++		char *out = row + prefix;
++		for (uint32_t x = 0; x < width; ++x) {
++			uint32_t pixel = src[x * step];
++			for (unsigned byte = 0; byte < 4; ++byte) {
++				*out++ = hex[(pixel >> 4) & 15U];
++				*out++ = hex[pixel & 15U];
++				pixel >>= 8;
++			}
++		}
++		*out++ = '\n';
++		*out = '\0';
++		sagit_ramoops_puts_raw(row);
++	}
++}
++
++void
++sagit_disp_probe_start(void)
++{
++	static bool attempted;
++	int mode = 0;
++
++	if (!PE_parse_boot_argn("sagit_disp_probe", &mode, sizeof(mode)) || mode <= 0) {
++		return;
++	}
++	if (mode > 3) {
++		printf("sagit_disp: unsupported sagit_disp_probe=%d (use 1, 2, or 3)\n", mode);
++		return;
++	}
++	if (attempted) {
++		return;
++	}
++	attempted = true;
++
++	/* Never map MMSS SMMU (0x0cd00000) or SPMI backlight registers. */
++	struct sagit_disp_xnu_ctx d = {
++		.regions = {
++			[SAGIT_DISP_REGION_MMCC] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_DISP_MMCC_BASE, SAGIT_DISP_MMCC_SIZE, VM_WIMG_IO),
++			[SAGIT_DISP_REGION_MDSS_TOP] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_DISP_MDSS_TOP_BASE, SAGIT_DISP_MDSS_TOP_SIZE, VM_WIMG_IO),
++			[SAGIT_DISP_REGION_MDP] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_DISP_MDP_BASE, SAGIT_DISP_MDP_SIZE, VM_WIMG_IO),
++			[SAGIT_DISP_REGION_DSI0] = (volatile uint32_t *)ml_io_map_unmappable(
++			    SAGIT_DISP_DSI0_BASE, SAGIT_DISP_DSI0_SIZE, VM_WIMG_IO),
++		},
++	};
++	if (d.regions[SAGIT_DISP_REGION_MMCC] == NULL ||
++	    d.regions[SAGIT_DISP_REGION_MDSS_TOP] == NULL ||
++	    d.regions[SAGIT_DISP_REGION_MDP] == NULL ||
++	    d.regions[SAGIT_DISP_REGION_DSI0] == NULL) {
++		printf("sagit_disp: MMIO mapping failed (mmcc=%u top=%u mdp=%u dsi0=%u)\n",
++		    d.regions[SAGIT_DISP_REGION_MMCC] != NULL,
++		    d.regions[SAGIT_DISP_REGION_MDSS_TOP] != NULL,
++		    d.regions[SAGIT_DISP_REGION_MDP] != NULL,
++		    d.regions[SAGIT_DISP_REGION_DSI0] != NULL);
++		return;
++	}
++
++	const struct sagit_disp_ops ops = {
++		.ctx = &d,
++		.reg_read = xnu_disp_reg_read,
++		.reg_write = xnu_disp_reg_write,
++		.delay_us = xnu_disp_delay_us,
++		.map_fb = xnu_disp_map_fb,
++		.fb_barrier = xnu_disp_fb_barrier,
++		.log = xnu_disp_log,
++	};
++	struct sagit_disp_report report;
++	int sample = 0;
++	if (sagit_disp_run_probe(&ops, mode, &report) &&
++	    mode == 2 && report.regime == SAGIT_DISP_REGIME_A_AUTO &&
++	    report.corner_drawn && report.fb_pipe_ok && d.fb_va != NULL &&
++	    PE_parse_boot_argn("sagit_fb_sample", &sample, sizeof(sample)) && sample == 1) {
++		const volatile uint32_t *pixels = (const volatile uint32_t *)(const void *)d.fb_va;
++		sagit_fb_sample_rows(pixels, "before", DISP_CORNER_X, DISP_CORNER_Y,
++		    DISP_CORNER_W, DISP_CORNER_H, 1U);
++		sagit_fb_sample_rows(pixels, "grid", 0U, 0U, 108U, 192U, 10U);
++		sagit_fb_sample_rows(pixels, "after", DISP_CORNER_X, DISP_CORNER_Y,
++		    DISP_CORNER_W, DISP_CORNER_H, 1U);
++	}
++}
++
++#endif /* !SAGIT_DISP_HOST_TEST */
++
++#endif /* SAGIT_DISP_BUILD_CORE */
+diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
+--- a/osfmk/conf/files.arm64
++++ b/osfmk/conf/files.arm64
+@@ -42,7 +42,8 @@
+ osfmk/arm64/arm_vm_init.c	optional config_pmap_ppl
+ osfmk/arm64/arm64_hypercall.c	standard
+ osfmk/arm64/sagit_dwc3_console.c	standard
+ osfmk/arm64/sagit_ufs_ro_probe.c	standard
+ osfmk/arm64/sagit_input_probe.c	standard
++osfmk/arm64/sagit_disp_probe.c	standard
+ osfmk/arm/io_map.c		standard
+ osfmk/arm64/loose_ends.c	standard
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -714,12 +714,14 @@
+ 	vm_commpage_init();
+ 	vm_commpage_text_init();
+ #if defined(ARM64_BOARD_CONFIG_BCM2837)
+ 	extern void sagit_dwc3_console_start(void);
+ 	sagit_dwc3_console_start();
+ 	extern void sagit_ufs_ro_probe_start(void);
+ 	sagit_ufs_ro_probe_start();
+ 	extern void sagit_input_probe_start(void);
+ 	sagit_input_probe_start();
++	extern void sagit_disp_probe_start(void);
++	sagit_disp_probe_start();
+ #endif
+ 
+ #if CONFIG_MACF

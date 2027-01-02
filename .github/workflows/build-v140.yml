@@ -53,6 +53,20 @@ jobs:
     steps:
       - name: Checkout build repo
         uses: actions/checkout@v4
+      - name: Checkout XNU base (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: apple-oss-distributions/xnu
+          path: xnu-base
+          ref: xnu-8796.141.3
+      - name: Run Python host gates
+        run: |
+          set -euo pipefail
+          python3 tools/test-audit-20h392-hid-abi.py
+          python3 tools/test-build-rootfs-hfs.py
+          python3 tools/test-prepare-ci-staging.py
+          python3 tools/test-sagit-hid-publication.py --xnu-root "$GITHUB_WORKSPACE/xnu-base"
+          bash -n build-v140.sh tools/build-rootfs-hfs.sh
       - name: Checkout UniXNU (pinned)
         uses: actions/checkout@v4
         with:
@@ -70,6 +84,23 @@ jobs:
         with:
           repository: xiahaor/unixnu-sagit
           path: unixnu-sagit-donor
+      - name: Stage and verify CI inputs
+        run: |
+          set -euo pipefail
+          STAGING_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/v140-staging.XXXXXX")"
+          trap 'rm -rf "$STAGING_DIR"' EXIT
+          python3 tools/prepare-ci-staging.py \
+            --dest "$STAGING_DIR" \
+            --force \
+            --build-repo "$GITHUB_WORKSPACE" \
+            --source "$GITHUB_WORKSPACE/unixnu-src" \
+            --device "$GITHUB_WORKSPACE/unixnu-sagit" \
+            --donor "$GITHUB_WORKSPACE/unixnu-sagit-donor"
+          python3 tools/prepare-ci-staging.py \
+            --dest "$STAGING_DIR" \
+            --verify-only
+          mkdir -p artifacts
+          cp "$STAGING_DIR/staging-manifest.json" artifacts/staging-manifest.json
       - name: Restore toolchain cache
         uses: actions/cache@v4
         with:
@@ -98,3 +129,4 @@ jobs:
             unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837.unstripped.noctf
             unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/kernel/**
             unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/build-*.log
+            artifacts/staging-manifest.json

@@ -1,0 +1,174 @@
+{
+  "adb_fastboot_executed": false,
+  "backup_manifest_path": "/Volumes/BACKUP_A/mi6-backup/20270101/backup-manifest.json",
+  "backups": [
+    {
+      "bytes": 65536,
+      "name": "sda-gpt-backup.img",
+      "sha256": "43563ec1b7df747b89f545ad69e2dcdc76828df4f2ad72c223ce0b21ca9494ef"
+    },
+    {
+      "bytes": 65536,
+      "name": "sda-gpt-primary.img",
+      "sha256": "15379a1ebc06f1115b977bdc71c561c5d10b9be6a7318281e4a6df46137caf15"
+    },
+    {
+      "bytes": 67108864,
+      "name": "sda14-persist.img",
+      "sha256": "b9f9450e540471466427304251a3b69d6c301ebe8aaabd3775cd37ad22515539"
+    },
+    {
+      "bytes": 67108864,
+      "name": "sda15-recovery.img",
+      "sha256": "76eb9e2fc2ad653015418f9f096716341d4d1550efffb8ecc8a6f0bb11707f7f"
+    },
+    {
+      "bytes": 4194304,
+      "name": "sda9-misc.img",
+      "sha256": "3edfd5ae8e89ecf3ca41ff3749bc43a7a62dafe7870906240e6bbf3f659664c5"
+    },
+    {
+      "bytes": 67108864,
+      "matches_baseline": true,
+      "name": "sde40-boot.img",
+      "sha256": "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0"
+    }
+  ],
+  "candidates": [
+    {
+      "armcpu_gic": false,
+      "device_tested": false,
+      "image_bytes": 15073280,
+      "image_path": "/Volumes/BACKUP_A/sagit-20h392/m7f-c1-960m-build/boot-sagit-m7f-c1-960m.pad64k.img",
+      "image_sha256": "c7ab99daef438ce1b4659909dbf2e3896cad99bae239950f3d4690c1dcd62d9a",
+      "label": "c1-960m",
+      "owned_memory_size": "0x3c000000",
+      "smp_cpus": 1,
+      "verify_image_passed": true
+    },
+    {
+      "armcpu_gic": true,
+      "device_tested": false,
+      "image_bytes": 15073280,
+      "image_path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp4-896m-hardened-build/boot-sagit-m7f-smp4-896m-hardened.pad64k.img",
+      "image_sha256": "66ae56f3cecc6e8412e67c30057e60eb6124d9b843263851cf091e6f06cb24eb",
+      "label": "smp4-896m-hardened",
+      "owned_memory_size": "0x38000000",
+      "smp_cpus": 4,
+      "verify_image_passed": true
+    },
+    {
+      "armcpu_gic": true,
+      "device_tested": false,
+      "image_bytes": 15073280,
+      "image_path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-896m-hardened-build/boot-sagit-m7f-smp8-896m-hardened.pad64k.img",
+      "image_sha256": "12eac1994368c5e3308bd924b011d0c6571be02ffc13766ee0e4367a4d54cc4a",
+      "label": "smp8-896m-hardened",
+      "owned_memory_size": "0x38000000",
+      "smp_cpus": 8,
+      "verify_image_passed": true
+    }
+  ],
+  "device_serial": "415f884",
+  "milestones": {
+    "wave2_static": {
+      "artifact_dir": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static",
+      "report_path": "reports/m7f-smp8-wave2-merge-20270101.json",
+      "report_sha256": "76831de0fdf54454535f6768abfa0ce082b0b4bf4f2921082c388468a2bc378d",
+      "status": "static-prelink-complete"
+    },
+    "wave3_qemu": {
+      "artifact_dir": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-wave3-display-20H392",
+      "report_path": "reports/m7f-wave3-qemu-runtime-20270101.json",
+      "report_sha256": "57ff4a12cc26dbe82dc329b4b7dd3d9e0a17e60ee2857eee708897fbefda0005",
+      "status": "qemu-tcg-reached-load-init-program"
+    },
+    "wave3_static": {
+      "artifact_dir": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave3-static",
+      "report_path": "reports/m7f-smp8-wave3-convergence-20270101.json",
+      "report_sha256": "5fd1cb0a4c3ac48ceb45ad1031d25d7f3a14170db3966ab8302e670457c7199c",
+      "status": "static-prelink-and-transport-envelope-complete"
+    }
+  },
+  "partition_writes_authorized": false,
+  "ready_for_ram_only_ladder": true,
+  "return_checklist": [
+    {
+      "hold_button": "Power",
+      "hold_seconds": [
+        10,
+        15
+      ],
+      "step": "hard-reboot"
+    },
+    {
+      "actions": [
+        {
+          "collect": "console-ramoops-0"
+        },
+        {
+          "baseline_sha256": "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0",
+          "verify_partition": "sde40"
+        }
+      ],
+      "step": "collect-and-check-baseline"
+    },
+    {
+      "battery_min_percent_inclusive": 20,
+      "step": "check-battery-and-temperature",
+      "temperature_max_celsius_exclusive": 45
+    },
+    {
+      "candidate": "c1-960m",
+      "command": [
+        "fastboot",
+        "-s",
+        "415f884",
+        "boot",
+        "/Volumes/BACKUP_A/sagit-20h392/m7f-c1-960m-build/boot-sagit-m7f-c1-960m.pad64k.img"
+      ],
+      "step": "ram-only-boot",
+      "verify_sde40_baseline": [
+        "before",
+        "after"
+      ]
+    },
+    {
+      "candidate": "smp4-896m-hardened",
+      "command": [
+        "fastboot",
+        "-s",
+        "415f884",
+        "boot",
+        "/Volumes/BACKUP_A/sagit-20h392/m7f-smp4-896m-hardened-build/boot-sagit-m7f-smp4-896m-hardened.pad64k.img"
+      ],
+      "step": "ram-only-boot",
+      "verify_sde40_baseline": [
+        "before",
+        "after"
+      ]
+    },
+    {
+      "candidate": "smp8-896m-hardened",
+      "command": [
+        "fastboot",
+        "-s",
+        "415f884",
+        "boot",
+        "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-896m-hardened-build/boot-sagit-m7f-smp8-896m-hardened.pad64k.img"
+      ],
+      "step": "ram-only-boot",
+      "verify_sde40_baseline": [
+        "before",
+        "after"
+      ]
+    },
+    {
+      "explicit_authorization_required": true,
+      "issue": 17,
+      "milestone": "M7g",
+      "step": "authorize-resize"
+    }
+  ],
+  "status": "offline-ready-awaiting-device-415f884"
+}

@@ -1,0 +1,57 @@
+{
+  "date": "2027-01-01",
+  "branch": "ag/m7f-smp-ram",
+  "mode": "offline_staged_ram_only",
+  "candidates": [
+    {
+      "label": "c1-960m",
+      "image_path": "/Volumes/BACKUP_A/sagit-20h392/m7f-c1-960m-build/boot-sagit-m7f-c1-960m.pad64k.img",
+      "image_bytes": 15073280,
+      "image_sha256": "c7ab99daef438ce1b4659909dbf2e3896cad99bae239950f3d4690c1dcd62d9a",
+      "verify_image_passed": true,
+      "smp_cpus": 1,
+      "armcpu_gic": false,
+      "owned_memory_size": "0x3c000000",
+      "boot_args": "-v -enable_kprintf_spam debug=0x14e sagit_wdt=31 rd=md0 armcpu-skip-gic=1 sagit_ufs_probe=1 sagit_input_probe=1 sagit_disp_probe=1 sagit_hid_publish=1 sagit_ufs_media=1",
+      "kernel_sha256": "410447996109c35aa4feed7cfe50e8e0e4ce5025e68719486cd90d5fbba78e24",
+      "payload_lzma_sha256": "200d1d6e1a99cc140d9071e85b9cab367c1a53cdd59a28b00e7c799dfaaf946b",
+      "source_commit": "c9431f6",
+      "device_tested": false
+    },
+    {
+      "label": "smp4-896m-hardened",
+      "image_path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp4-896m-hardened-build/boot-sagit-m7f-smp4-896m-hardened.pad64k.img",
+      "image_bytes": 15073280,
+      "image_sha256": "66ae56f3cecc6e8412e67c30057e60eb6124d9b843263851cf091e6f06cb24eb",
+      "verify_image_passed": true,
+      "smp_cpus": 4,
+      "armcpu_gic": true,
+      "owned_memory_size": "0x38000000",
+      "boot_args": "-v -enable_kprintf_spam debug=0x14e sagit_wdt=31 rd=md0 armcpu-timer-intid=19 smp=1 cpus=4 sagit_ufs_probe=1 sagit_input_probe=1 sagit_disp_probe=1 sagit_hid_publish=1 sagit_ufs_media=1",
+      "kernel_sha256": "c71efb67c8da07c36655b5f463bdcc08dbdd0c427501e61ee0206df95a50c5d7",
+      "payload_lzma_sha256": "d20517e5f783b6f38b77429c9be25b05367090237c2cc03c5cf69a020049e7dd",
+      "source_commit": "c9431f6",
+      "device_tested": false
+    },
+    {
+      "label": "smp8-896m-hardened",
+      "image_path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-896m-hardened-build/boot-sagit-m7f-smp8-896m-hardened.pad64k.img",
+      "image_bytes": 15073280,
+      "image_sha256": "12eac1994368c5e3308bd924b011d0c6571be02ffc13766ee0e4367a4d54cc4a",
+      "verify_image_passed": true,
+      "smp_cpus": 8,
+      "armcpu_gic": true,
+      "owned_memory_size": "0x38000000",
+      "boot_args": "-v -enable_kprintf_spam debug=0x14e sagit_wdt=31 rd=md0 armcpu-timer-intid=19 smp=1 cpus=8 sagit_ufs_probe=1 sagit_input_probe=1 sagit_disp_probe=1 sagit_hid_publish=1 sagit_ufs_media=1",
+      "kernel_sha256": "64c0243fa4b51979e5a60424465b22cd2677f0d25d6983c8f6ed41d65a763355",
+      "payload_lzma_sha256": "34e8a4b867fdbda58c2dbfa3e0ebf4027d6c1ac7f3497a365e0695d423f9ebc5",
+      "source_commit": "7267802",
+      "device_tested": false
+    }
+  ],
+  "notes": [
+    "Single-variable isolation after Wave 1 combined SMP4+960M timed out.",
+    "Run c1-960m first, then smp4-896m-hardened, then smp8-896m-hardened, strictly via tools/mi6_unattended.py --boot-ram with sde40 before/after check.",
+    "User phone currently offline; no adb/fastboot executed during staging."
+  ]
+}

@@ -1,0 +1,23 @@
+#ifndef SAGIT_HFS_TARGET_CONDITIONALS_H
+#define SAGIT_HFS_TARGET_CONDITIONALS_H
+
+/* HFS uses the kernel's iOS configuration even on a Linux build host. */
+#define TARGET_OS_MAC 1
+#define TARGET_OS_OSX 0
+#define TARGET_OS_IOS 1
+#define TARGET_OS_IPHONE 1
+#define TARGET_OS_EMBEDDED 1
+#define TARGET_OS_SIMULATOR 0
+#define TARGET_IPHONE_SIMULATOR 0
+#define TARGET_OS_MACCATALYST 0
+#define TARGET_OS_DRIVERKIT 0
+#define TARGET_OS_TV 0
+#define TARGET_OS_WATCH 0
+#define TARGET_OS_VISION 0
+#define TARGET_CPU_ARM 0
+#define TARGET_CPU_ARM64 1
+#define TARGET_RT_64_BIT 1
+#define TARGET_RT_LITTLE_ENDIAN 1
+#define TARGET_RT_BIG_ENDIAN 0
+
+#endif

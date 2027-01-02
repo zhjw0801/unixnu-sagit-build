@@ -1,0 +1,2210 @@
+diff --git a/osfmk/arm64/sagit_input_probe.h b/osfmk/arm64/sagit_input_probe.h
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_input_probe.h
+@@ -0,0 +1,6 @@
++#ifndef SAGIT_INPUT_PROBE_H
++#define SAGIT_INPUT_PROBE_H
++
++void sagit_input_probe_start(void);
++
++#endif /* SAGIT_INPUT_PROBE_H */
+diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_input_probe.c
+@@ -0,0 +1,2167 @@
++/*
++ * Clean-room read-only PM8998 SPMI button probe and BLSP1 QUP5 I2C
++ * Synaptics DSX RMI4 touch probe for Xiaomi Mi 6 (sagit, MSM8998).
++ *
++ * Safety invariants:
++ * - Disabled by default; requires boot-arg sagit_input_probe=1.
++ * - SPMI uses the observer aperture (0x09400000) only; chnls/intr are never mapped.
++ * - GPIO 125 (INT_N) is read-only. sagit_touch_release_reset=1 may release GPIO 89.
++ * - sagit_qup5_clk_enable=1 opts into GCC setup and SDA/SCL muxing (GPIO 87/88).
++ * - QUP5 I2C uses bounded PIO polling with zero IRQs and safe clock/bus bailout.
++ * - RMI4 scans PDT and reads F01/F12/F34; sagit_touch_configure=1 opts into
++ *   writing F01 Control0 (awake, configured) only on reset/unconfigured devices.
++ */
++
++#ifdef SAGIT_INPUT_HOST_TEST
++#define SAGIT_INPUT_BUILD 1
++#else
++#include <pexpert/arm64/board_config.h>
++#if defined(ARM64_BOARD_CONFIG_BCM2837)
++#define SAGIT_INPUT_BUILD 1
++#endif
++#endif
++
++#ifdef SAGIT_INPUT_BUILD
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#ifdef SAGIT_INPUT_HOST_TEST
++#include <stdio.h>
++#include <string.h>
++#define SAGIT_INPUT_PRINTF(...) host_input_printf(__VA_ARGS__)
++extern int host_input_printf(const char *fmt, ...);
++#else
++#include "sagit_input_probe.h"
++#include <arm/pmap.h>
++#include <kern/clock.h>
++#include <kern/misc_protos.h>
++#include <kern/sched_prim.h>
++#include <kern/thread.h>
++#include <mach/clock_types.h>
++#include <machine/machine_routines.h>
++#include <pexpert/pexpert.h>
++#include <string.h>
++#include <vm/pmap.h>
++#include <vm/vm_map.h>
++#define SAGIT_INPUT_PRINTF(...) printf(__VA_ARGS__)
++#endif
++
++/* -------------------------------------------------------------------------- */
++/* Hardware constants (MSM8998 / Xiaomi Mi 6 sagit)                           */
++/* -------------------------------------------------------------------------- */
++
++enum {
++	/* PMIC arbiter v2/v3 apertures */
++	SPMI_CNFG_PA          = 0x0800a000U,
++	SPMI_CNFG_SIZE        = 0x00003000U,
++	SPMI_CORE_PA          = 0x0800f000U,
++	SPMI_CORE_SIZE        = 0x00001000U,
++	SPMI_OBSRVR_PA        = 0x09400000U,
++	SPMI_OBSRVR_PAGE_SIZE = 0x00001000U,
++	SPMI_APID_STRIDE      = 0x00008000U,
++	SPMI_EE_STRIDE        = 0x00001000U,
++	SPMI_EE_APPS          = 0U,
++	SPMI_MAX_APIDS        = 512U,
++	SPMI_PPID_SPACE       = 4096U,
++	SPMI_VER_MIN          = 0x20010000U,
++	SPMI_VER_MAX          = 0x40000000U,
++	SPMI_CORE_PPID_BASE   = 0x0800U,
++	SPMI_CNFG_OWNER_BASE  = 0x0700U,
++
++	/* Observer channel registers */
++	SPMI_OBS_CMD          = 0x00U,
++	SPMI_OBS_STATUS       = 0x08U,
++	SPMI_OBS_RDATA        = 0x18U,
++	SPMI_CMD_EXT_READL    = (1U << 27),
++	SPMI_ST_DONE          = (1U << 0),
++	SPMI_ST_ERR_MASK      = 0x0eU,
++	SPMI_ST_DENIED        = (1U << 2),
++	SPMI_POLL_TIMEOUT_US  = 1000U,
++	SPMI_POLL_SPINS       = 16U,
++	SPMI_POLL_MAX_SAMPLES = 16384U,
++
++	/* PM8998 peripheral IDs (SID 0) and register offsets */
++	PM8998_PPID_PON       = 0x008U,
++	PM8998_PPID_GPIO5     = 0x0c4U,
++	PM8998_PPID_GPIO6     = 0x0c5U,
++	PMIC_REG_TYPE         = 0x04U,
++	PMIC_REG_SUBTYPE      = 0x05U,
++	PMIC_REG_RT_STS       = 0x10U,
++	PMIC_GPIO_MODE_CTL    = 0x40U,
++	PMIC_GPIO_DIG_PULL    = 0x42U,
++	PMIC_GPIO_EN_CTL      = 0x46U,
++	PMIC_PON_PULL_CTL     = 0x70U,
++	PMIC_TYPE_GPIO        = 0x10U,
++	PMIC_GPIO_EN_BIT      = 0x80U,
++	BTN_DEBOUNCE_SAMPLES  = 2U,
++
++	/* TLMM South tile pin pages */
++	TLMM_BASE_PA          = 0x03400000U,
++	TLMM_GPIO87_PA        = TLMM_BASE_PA + 0x957000U, /* TS_I2C_SDA */
++	TLMM_GPIO88_PA        = TLMM_BASE_PA + 0x958000U, /* TS_I2C_SCL */
++	TLMM_GPIO89_PA        = TLMM_BASE_PA + 0x959000U, /* TS_RESET_N */
++	TLMM_GPIO125_PA       = TLMM_BASE_PA + 0x97d000U, /* TS_INT_N */
++	TLMM_PIN_PAIR_SIZE    = 0x3000U,
++	TLMM_SINGLE_PAGE      = 0x1000U,
++	TLMM_OFF_CTL          = 0x00U,
++	TLMM_OFF_IO           = 0x04U,
++	TLMM_FUNC_MASK        = 0xfU << 2,
++	TLMM_OUTPUT_ENABLE    = 1U << 9,
++	TLMM_OUTPUT_HIGH      = 1U << 1,
++
++	/* GCC BLSP1 / QUP5 clock pages */
++	GCC_BLSP1_AHB_PAGE    = 0x00117000U,
++	GCC_BLSP1_AHB_CBCR    = 0x004U, /* 0x17004 */
++	GCC_BLSP1_VOTE_PAGE   = 0x00152000U,
++	GCC_BLSP1_AHB_VOTE    = 0x004U, /* 0x52004 */
++	GCC_BLSP1_AHB_VBIT    = (1U << 17),
++	GCC_QUP5_PAGE         = 0x00121000U,
++	GCC_QUP5_BCR          = 0x000U, /* 0x21000 */
++	GCC_QUP5_I2C_CBCR     = 0x008U, /* 0x21008 */
++	GCC_QUP5_I2C_CMD_RCGR = 0x020U, /* 0x21020 */
++	GCC_QUP5_I2C_CFG_RCGR = 0x024U, /* 0x21024 */
++	GCC_RCGR_UPDATE       = (1U << 0),
++	GCC_CBCR_ENABLE       = (1U << 0),
++	GCC_CBCR_CLK_OFF      = (1U << 31),
++
++	/* BLSP1 QUP5 I2C v2.2.1 */
++	QUP5_I2C_PA           = 0x0c179000U,
++	QUP5_I2C_MAP_SIZE     = 0x1000U,
++	QUP5_CORE_HZ          = 19200000U,
++	QUP5_BUS_HZ           = 400000U,
++	QUP_CONFIG            = 0x000U,
++	QUP_STATE             = 0x004U,
++	QUP_IO_MODES          = 0x008U,
++	QUP_SW_RESET          = 0x00cU,
++	QUP_OPERATIONAL       = 0x018U,
++	QUP_ERROR_FLAGS       = 0x01cU,
++	QUP_ERROR_EN          = 0x020U,
++	QUP_OP_MASK           = 0x028U,
++	QUP_VERSION           = 0x030U,
++	QUP_MX_OUTPUT_CNT     = 0x100U,
++	QUP_OUTPUT_FIFO       = 0x110U,
++	QUP_MX_WRITE_CNT      = 0x150U,
++	QUP_MX_INPUT_CNT      = 0x200U,
++	QUP_MX_READ_CNT       = 0x208U,
++	QUP_INPUT_FIFO        = 0x218U,
++	QUP_I2C_CLK_CTL       = 0x400U,
++	QUP_I2C_STATUS        = 0x404U,
++	QUP_I2C_MASTER_CFG    = 0x408U,
++
++	QUP_STATE_RESET       = 0U,
++	QUP_STATE_RUN         = 1U,
++	QUP_STATE_PAUSE       = 3U,
++	QUP_STATE_VALID       = (1U << 2),
++	QUP_CONFIG_VALID      = (1U << 4),
++	QUP_CFG_I2C_BASE      = 0x207U,
++	QUP_CFG_NO_INPUT      = 0x080U,
++	QUP_MODE_TAG_V2       = 0xc000U,
++	QUP_MODE_TX_BLOCK     = 0x0400U,
++	QUP_MODE_RX_BLOCK     = 0x1000U,
++	QUP_OP_OUT_NOT_EMPTY  = 0x0010U,
++	QUP_OP_OUT_SVC        = 0x0100U,
++	QUP_OP_IN_SVC         = 0x0200U,
++	QUP_OP_MAX_OUT_DONE   = 0x0400U,
++	QUP_OP_MAX_IN_DONE    = 0x0800U,
++	QUP_OP_OUT_BLK_WRITE  = 0x1000U,
++	QUP_OP_IN_BLK_READ    = 0x2000U,
++	QUP_CORE_ERR_MASK     = 0x007cU,
++	QUP_I2C_NACK_BIT      = 0x0008U,
++	QUP_I2C_BUS_ACTIVE    = 0x0100U,
++	QUP_I2C_BUS_ERR_MASK  = 0x038000fcU,
++	QUP_TAG_START         = 0x81U,
++	QUP_TAG_WRITE         = 0x82U,
++	QUP_TAG_WRITE_STOP    = 0x83U,
++	QUP_TAG_READ          = 0x86U,
++	QUP_TAG_READ_STOP     = 0x87U,
++	QUP_XFER_TIMEOUT_US   = 100000U,
++
++	/* Synaptics RMI4 */
++	RMI4_I2C_ADDR         = 0x20U,
++	RMI4_PAGE_SELECT_REG  = 0xffU,
++	RMI4_PDT_START        = 0xe9U,
++	RMI4_PDT_END          = 0x05U,
++	RMI4_PDT_STEP         = 6U,
++	RMI4_MAX_PAGES        = 10U,
++	RMI4_MAX_IRQS         = 32U,
++	RMI4_MAX_CONTACTS     = 10U,
++	RMI4_FN_F01           = 0x01U,
++	RMI4_FN_F11           = 0x11U,
++	RMI4_FN_F12           = 0x12U,
++	RMI4_FN_F34           = 0x34U,
++	RMI4_MFG_SYNAPTICS        = 0x01U,
++	RMI4_F01_ST_RESET         = 0x01U,
++	RMI4_F01_ST_FLASH_PROGRAM = 0x40U,
++	RMI4_F01_ST_UNCONFIGURED  = 0x80U,
++	RMI4_F01_CTRL_MODE_MASK   = 0x03U,
++	RMI4_F01_CTRL_CONFIGURE   = 0x80U,
++
++	/* Bounded polling policy */
++	POLL_INTERVAL_MS      = 10U,
++	MAX_POLL_TICKS        = 30000U, /* 5 minutes @ 10 ms */
++	MAX_BUSY_TICKS        = 2500U,  /* 25 seconds of pauses @ 10 ms */
++	MAX_LOG_LINES         = 2000U,
++	MAX_TOUCH_ERRS        = 5U,
++	MAX_RMI4_I2C_ERROR_LOGS = 5U,
++	IDLE_TOUCH_DIVIDER    = 10U,    /* read touch every 100 ms when INT_N high */
++};
++
++/* -------------------------------------------------------------------------- */
++/* Register I/O abstraction (mockable on host)                                */
++/* -------------------------------------------------------------------------- */
++
++struct sagit_io_ops {
++	uint32_t (*read32)(void *ctx, uint32_t offset);
++	void (*write32)(void *ctx, uint32_t offset, uint32_t value);
++	uint64_t (*now_us)(void *ctx);
++	void (*delay_us)(void *ctx, uint32_t us);
++};
++
++/* -------------------------------------------------------------------------- */
++/* Module A: PM8998 SPMI Observer (strictly read-only on PMIC peripherals)    */
++/* -------------------------------------------------------------------------- */
++
++struct sagit_spmi_map {
++	uint16_t apid_plus1[SPMI_PPID_SPACE];
++	uint8_t owners[SPMI_MAX_APIDS];
++	bool ready;
++};
++
++struct sagit_spmi_channel {
++	void *io_ctx;
++	uint16_t apid;
++	uint16_t ppid;
++	uint8_t owner;
++	bool mapped;
++	bool faulted;
++	bool trace_next_read;
++};
++
++struct sagit_btn_raw {
++	uint8_t pon_sts;
++	uint8_t gpio6_sts;
++	uint8_t gpio5_sts;
++	bool pon_ok;
++	bool gpio6_ok;
++	bool gpio5_ok;
++};
++
++struct sagit_btn_state {
++	uint8_t pwr;
++	uint8_t voldn;
++	uint8_t volup;
++	uint8_t gpio5_diag;
++};
++
++struct sagit_btn_debouncer {
++	struct sagit_btn_state stable;
++	struct sagit_btn_state candidate;
++	uint8_t match_count[4];
++	bool initialized;
++};
++
++enum {
++	SPMI_OK = 0,
++	SPMI_ERR_ARG = -1,
++	SPMI_ERR_VER = -2,
++	SPMI_ERR_DUP = -3,
++	SPMI_ERR_NOT_FOUND = -4,
++	SPMI_ERR_FAULT = -5,
++	SPMI_ERR_DENIED = -6,
++	SPMI_ERR_BUS = -7,
++	SPMI_ERR_TIMEOUT = -8,
++};
++
++static int
++sagit_spmi_build_map(struct sagit_spmi_map *map,
++    const struct sagit_io_ops *core_ops, void *core_ctx,
++    const struct sagit_io_ops *cnfg_ops, void *cnfg_ctx)
++{
++	if (map == NULL || core_ops == NULL || cnfg_ops == NULL) {
++		return SPMI_ERR_ARG;
++	}
++	memset(map, 0, sizeof(*map));
++
++	uint32_t ver = core_ops->read32(core_ctx, 0x00U);
++	if (ver < SPMI_VER_MIN || ver >= SPMI_VER_MAX) {
++		return SPMI_ERR_VER;
++	}
++
++	for (uint32_t apid = 0; apid < SPMI_MAX_APIDS; apid++) {
++		uint32_t entry = core_ops->read32(core_ctx,
++		    SPMI_CORE_PPID_BASE + 4U * apid);
++		if (entry == 0U) {
++			continue;
++		}
++		uint32_t ppid = (entry >> 8) & 0xfffU;
++		if (map->apid_plus1[ppid] != 0U) {
++			return SPMI_ERR_DUP;
++		}
++		map->apid_plus1[ppid] = (uint16_t)(apid + 1U);
++		map->owners[apid] = (uint8_t)(cnfg_ops->read32(cnfg_ctx,
++		    SPMI_CNFG_OWNER_BASE + 4U * apid) & 0x7U);
++	}
++	map->ready = true;
++	return SPMI_OK;
++}
++
++static int
++sagit_spmi_lookup(const struct sagit_spmi_map *map, uint16_t ppid,
++    uint16_t *apid_out, uint8_t *owner_out)
++{
++	if (map == NULL || !map->ready || ppid >= SPMI_PPID_SPACE) {
++		return SPMI_ERR_ARG;
++	}
++	uint16_t encoded = map->apid_plus1[ppid];
++	if (encoded == 0U) {
++		return SPMI_ERR_NOT_FOUND;
++	}
++	uint16_t apid = (uint16_t)(encoded - 1U);
++	if (apid_out != NULL) {
++		*apid_out = apid;
++	}
++	if (owner_out != NULL) {
++		*owner_out = map->owners[apid];
++	}
++	return SPMI_OK;
++}
++
++/*
++ * Issue EXT_READL through the SPMI observer bank only.
++ * Writing SPMI_OBS_CMD triggers a bus read transaction; no PMIC write opcode exists here.
++ */
++static int
++sagit_spmi_obs_read(struct sagit_spmi_channel *ch,
++    const struct sagit_io_ops *obs_ops, uint8_t reg_off,
++    uint8_t *buf, uint32_t count)
++{
++	if (ch == NULL || !ch->mapped || obs_ops == NULL || buf == NULL ||
++	    count == 0U || count > 8U || (uint32_t)reg_off + count > 256U) {
++		return SPMI_ERR_ARG;
++	}
++	if (ch->faulted) {
++		return SPMI_ERR_FAULT;
++	}
++	bool trace = ch->trace_next_read;
++	ch->trace_next_read = false;
++	uint32_t cmd = SPMI_CMD_EXT_READL | ((uint32_t)reg_off << 4) | (count - 1U);
++	uint32_t iters = 0;
++	uint32_t st0 = 0;
++	uint32_t status = 0;
++	uint64_t spin_start_us = 0;
++	int rc = SPMI_ERR_TIMEOUT;
++
++	if (trace) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: PON pre-status\n");
++	}
++	uint32_t pre_st = obs_ops->read32(ch->io_ctx, SPMI_OBS_STATUS);
++	if (pre_st == UINT32_MAX) {
++		status = pre_st;
++		ch->faulted = true;
++		rc = SPMI_ERR_BUS;
++		goto out;
++	}
++
++	if (trace) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: PON pre-cmd pre_st=0x%08x off=0x%02x cmd=0x%08x\n",
++		    pre_st, SPMI_OBS_CMD, cmd);
++	}
++	obs_ops->write32(ch->io_ctx, SPMI_OBS_CMD, cmd);
++	if (trace) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: PON post-cmd\n");
++	}
++
++	/* delay() can enter a timed wait or WFE on this XNU build. */
++	while (iters < SPMI_POLL_MAX_SAMPLES) {
++		if (iters == SPMI_POLL_SPINS) {
++			if (trace) {
++				SAGIT_INPUT_PRINTF("sagit_input M0: PON timed-spin status=0x%08x iters=%u\n",
++				    status, iters);
++			}
++			spin_start_us = obs_ops->now_us(ch->io_ctx);
++		}
++
++		status = obs_ops->read32(ch->io_ctx, SPMI_OBS_STATUS);
++		if (iters++ == 0U) {
++			st0 = status;
++			if (trace) {
++				SAGIT_INPUT_PRINTF("sagit_input M0: PON status[0]=0x%08x\n", st0);
++			}
++		}
++		if (status == UINT32_MAX) {
++			ch->faulted = true;
++			rc = SPMI_ERR_BUS;
++			break;
++		}
++		if ((status & SPMI_ST_DONE) == 0U) {
++			if (iters > SPMI_POLL_SPINS &&
++			    obs_ops->now_us(ch->io_ctx) - spin_start_us >= SPMI_POLL_TIMEOUT_US) {
++				break;
++			}
++			continue;
++		}
++		if ((status & SPMI_ST_DENIED) != 0U) {
++			rc = SPMI_ERR_DENIED;
++		} else if ((status & SPMI_ST_ERR_MASK) != 0U) {
++			rc = SPMI_ERR_BUS;
++		} else {
++			if (trace) {
++				SAGIT_INPUT_PRINTF("sagit_input M0: PON pre-rdata status=0x%08x iters=%u\n",
++				    status, iters);
++			}
++			uint32_t word = 0;
++			for (uint32_t n = 0; n < count; n++) {
++				if ((n & 3U) == 0U) {
++					word = obs_ops->read32(ch->io_ctx, SPMI_OBS_RDATA + n);
++				}
++				buf[n] = (uint8_t)(word >> (8U * (n & 3U)));
++			}
++			rc = SPMI_OK;
++		}
++		break;
++	}
++	if (rc == SPMI_ERR_TIMEOUT) {
++		ch->faulted = true;
++	}
++
++out:
++	if (trace) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: PON read-exit st0=0x%08x st_end=0x%08x iters=%u rc=%d\n",
++		    st0, status, iters, rc);
++	}
++	return rc;
++}
++
++static bool
++sagit_spmi_pon_subtype_valid(uint8_t subtype)
++{
++	return subtype == 1U || subtype == 3U || subtype == 4U;
++}
++
++static bool
++sagit_spmi_gpio_id_valid(uint8_t type, uint8_t subtype, bool *is_lv)
++{
++	if (type != PMIC_TYPE_GPIO) {
++		return false;
++	}
++	bool lv = (subtype >= 0x10U && subtype <= 0x13U);
++	if (is_lv != NULL) {
++		*is_lv = lv;
++	}
++	return lv || subtype == 1U || subtype == 5U || subtype == 9U || subtype == 13U;
++}
++
++static struct sagit_btn_state
++sagit_btn_decode(const struct sagit_btn_raw *raw, const struct sagit_btn_state *fallback)
++{
++	struct sagit_btn_state out = *fallback;
++	if (raw->pon_ok) {
++		out.pwr = (raw->pon_sts & 0x01U) ? 1U : 0U;   /* active high */
++		out.voldn = (raw->pon_sts & 0x02U) ? 1U : 0U; /* active high (Mi 6) */
++	}
++	if (raw->gpio6_ok) {
++		out.volup = (raw->gpio6_sts & 0x01U) ? 0U : 1U; /* active low */
++	}
++	if (raw->gpio5_ok) {
++		out.gpio5_diag = (raw->gpio5_sts & 0x01U) ? 0U : 1U; /* active low diag */
++	}
++	return out;
++}
++
++/*
++ * Returns bitmask of changed fields: bit0=PWR, bit1=VOLDN, bit2=VOLUP, bit3=GPIO5_DIAG.
++ */
++static uint8_t
++sagit_btn_debounce_step(struct sagit_btn_debouncer *db,
++    const struct sagit_btn_state *sample, bool *first_sample)
++{
++	uint8_t vals[4] = { sample->pwr, sample->voldn, sample->volup, sample->gpio5_diag };
++	if (!db->initialized) {
++		db->stable = *sample;
++		db->candidate = *sample;
++		memset(db->match_count, 0, sizeof(db->match_count));
++		db->initialized = true;
++		if (first_sample != NULL) {
++			*first_sample = true;
++		}
++		return 0U;
++	}
++	if (first_sample != NULL) {
++		*first_sample = false;
++	}
++
++	uint8_t *stable_ptr[4] = {
++		&db->stable.pwr, &db->stable.voldn, &db->stable.volup, &db->stable.gpio5_diag
++	};
++	uint8_t *cand_ptr[4] = {
++		&db->candidate.pwr, &db->candidate.voldn, &db->candidate.volup, &db->candidate.gpio5_diag
++	};
++	uint8_t changed = 0U;
++
++	for (unsigned i = 0; i < 4U; i++) {
++		if (vals[i] == *stable_ptr[i]) {
++			*cand_ptr[i] = vals[i];
++			db->match_count[i] = 0U;
++			continue;
++		}
++		if (vals[i] != *cand_ptr[i]) {
++			*cand_ptr[i] = vals[i];
++			db->match_count[i] = 1U;
++		} else {
++			if (db->match_count[i] < BTN_DEBOUNCE_SAMPLES) {
++				db->match_count[i]++;
++			}
++		}
++		if (db->match_count[i] >= BTN_DEBOUNCE_SAMPLES) {
++			*stable_ptr[i] = vals[i];
++			db->match_count[i] = 0U;
++			changed |= (uint8_t)(1U << i);
++		}
++	}
++	return changed;
++}
++
++/* -------------------------------------------------------------------------- */
++/* Module B1: MSM8998 BLSP1 QUP5 I2C v2.2.1 PIO engine (zero IRQs, no DMA)    */
++/* -------------------------------------------------------------------------- */
++
++enum {
++	I2C_OK = 0,
++	I2C_ERR_ARG = -1,
++	I2C_ERR_NOT_READY = -2,
++	I2C_ERR_UNSUPPORTED = -3,
++	I2C_ERR_TIMEOUT = -4,
++	I2C_ERR_NACK = -5,
++	I2C_ERR_BUS = -6,
++};
++
++struct sagit_i2c_msg {
++	bool read;
++	uint8_t len; /* 1..255 */
++	uint8_t *buf;
++};
++
++struct sagit_qup_packet {
++	uint8_t tx[272];
++	uint8_t rx[264];
++	uint32_t tx_size;
++	uint32_t rx_size;
++};
++
++struct sagit_qup_xfer_diag {
++	int rc;
++	uint32_t op;
++	uint32_t status;
++	uint32_t errors;
++	uint32_t received;
++	uint32_t tx_size;
++	uint32_t rx_size;
++};
++
++struct sagit_qup_i2c {
++	const struct sagit_io_ops *ops;
++	void *ctx;
++	uint32_t out_block;
++	uint32_t in_block;
++	uint32_t out_size;
++	uint32_t in_size;
++	uint32_t clk_ctl;
++	bool configured;
++	struct sagit_qup_xfer_diag last_xfer;
++	unsigned rmi4_error_logs;
++};
++
++static bool
++sagit_qup_calc_clk_ctl(uint32_t source_hz, uint32_t bus_hz, uint32_t *out_val)
++{
++	if (out_val == NULL || source_hz < 1000000U || source_hz > 50000000U ||
++	    (bus_hz != 100000U && bus_hz != 400000U)) {
++		return false;
++	}
++	uint32_t ratio = source_hz / bus_hz;
++	if (ratio < 8U) {
++		return false;
++	}
++	uint32_t div = (bus_hz == 100000U) ? (ratio / 2U - 3U) : (((ratio - 6U) * 2U) / 3U);
++	if (div > 255U) {
++		return false;
++	}
++	uint32_t val = (3U << 8) | div;
++	if (bus_hz > 100000U) {
++		val |= (div / 2U) << 16;
++	}
++	*out_val = val;
++	return true;
++}
++
++static bool
++sagit_qup_i2c_init(struct sagit_qup_i2c *qup,
++    const struct sagit_io_ops *ops, void *ctx,
++    uint32_t source_hz, uint32_t bus_hz)
++{
++	if (qup == NULL || ops == NULL) {
++		return false;
++	}
++	memset(qup, 0, sizeof(*qup));
++	if (!sagit_qup_calc_clk_ctl(source_hz, bus_hz, &qup->clk_ctl)) {
++		return false;
++	}
++
++	uint32_t mode = ops->read32(ctx, QUP_IO_MODES);
++	static const uint32_t blocks[3] = { 4U, 16U, 32U };
++	uint32_t out_idx = mode & 3U;
++	uint32_t in_idx = (mode >> 5) & 3U;
++	if (out_idx > 2U || in_idx > 2U) {
++		return false;
++	}
++
++	qup->ops = ops;
++	qup->ctx = ctx;
++	qup->out_block = blocks[out_idx];
++	qup->in_block = blocks[in_idx];
++	qup->out_size = qup->out_block * (2U << ((mode >> 2) & 7U));
++	qup->in_size = qup->in_block * (2U << ((mode >> 7) & 7U));
++	qup->configured = true;
++	return true;
++}
++
++static bool
++sagit_qup_wait_state(struct sagit_qup_i2c *qup, uint32_t desired, uint64_t deadline)
++{
++	while ((qup->ops->read32(qup->ctx, QUP_STATE) & QUP_STATE_VALID) == 0U) {
++		if (qup->ops->now_us(qup->ctx) >= deadline) {
++			return false;
++		}
++		qup->ops->delay_us(qup->ctx, 1U);
++	}
++	qup->ops->write32(qup->ctx, QUP_STATE, desired);
++	while ((qup->ops->read32(qup->ctx, QUP_STATE) & 7U) != (desired | QUP_STATE_VALID)) {
++		if (qup->ops->now_us(qup->ctx) >= deadline) {
++			return false;
++		}
++		qup->ops->delay_us(qup->ctx, 1U);
++	}
++	return true;
++}
++
++static int
++sagit_qup_encode(uint8_t addr7, const struct sagit_i2c_msg *msgs, unsigned count,
++    struct sagit_qup_packet *pkt)
++{
++	if (addr7 > 0x7fU || msgs == NULL || count == 0U || count > 2U || pkt == NULL) {
++		return I2C_ERR_ARG;
++	}
++	pkt->tx_size = 0U;
++	pkt->rx_size = 0U;
++
++	for (unsigned i = 0; i < count; i++) {
++		const struct sagit_i2c_msg *m = &msgs[i];
++		if (m->buf == NULL || m->len == 0U) {
++			return I2C_ERR_ARG;
++		}
++		bool last = (i + 1U == count);
++		uint32_t tx_need = 4U + (m->read ? 0U : (uint32_t)m->len);
++		uint32_t rx_need = m->read ? ((uint32_t)m->len + 2U) : 0U;
++		if (pkt->tx_size + tx_need > sizeof(pkt->tx) ||
++		    pkt->rx_size + rx_need > sizeof(pkt->rx)) {
++			return I2C_ERR_ARG;
++		}
++
++		pkt->tx[pkt->tx_size++] = QUP_TAG_START;
++		pkt->tx[pkt->tx_size++] = (uint8_t)((addr7 << 1) | (m->read ? 1U : 0U));
++		if (m->read) {
++			pkt->tx[pkt->tx_size++] = last ? QUP_TAG_READ_STOP : QUP_TAG_READ;
++			pkt->tx[pkt->tx_size++] = m->len;
++			pkt->rx_size += rx_need;
++		} else {
++			pkt->tx[pkt->tx_size++] = last ? QUP_TAG_WRITE_STOP : QUP_TAG_WRITE;
++			pkt->tx[pkt->tx_size++] = m->len;
++			memcpy(&pkt->tx[pkt->tx_size], m->buf, m->len);
++			pkt->tx_size += m->len;
++		}
++	}
++	return I2C_OK;
++}
++
++static void
++sagit_qup_decode(const struct sagit_i2c_msg *msgs, unsigned count,
++    const struct sagit_qup_packet *pkt)
++{
++	uint32_t off = 0U;
++	for (unsigned i = 0; i < count; i++) {
++		if (!msgs[i].read) {
++			continue;
++		}
++		off += 2U; /* skip QUP v2 receive tag + count */
++		if (off + msgs[i].len <= pkt->rx_size) {
++			memcpy(msgs[i].buf, &pkt->rx[off], msgs[i].len);
++		}
++		off += msgs[i].len;
++	}
++}
++
++static void
++sagit_qup_write_fifo(struct sagit_qup_i2c *qup,
++    const struct sagit_qup_packet *pkt, uint32_t *sent, uint32_t chunk_bytes)
++{
++	for (uint32_t n = 0; n < chunk_bytes && *sent < pkt->tx_size; n += 4U) {
++		uint32_t word = 0U;
++		for (uint32_t b = 0; b < 4U && *sent < pkt->tx_size; b++) {
++			word |= (uint32_t)pkt->tx[(*sent)++] << (8U * b);
++		}
++		qup->ops->write32(qup->ctx, QUP_OUTPUT_FIFO, word);
++	}
++}
++
++static void
++sagit_qup_read_fifo(struct sagit_qup_i2c *qup,
++    struct sagit_qup_packet *pkt, uint32_t *received, uint32_t chunk_bytes)
++{
++	if (pkt->rx_size > sizeof(pkt->rx) || *received >= pkt->rx_size) {
++		return;
++	}
++	uint32_t remaining = pkt->rx_size - *received;
++	uint32_t end = *received + (chunk_bytes < remaining ? chunk_bytes : remaining);
++	while (*received < end) {
++		uint32_t word = qup->ops->read32(qup->ctx, QUP_INPUT_FIFO);
++		for (uint32_t b = 0; b < 4U && *received < end; b++) {
++			pkt->rx[(*received)++] = (uint8_t)(word & 0xffU);
++			word >>= 8;
++		}
++	}
++}
++
++static void
++sagit_qup_sample_xfer(struct sagit_qup_i2c *qup)
++{
++	struct sagit_qup_xfer_diag *diag = &qup->last_xfer;
++	diag->status = qup->ops->read32(qup->ctx, QUP_I2C_STATUS);
++	diag->errors = qup->ops->read32(qup->ctx, QUP_ERROR_FLAGS);
++	diag->op = qup->ops->read32(qup->ctx, QUP_OPERATIONAL);
++}
++
++static int
++sagit_qup_finish(struct sagit_qup_i2c *qup, int rc)
++{
++	qup->last_xfer.rc = rc;
++	qup->ops->write32(qup->ctx, QUP_SW_RESET, 1U);
++	return rc;
++}
++
++static int
++sagit_qup_i2c_xfer(struct sagit_qup_i2c *qup, uint8_t addr7,
++    struct sagit_i2c_msg *msgs, unsigned count, uint32_t timeout_us)
++{
++	if (qup == NULL) {
++		return I2C_ERR_NOT_READY;
++	}
++	struct sagit_qup_xfer_diag *diag = &qup->last_xfer;
++	*diag = (struct sagit_qup_xfer_diag){ .rc = I2C_ERR_NOT_READY };
++	if (!qup->configured || qup->out_size == 0U || qup->in_size == 0U) {
++		return I2C_ERR_NOT_READY;
++	}
++	if (timeout_us == 0U) {
++		timeout_us = QUP_XFER_TIMEOUT_US;
++	}
++
++	struct sagit_qup_packet pkt;
++	int rc = sagit_qup_encode(addr7, msgs, count, &pkt);
++	if (rc != I2C_OK) {
++		diag->rc = rc;
++		return rc;
++	}
++	diag->tx_size = pkt.tx_size;
++	diag->rx_size = pkt.rx_size;
++
++	uint64_t deadline = qup->ops->now_us(qup->ctx) + timeout_us;
++	while ((qup->ops->read32(qup->ctx, QUP_I2C_STATUS) & QUP_I2C_BUS_ACTIVE) != 0U) {
++		if (qup->ops->now_us(qup->ctx) >= deadline) {
++			/* Never reset a bus actively owned by another master. */
++			sagit_qup_sample_xfer(qup);
++			diag->rc = I2C_ERR_TIMEOUT;
++			return I2C_ERR_TIMEOUT;
++		}
++		qup->ops->delay_us(qup->ctx, 10U);
++	}
++
++	qup->ops->write32(qup->ctx, QUP_SW_RESET, 1U);
++	rc = I2C_ERR_TIMEOUT;
++	if (!sagit_qup_wait_state(qup, QUP_STATE_RESET, deadline)) {
++		goto setup_failed;
++	}
++
++	qup->ops->write32(qup->ctx, QUP_CONFIG,
++	    QUP_CFG_I2C_BASE | (pkt.rx_size == 0U ? QUP_CFG_NO_INPUT : 0U));
++	while ((qup->ops->read32(qup->ctx, QUP_STATE) & QUP_CONFIG_VALID) == 0U) {
++		if (qup->ops->now_us(qup->ctx) >= deadline) {
++			rc = I2C_ERR_UNSUPPORTED;
++			goto setup_failed;
++		}
++		qup->ops->delay_us(qup->ctx, 1U);
++	}
++
++	bool tx_block = pkt.tx_size > qup->out_size;
++	bool rx_block = pkt.rx_size > qup->in_size;
++	qup->ops->write32(qup->ctx, QUP_IO_MODES,
++	    QUP_MODE_TAG_V2 | (tx_block ? QUP_MODE_TX_BLOCK : 0U) |
++	    (rx_block ? QUP_MODE_RX_BLOCK : 0U));
++	qup->ops->write32(qup->ctx, QUP_I2C_MASTER_CFG, 1U);
++	qup->ops->write32(qup->ctx, QUP_ERROR_EN, 0U);
++	qup->ops->write32(qup->ctx, QUP_OP_MASK, 0U);
++	qup->ops->write32(qup->ctx, QUP_ERROR_FLAGS, QUP_CORE_ERR_MASK);
++	qup->ops->write32(qup->ctx, QUP_I2C_STATUS, QUP_I2C_BUS_ERR_MASK);
++	qup->ops->write32(qup->ctx, QUP_MX_OUTPUT_CNT, tx_block ? pkt.tx_size : 0U);
++	qup->ops->write32(qup->ctx, QUP_MX_WRITE_CNT, tx_block ? 0U : pkt.tx_size);
++	qup->ops->write32(qup->ctx, QUP_MX_INPUT_CNT, rx_block ? pkt.rx_size : 0U);
++	qup->ops->write32(qup->ctx, QUP_MX_READ_CNT, rx_block ? 0U : pkt.rx_size);
++
++	if (!sagit_qup_wait_state(qup, QUP_STATE_RUN, deadline)) {
++		goto setup_failed;
++	}
++	qup->ops->write32(qup->ctx, QUP_I2C_CLK_CTL, qup->clk_ctl);
++	if (!sagit_qup_wait_state(qup, QUP_STATE_PAUSE, deadline)) {
++		goto setup_failed;
++	}
++
++	uint32_t sent = 0U;
++	if (!tx_block) {
++		sagit_qup_write_fifo(qup, &pkt, &sent, pkt.tx_size);
++	}
++	if (!sagit_qup_wait_state(qup, QUP_STATE_RUN, deadline)) {
++		goto setup_failed;
++	}
++
++	bool tx_done = false;
++	bool rx_done = (pkt.rx_size == 0U);
++
++	for (;;) {
++		uint32_t prev_sent = sent;
++		uint32_t prev_received = diag->received;
++		sagit_qup_sample_xfer(qup);
++		uint32_t status = diag->status;
++		uint32_t op = diag->op;
++		if ((status & QUP_I2C_NACK_BIT) != 0U) {
++			return sagit_qup_finish(qup, I2C_ERR_NACK);
++		}
++		if ((status & QUP_I2C_BUS_ERR_MASK) != 0U ||
++		    (diag->errors & QUP_CORE_ERR_MASK) != 0U) {
++			return sagit_qup_finish(qup, I2C_ERR_BUS);
++		}
++
++		if ((op & QUP_OP_MAX_OUT_DONE) != 0U ||
++		    (!tx_block && (op & QUP_OP_OUT_SVC) != 0U &&
++		     (op & QUP_OP_OUT_NOT_EMPTY) == 0U)) {
++			tx_done = true;
++		}
++		if ((op & QUP_OP_MAX_IN_DONE) != 0U) {
++			rx_done = true;
++		}
++
++		if (tx_block && (op & QUP_OP_OUT_SVC) != 0U &&
++		    (op & QUP_OP_OUT_BLK_WRITE) != 0U) {
++			qup->ops->write32(qup->ctx, QUP_OPERATIONAL, QUP_OP_OUT_SVC);
++			sagit_qup_write_fifo(qup, &pkt, &sent, qup->out_block);
++		}
++		bool in_service = (op & QUP_OP_IN_SVC) != 0U;
++		uint32_t remaining = pkt.rx_size - diag->received;
++		/* MAX_IN_DONE can expose a short final block without a block request. */
++		bool final_partial = rx_block && rx_done &&
++		    remaining != 0U && remaining < qup->in_block;
++		if ((in_service && (!rx_block || (op & QUP_OP_IN_BLK_READ) != 0U)) ||
++		    final_partial) {
++			if (in_service) {
++				qup->ops->write32(qup->ctx, QUP_OPERATIONAL, QUP_OP_IN_SVC);
++			}
++			sagit_qup_read_fifo(qup, &pkt, &diag->received,
++			    rx_block ? qup->in_block : pkt.rx_size);
++		}
++
++		if (sent == pkt.tx_size && diag->received == pkt.rx_size &&
++		    tx_done && rx_done && (status & QUP_I2C_BUS_ACTIVE) == 0U) {
++			sagit_qup_decode(msgs, count, &pkt);
++			return sagit_qup_finish(qup, I2C_OK);
++		}
++
++		if (qup->ops->now_us(qup->ctx) >= deadline) {
++			return sagit_qup_finish(qup, I2C_ERR_TIMEOUT);
++		}
++		if (sent > prev_sent || diag->received > prev_received) {
++			continue;
++		}
++		qup->ops->delay_us(qup->ctx, 10U);
++	}
++
++setup_failed:
++	sagit_qup_sample_xfer(qup);
++	return sagit_qup_finish(qup, rc);
++}
++
++static bool
++sagit_qup_gcc_clocks_ready(uint32_t bcr, uint32_t ahb_cbcr, uint32_t ahb_vote,
++    uint32_t i2c_cbcr)
++{
++	if (bcr == UINT32_MAX || ahb_cbcr == UINT32_MAX ||
++	    ahb_vote == UINT32_MAX || i2c_cbcr == UINT32_MAX) {
++		return false;
++	}
++	if ((bcr & 1U) != 0U) {
++		return false; /* held in block reset */
++	}
++	if ((ahb_cbcr & GCC_CBCR_CLK_OFF) != 0U &&
++	    (ahb_vote & GCC_BLSP1_AHB_VBIT) == 0U) {
++		return false; /* BLSP1 AHB clock off */
++	}
++	if ((i2c_cbcr & GCC_CBCR_ENABLE) == 0U &&
++	    (i2c_cbcr & GCC_CBCR_CLK_OFF) != 0U) {
++		return false; /* QUP5 I2C apps clock off */
++	}
++	return true;
++}
++
++/* -------------------------------------------------------------------------- */
++/* Module B2: Synaptics RMI4 read-only PDT scan & F12 slot decoder            */
++/* -------------------------------------------------------------------------- */
++
++struct sagit_rmi4_fn {
++	uint16_t query;
++	uint16_t cmd;
++	uint16_t ctrl;
++	uint16_t data;
++	uint32_t irqs;
++	uint8_t irq_count;
++	uint8_t number;
++	uint8_t page;
++};
++
++struct sagit_rmi4_info {
++	struct sagit_rmi4_fn f01;
++	struct sagit_rmi4_fn f11;
++	struct sagit_rmi4_fn f12;
++	struct sagit_rmi4_fn f34;
++	uint8_t irq_bytes;
++	uint8_t mfg_id;
++	uint8_t f01_status;
++	uint8_t fw_info[2];
++	char product[11];
++	uint8_t f34_bl_id[4];
++	bool f34_bl_valid;
++	uint16_t max_x;
++	uint16_t max_y;
++	uint8_t max_contacts;
++	uint8_t f12_enabled;
++	uint8_t f12_report_cfg;
++	uint16_t f12_data_addr;
++	bool f12_ready;
++	uint8_t cur_page;
++};
++
++struct sagit_touch_slot {
++	bool active;
++	uint8_t obj_type;
++	uint16_t x;
++	uint16_t y;
++	uint8_t z;
++	uint8_t wx;
++	uint8_t wy;
++};
++
++struct sagit_touch_frame {
++	struct sagit_touch_slot slots[RMI4_MAX_CONTACTS];
++	uint8_t count;
++};
++
++struct sagit_rmi4_bus {
++	void *ctx;
++	bool (*read_reg)(void *ctx, uint8_t reg, uint8_t *buf, uint8_t len);
++	bool (*write_reg)(void *ctx, uint8_t reg, uint8_t value);
++	bool (*select_page)(void *ctx, uint8_t page);
++};
++
++enum {
++	RMI4_OK = 0,
++	RMI4_ERR_IO = -1,
++	RMI4_ERR_UNSUPPORTED = -2,
++	RMI4_ERR_INVALID = -3,
++	RMI4_ERR_BOOTLOADER = -4,
++	RMI4_ERR_RESET = -5,
++};
++
++static inline uint16_t
++sagit_le16(const uint8_t *p)
++{
++	return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
++}
++
++static bool
++sagit_rmi4_range_ok(uint16_t addr, size_t len)
++{
++	return len > 0U && len <= 255U && ((addr & 0xffU) + len) <= 0xffU;
++}
++
++static bool
++sagit_rmi4_bit_present(const uint8_t *desc, unsigned len, unsigned bit)
++{
++	unsigned idx = 1U + (bit / 8U);
++	return idx < len && ((desc[idx] & (1U << (bit % 8U))) != 0U);
++}
++
++static unsigned
++sagit_rmi4_ctrl_offset(const uint8_t *desc, unsigned len, unsigned bit)
++{
++	unsigned off = 0U;
++	for (unsigned i = 0; i < bit; i++) {
++		if (sagit_rmi4_bit_present(desc, len, i)) {
++			off++;
++		}
++	}
++	return off;
++}
++
++static bool
++sagit_rmi4_ensure_page(const struct sagit_rmi4_bus *bus,
++    struct sagit_rmi4_info *info, uint8_t page)
++{
++	if (info->cur_page == page) {
++		return true;
++	}
++	if (!bus->select_page(bus->ctx, page)) {
++		return false;
++	}
++	info->cur_page = page;
++	return true;
++}
++
++static bool
++sagit_rmi4_read(const struct sagit_rmi4_bus *bus,
++    struct sagit_rmi4_info *info, uint16_t full_addr, uint8_t *buf, uint8_t len)
++{
++	if (!sagit_rmi4_range_ok(full_addr, len)) {
++		return false;
++	}
++	uint8_t page = (uint8_t)(full_addr >> 8);
++	if (!sagit_rmi4_ensure_page(bus, info, page)) {
++		return false;
++	}
++	return bus->read_reg(bus->ctx, (uint8_t)(full_addr & 0xffU), buf, len);
++}
++
++static void
++sagit_rmi4_log_read_failure(struct sagit_qup_i2c *qup, uint16_t addr, uint8_t len)
++{
++	if (qup->rmi4_error_logs >= MAX_RMI4_I2C_ERROR_LOGS) {
++		return;
++	}
++	qup->rmi4_error_logs++;
++	const struct sagit_qup_xfer_diag *diag = &qup->last_xfer;
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input: RMI4 I2C read failed rc=%d addr=0x%04x len=%u "
++	    "op=0x%08x status=0x%08x errors=0x%08x received=%u "
++	    "tx_size=%u rx_size=%u in_size=%u in_block=%u\n",
++	    diag->rc, (unsigned)addr, (unsigned)len, diag->op, diag->status,
++	    diag->errors, diag->received, diag->tx_size, diag->rx_size,
++	    qup->in_size, qup->in_block);
++}
++
++static bool
++sagit_rmi4_poll_read(const struct sagit_rmi4_bus *bus, struct sagit_rmi4_info *info,
++    struct sagit_qup_i2c *qup, uint16_t addr, uint8_t *buf, uint8_t len)
++{
++	if (sagit_rmi4_read(bus, info, addr, buf, len)) {
++		return true;
++	}
++	if (sagit_rmi4_range_ok(addr, len)) {
++		sagit_rmi4_log_read_failure(qup, addr, len);
++	}
++	return false;
++}
++
++static bool
++xnu_i2c_read_reg(void *ctx, uint8_t reg, uint8_t *buf, uint8_t len)
++{
++	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
++	struct sagit_i2c_msg msgs[2] = {
++		{ .read = false, .len = 1U, .buf = &reg },
++		{ .read = true, .len = len, .buf = buf },
++	};
++	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, msgs, 2U, QUP_XFER_TIMEOUT_US) == I2C_OK;
++}
++
++static bool
++xnu_i2c_write_reg(void *ctx, uint8_t reg, uint8_t value)
++{
++	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
++	uint8_t cmd[2] = { reg, value };
++	struct sagit_i2c_msg msg = { .read = false, .len = 2U, .buf = cmd };
++	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, &msg, 1U, QUP_XFER_TIMEOUT_US) == I2C_OK;
++}
++
++static bool
++xnu_i2c_select_page(void *ctx, uint8_t page)
++{
++	return xnu_i2c_write_reg(ctx, RMI4_PAGE_SELECT_REG, page);
++}
++
++static bool
++sagit_rmi4_write_byte(const struct sagit_rmi4_bus *bus,
++    struct sagit_rmi4_info *info, uint16_t full_addr, uint8_t value)
++{
++	if (!sagit_rmi4_range_ok(full_addr, 1U) || bus->write_reg == NULL) {
++		return false;
++	}
++	uint8_t page = (uint8_t)(full_addr >> 8);
++	if (!sagit_rmi4_ensure_page(bus, info, page)) {
++		return false;
++	}
++	return bus->write_reg(bus->ctx, (uint8_t)(full_addr & 0xffU), value);
++}
++
++static int
++sagit_rmi4_scan_pdt(const struct sagit_rmi4_bus *bus, struct sagit_rmi4_info *info)
++{
++	memset(info, 0, sizeof(*info));
++	if (!bus->select_page(bus->ctx, 0U)) {
++		return RMI4_ERR_IO;
++	}
++	info->cur_page = 0U;
++
++	unsigned total_irqs = 0U;
++	for (unsigned page = 0; page < RMI4_MAX_PAGES; page++) {
++		if (!sagit_rmi4_ensure_page(bus, info, (uint8_t)page)) {
++			return RMI4_ERR_IO;
++		}
++		for (int pdt = (int)RMI4_PDT_START; pdt >= (int)RMI4_PDT_END;
++		    pdt -= (int)RMI4_PDT_STEP) {
++			uint8_t d[6];
++			if (!bus->read_reg(bus->ctx, (uint8_t)pdt, d, sizeof(d))) {
++				return RMI4_ERR_IO;
++			}
++			if (d[5] == 0U) {
++				break;
++			}
++			unsigned count = d[4] & 0x7U;
++			if (total_irqs + count > RMI4_MAX_IRQS) {
++				return RMI4_ERR_UNSUPPORTED;
++			}
++			struct sagit_rmi4_fn fn = {
++				.query = (uint16_t)((page << 8) | d[0]),
++				.cmd = (uint16_t)((page << 8) | d[1]),
++				.ctrl = (uint16_t)((page << 8) | d[2]),
++				.data = (uint16_t)((page << 8) | d[3]),
++				.irqs = (count != 0U) ?
++				    (uint32_t)((((uint64_t)1U << count) - 1U) << total_irqs) : 0U,
++				.irq_count = (uint8_t)count,
++				.number = d[5],
++				.page = (uint8_t)page,
++			};
++			struct sagit_rmi4_fn *dst = NULL;
++			if (d[5] == RMI4_FN_F01) {
++				dst = &info->f01;
++			} else if (d[5] == RMI4_FN_F11) {
++				dst = &info->f11;
++			} else if (d[5] == RMI4_FN_F12) {
++				dst = &info->f12;
++			} else if (d[5] == RMI4_FN_F34) {
++				dst = &info->f34;
++			}
++			if (dst != NULL) {
++				if (dst->number != 0U) {
++					return RMI4_ERR_UNSUPPORTED;
++				}
++				*dst = fn;
++			}
++			total_irqs += count;
++		}
++	}
++
++	(void)sagit_rmi4_ensure_page(bus, info, 0U);
++	if (info->f01.number == 0U || total_irqs == 0U) {
++		return RMI4_ERR_UNSUPPORTED;
++	}
++	info->irq_bytes = (uint8_t)((total_irqs + 7U) / 8U);
++	return RMI4_OK;
++}
++
++static int
++sagit_rmi4_probe_info(const struct sagit_rmi4_bus *bus, struct sagit_rmi4_info *info)
++{
++	int rc = sagit_rmi4_scan_pdt(bus, info);
++	if (rc != RMI4_OK) {
++		return rc;
++	}
++
++	if (!sagit_rmi4_read(bus, info, info->f01.data, &info->f01_status, 1U)) {
++		return RMI4_ERR_IO;
++	}
++	uint8_t id[21];
++	if (!sagit_rmi4_read(bus, info, info->f01.query, id, sizeof(id))) {
++		return RMI4_ERR_IO;
++	}
++	info->mfg_id = id[0];
++	info->fw_info[0] = id[2];
++	info->fw_info[1] = id[3];
++	for (unsigned i = 0; i < 10U; i++) {
++		uint8_t c = id[11U + i];
++		info->product[i] = (c >= 0x20U && c < 0x7fU) ? (char)c : '_';
++	}
++	info->product[10] = '\0';
++
++	if (info->f34.number != 0U &&
++	    sagit_rmi4_read(bus, info, info->f34.query, info->f34_bl_id, 4U)) {
++		info->f34_bl_valid = true;
++	}
++
++	if (info->f12.number != 0U) {
++		uint8_t ctrl_size = 0U;
++		uint8_t controls[9] = { 0 };
++		uint8_t data_size = 0U;
++		uint8_t data_desc[5] = { 0 };
++		uint8_t obj_cfg[2] = { 0 };
++		uint8_t bounds[4] = { 0 };
++
++		if ((info->f12.query & 0xffU) + 8U >= 0xffU ||
++		    !sagit_rmi4_read(bus, info, (uint16_t)(info->f12.query + 4U), &ctrl_size, 1U) ||
++		    ctrl_size < 5U || ctrl_size > sizeof(controls) ||
++		    !sagit_rmi4_read(bus, info, (uint16_t)(info->f12.query + 5U), controls, ctrl_size)) {
++			(void)sagit_rmi4_ensure_page(bus, info, 0U);
++			return RMI4_OK; /* keep F01/F34 info even if F12 layout differs */
++		}
++		bool has_b8 = sagit_rmi4_bit_present(controls, ctrl_size, 8U);
++		bool has_b31 = sagit_rmi4_bit_present(controls, ctrl_size, 31U);
++		if (!sagit_rmi4_bit_present(controls, ctrl_size, 23U) ||
++		    !sagit_rmi4_bit_present(controls, ctrl_size, 28U) ||
++		    (!has_b8 && !has_b31)) {
++			(void)sagit_rmi4_ensure_page(bus, info, 0U);
++			return RMI4_OK;
++		}
++		unsigned obj_off = sagit_rmi4_ctrl_offset(controls, ctrl_size, 23U);
++		unsigned bound_off = sagit_rmi4_ctrl_offset(controls, ctrl_size, has_b8 ? 8U : 31U);
++		unsigned rpt_off = sagit_rmi4_ctrl_offset(controls, ctrl_size, 28U);
++		if ((info->f12.ctrl & 0xffU) + obj_off >= 0xffU ||
++		    (info->f12.ctrl & 0xffU) + bound_off >= 0xffU ||
++		    (info->f12.ctrl & 0xffU) + rpt_off >= 0xffU ||
++		    !sagit_rmi4_read(bus, info, (uint16_t)(info->f12.ctrl + obj_off), obj_cfg, 2U) ||
++		    !sagit_rmi4_read(bus, info, (uint16_t)(info->f12.ctrl + bound_off), bounds, 4U) ||
++		    !sagit_rmi4_read(bus, info, (uint16_t)(info->f12.ctrl + rpt_off), &info->f12_report_cfg, 1U)) {
++			(void)sagit_rmi4_ensure_page(bus, info, 0U);
++			return RMI4_OK;
++		}
++		if (!sagit_rmi4_read(bus, info, (uint16_t)(info->f12.query + 7U), &data_size, 1U) ||
++		    data_size < 2U || data_size > sizeof(data_desc) ||
++		    !sagit_rmi4_read(bus, info, (uint16_t)(info->f12.query + 8U), data_desc, data_size) ||
++		    !sagit_rmi4_bit_present(data_desc, data_size, 1U)) {
++			(void)sagit_rmi4_ensure_page(bus, info, 0U);
++			return RMI4_OK;
++		}
++
++		info->f12_enabled = obj_cfg[0] & 1U;
++		info->max_contacts = obj_cfg[1];
++		info->max_x = sagit_le16(bounds);
++		info->max_y = sagit_le16(bounds + 2U);
++		unsigned d_off = sagit_rmi4_bit_present(data_desc, data_size, 0U) ? 1U : 0U;
++		if ((info->f12.data & 0xffU) + d_off >= 0xffU) {
++			(void)sagit_rmi4_ensure_page(bus, info, 0U);
++			return RMI4_OK;
++		}
++		info->f12_data_addr = (uint16_t)(info->f12.data + d_off);
++		if (info->max_contacts > 0U && info->max_contacts <= RMI4_MAX_CONTACTS &&
++		    info->max_x > 0U && info->max_y > 0U &&
++		    sagit_rmi4_range_ok(info->f12_data_addr, (size_t)info->max_contacts * 8U)) {
++			info->f12_ready = true;
++		}
++	}
++
++	(void)sagit_rmi4_ensure_page(bus, info, 0U);
++	return RMI4_OK;
++}
++
++enum {
++	RMI4_CONFIGURE_SKIPPED = 0,
++	RMI4_CONFIGURE_APPLIED = 1,
++	RMI4_CONFIGURE_CTRL_READ_ERR = -1,
++	RMI4_CONFIGURE_CTRL_WRITE_ERR = -2,
++	RMI4_CONFIGURE_STATUS_READ_ERR = -3,
++};
++
++static bool
++sagit_rmi4_needs_configuration(uint8_t status)
++{
++	if ((status & RMI4_F01_ST_FLASH_PROGRAM) != 0U ||
++	    (status & 0x0fU) > RMI4_F01_ST_RESET) {
++		return false;
++	}
++	return (status & RMI4_F01_ST_UNCONFIGURED) != 0U ||
++	    (status & 0x0fU) == RMI4_F01_ST_RESET;
++}
++
++static bool
++sagit_rmi4_configure_eligible(const struct sagit_rmi4_info *info)
++{
++	return info->mfg_id == RMI4_MFG_SYNAPTICS &&
++	    sagit_rmi4_needs_configuration(info->f01_status) &&
++	    info->f12_ready && info->f12_report_cfg == 0xffU;
++}
++
++static int
++sagit_rmi4_try_configure(const struct sagit_rmi4_bus *bus,
++    struct sagit_rmi4_info *info, bool opt_in)
++{
++	if (!opt_in || !sagit_rmi4_configure_eligible(info)) {
++		return RMI4_CONFIGURE_SKIPPED;
++	}
++
++	uint8_t old_ctrl = 0U;
++	if (!sagit_rmi4_read(bus, info, info->f01.ctrl, &old_ctrl, 1U)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input: RMI4 configure failed reading F01 ctrl=0x%04x (transport)\n",
++		    info->f01.ctrl);
++		return RMI4_CONFIGURE_CTRL_READ_ERR;
++	}
++	uint8_t new_ctrl = (uint8_t)((old_ctrl & ~RMI4_F01_CTRL_MODE_MASK) |
++	    RMI4_F01_CTRL_CONFIGURE);
++	if (!sagit_rmi4_write_byte(bus, info, info->f01.ctrl, new_ctrl)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input: RMI4 configure failed writing F01 ctrl "
++		    "old=0x%02x new=0x%02x (transport)\n",
++		    old_ctrl, new_ctrl);
++		return RMI4_CONFIGURE_CTRL_WRITE_ERR;
++	}
++	uint8_t status = 0U;
++	if (!sagit_rmi4_read(bus, info, info->f01.data, &status, 1U)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input: RMI4 configure wrote F01 ctrl old=0x%02x new=0x%02x; "
++		    "status readback failed (transport)\n",
++		    old_ctrl, new_ctrl);
++		return RMI4_CONFIGURE_STATUS_READ_ERR;
++	}
++	info->f01_status = status;
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input: RMI4 configure F01 ctrl old=0x%02x new=0x%02x status=0x%02x\n",
++	    old_ctrl, new_ctrl, status);
++	return RMI4_CONFIGURE_APPLIED;
++}
++
++static int
++sagit_rmi4_decode_f12(const uint8_t *raw, uint8_t contacts,
++    uint16_t max_x, uint16_t max_y, struct sagit_touch_frame *frame)
++{
++	if (raw == NULL || frame == NULL || contacts == 0U || contacts > RMI4_MAX_CONTACTS ||
++	    max_x == 0U || max_y == 0U) {
++		return RMI4_ERR_INVALID;
++	}
++	struct sagit_touch_frame next;
++	memset(&next, 0, sizeof(next));
++	next.count = contacts;
++
++	for (uint8_t i = 0; i < contacts; i++) {
++		const uint8_t *p = raw + (size_t)i * 8U;
++		struct sagit_touch_slot *s = &next.slots[i];
++		s->obj_type = p[0];
++		/* Accept finger (1) and gloved finger (6); ignore palm/stylus/hover. */
++		s->active = (p[0] == 1U || p[0] == 6U);
++		if (!s->active) {
++			continue;
++		}
++		s->x = sagit_le16(p + 1U);
++		s->y = sagit_le16(p + 3U);
++		s->z = p[5];
++		s->wx = p[6];
++		s->wy = p[7];
++		if (s->x > max_x || s->y > max_y) {
++			return RMI4_ERR_INVALID;
++		}
++	}
++	*frame = next;
++	return RMI4_OK;
++}
++
++static int
++sagit_rmi4_status_check(uint8_t status)
++{
++	if ((status & RMI4_F01_ST_FLASH_PROGRAM) != 0U) {
++		return RMI4_ERR_BOOTLOADER;
++	}
++	if ((status & RMI4_F01_ST_UNCONFIGURED) != 0U ||
++	    (status & 0x0fU) == RMI4_F01_ST_RESET) {
++		return RMI4_ERR_RESET;
++	}
++	return ((status & 0x0fU) != 0U) ? RMI4_ERR_IO : RMI4_OK;
++}
++
++/* -------------------------------------------------------------------------- */
++/* XNU runtime wiring (excluded in host test builds)                          */
++/* -------------------------------------------------------------------------- */
++
++#ifndef SAGIT_INPUT_HOST_TEST
++
++struct mmio_ctx {
++	volatile uint32_t *base;
++	uint32_t size;
++};
++
++static uint32_t
++mmio_read32(void *ctx, uint32_t offset)
++{
++	struct mmio_ctx *m = (struct mmio_ctx *)ctx;
++	if (m == NULL || m->base == NULL || offset + 4U > m->size) {
++		return UINT32_MAX;
++	}
++	return m->base[offset / sizeof(uint32_t)];
++}
++
++static void
++mmio_write32(void *ctx, uint32_t offset, uint32_t value)
++{
++	struct mmio_ctx *m = (struct mmio_ctx *)ctx;
++	if (m == NULL || m->base == NULL || offset + 4U > m->size) {
++		return;
++	}
++	m->base[offset / sizeof(uint32_t)] = value;
++	__asm__ volatile("dsb sy" ::: "memory");
++}
++
++static uint64_t
++xnu_now_us(void *ctx)
++{
++	(void)ctx;
++	uint64_t ticks = 0;
++	uint64_t ns = 0;
++	clock_get_uptime(&ticks);
++	absolutetime_to_nanoseconds(ticks, &ns);
++	return ns / 1000ULL;
++}
++
++static void
++xnu_delay_us(void *ctx, uint32_t us)
++{
++	(void)ctx;
++	delay(us);
++}
++
++static const struct sagit_io_ops g_mmio_ops = {
++	.read32 = mmio_read32,
++	.write32 = mmio_write32,
++	.now_us = xnu_now_us,
++	.delay_us = xnu_delay_us,
++};
++
++static bool
++xnu_map_mmio(struct mmio_ctx *out, vm_offset_t pa, uint32_t size)
++{
++	out->base = (volatile uint32_t *)ml_io_map_unmappable(pa, size, VM_WIMG_IO);
++	out->size = (out->base != NULL) ? size : 0U;
++	return out->base != NULL;
++}
++
++struct sagit_input_state {
++	/* Module A */
++	bool spmi_active;
++	struct sagit_spmi_map spmi_map;
++	struct mmio_ctx obs_pon_mmio;
++	struct mmio_ctx obs_gpio5_mmio;
++	struct mmio_ctx obs_gpio6_mmio;
++	struct sagit_spmi_channel ch_pon;
++	struct sagit_spmi_channel ch_gpio5;
++	struct sagit_spmi_channel ch_gpio6;
++	struct sagit_btn_debouncer btn_db;
++	unsigned spmi_errs;
++
++	/* Module B */
++	bool touch_active;
++	bool touch_configure;
++	struct mmio_ctx tlmm_87_89;
++	struct mmio_ctx tlmm_125;
++	struct mmio_ctx qup_mmio;
++	struct sagit_qup_i2c qup;
++	struct sagit_rmi4_bus rmi_bus;
++	struct sagit_rmi4_info rmi_info;
++	struct sagit_touch_frame prev_frame;
++	uint8_t prev_raw[16];
++	bool prev_raw_valid;
++	bool prev_frame_valid;
++	bool first_frame_logged;
++	unsigned touch_errs;
++	unsigned idle_div;
++
++	/* Global bounds */
++	unsigned log_lines;
++	unsigned ticks;
++};
++
++static struct sagit_input_state g_input;
++
++static void
++log_limited(const char *msg)
++{
++	if (g_input.log_lines < MAX_LOG_LINES) {
++		g_input.log_lines++;
++		SAGIT_INPUT_PRINTF("%s", msg);
++	}
++}
++
++static void
++dump_spmi_gpio_m0(const char *name, struct sagit_spmi_channel *ch)
++{
++	if (!ch->mapped) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: %s ppid=0x%03x not mapped\n",
++		    name, (unsigned)ch->ppid);
++		return;
++	}
++	uint8_t type = 0, subtype = 0, mode = 0, pull = 0, en = 0, sts = 0;
++	int rt = sagit_spmi_obs_read(ch, &g_mmio_ops, PMIC_REG_TYPE, &type, 1U);
++	int rs = sagit_spmi_obs_read(ch, &g_mmio_ops, PMIC_REG_SUBTYPE, &subtype, 1U);
++	int rm = sagit_spmi_obs_read(ch, &g_mmio_ops, PMIC_GPIO_MODE_CTL, &mode, 1U);
++	int rp = sagit_spmi_obs_read(ch, &g_mmio_ops, PMIC_GPIO_DIG_PULL, &pull, 1U);
++	int re = sagit_spmi_obs_read(ch, &g_mmio_ops, PMIC_GPIO_EN_CTL, &en, 1U);
++	int rr = sagit_spmi_obs_read(ch, &g_mmio_ops, PMIC_REG_RT_STS, &sts, 1U);
++	bool is_lv = false;
++	bool id_ok = (rt == SPMI_OK && rs == SPMI_OK) &&
++	    sagit_spmi_gpio_id_valid(type, subtype, &is_lv);
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input M0: %s ppid=0x%03x apid=%u owner=%u type=0x%02x sub=0x%02x "
++	    "id_ok=%u lv=%u mode=0x%02x pull=0x%02x en=0x%02x rt=0x%02x "
++	    "(rc=%d,%d,%d,%d,%d,%d)\n",
++	    name, (unsigned)ch->ppid, (unsigned)ch->apid, (unsigned)ch->owner,
++	    type, subtype, id_ok ? 1U : 0U, is_lv ? 1U : 0U,
++	    mode, pull, en, sts, rt, rs, rm, rp, re, rr);
++}
++
++static bool
++init_spmi_channel(uint16_t ppid, struct mmio_ctx *mmio, struct sagit_spmi_channel *ch)
++{
++	memset(ch, 0, sizeof(*ch));
++	ch->ppid = ppid;
++	int rc = sagit_spmi_lookup(&g_input.spmi_map, ppid, &ch->apid, &ch->owner);
++	if (rc != SPMI_OK) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: ppid=0x%03x lookup rc=%d\n",
++		    (unsigned)ppid, rc);
++		return false;
++	}
++	vm_offset_t pa = (vm_offset_t)(SPMI_OBSRVR_PA +
++	    SPMI_APID_STRIDE * (uint32_t)ch->apid +
++	    SPMI_EE_STRIDE * SPMI_EE_APPS);
++	SAGIT_INPUT_PRINTF("sagit_input M0: ppid=0x%03x apid=%u owner=%u mapping obs pa=0x%llx\n",
++	    (unsigned)ppid, (unsigned)ch->apid, (unsigned)ch->owner,
++	    (unsigned long long)pa);
++	if (!xnu_map_mmio(mmio, pa, SPMI_OBSRVR_PAGE_SIZE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: ppid=0x%03x obs map failed pa=0x%llx\n",
++		    (unsigned)ppid, (unsigned long long)pa);
++		return false;
++	}
++	ch->io_ctx = mmio;
++	ch->mapped = true;
++	return true;
++}
++
++static void
++probe_module_a_spmi(void)
++{
++	struct mmio_ctx core_mmio, cnfg_mmio;
++	if (!xnu_map_mmio(&core_mmio, SPMI_CORE_PA, SPMI_CORE_SIZE) ||
++	    !xnu_map_mmio(&cnfg_mmio, SPMI_CNFG_PA, SPMI_CNFG_SIZE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: SPMI core/cnfg map failed\n");
++		return;
++	}
++
++	uint32_t ver = mmio_read32(&core_mmio, 0x00U);
++	int rc = sagit_spmi_build_map(&g_input.spmi_map, &g_mmio_ops, &core_mmio,
++	    &g_mmio_ops, &cnfg_mmio);
++	unsigned mapped_apids = 0U;
++	for (uint32_t p = 0U; p < SPMI_PPID_SPACE; p++) {
++		if (g_input.spmi_map.apid_plus1[p] != 0U) {
++			mapped_apids++;
++		}
++	}
++	SAGIT_INPUT_PRINTF("sagit_input M0: SPMI core_ver=0x%08x map_rc=%d apids=%u\n",
++	    ver, rc, mapped_apids);
++	if (rc != SPMI_OK) {
++		return;
++	}
++
++	bool has_pon = init_spmi_channel(PM8998_PPID_PON, &g_input.obs_pon_mmio, &g_input.ch_pon);
++	bool has_g5 = init_spmi_channel(PM8998_PPID_GPIO5, &g_input.obs_gpio5_mmio, &g_input.ch_gpio5);
++	bool has_g6 = init_spmi_channel(PM8998_PPID_GPIO6, &g_input.obs_gpio6_mmio, &g_input.ch_gpio6);
++
++	if (has_pon) {
++		g_input.ch_pon.trace_next_read = true;
++		uint8_t type = 0, sub = 0, sts = 0, pull = 0;
++		int rt = sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops, PMIC_REG_TYPE, &type, 1U);
++		int rs = sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops, PMIC_REG_SUBTYPE, &sub, 1U);
++		int rr = sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops, PMIC_REG_RT_STS, &sts, 1U);
++		int rp = sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops, PMIC_PON_PULL_CTL, &pull, 1U);
++		bool sub_ok = (rs == SPMI_OK) && sagit_spmi_pon_subtype_valid(sub);
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input M0: PON ppid=0x%03x apid=%u owner=%u type=0x%02x sub=0x%02x "
++		    "sub_ok=%u rt=0x%02x pull=0x%02x (rc=%d,%d,%d,%d)\n",
++		    (unsigned)PM8998_PPID_PON, (unsigned)g_input.ch_pon.apid,
++		    (unsigned)g_input.ch_pon.owner, type, sub, sub_ok ? 1U : 0U,
++		    sts, pull, rt, rs, rr, rp);
++	}
++	dump_spmi_gpio_m0("GPIO5", &g_input.ch_gpio5);
++	dump_spmi_gpio_m0("GPIO6", &g_input.ch_gpio6);
++
++	g_input.spmi_active = (has_pon || has_g6 || has_g5);
++}
++
++static void
++dump_tlmm_pin_ro(const char *name, unsigned gpio, struct mmio_ctx *m, uint32_t page_off)
++{
++	uint32_t ctl = mmio_read32(m, page_off + TLMM_OFF_CTL);
++	uint32_t io = mmio_read32(m, page_off + TLMM_OFF_IO);
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input M0: TLMM GPIO%u(%s) ctl=0x%08x (pull=%u func=%u drv=%u oe=%u) "
++	    "io=0x%08x (in=%u out=%u)\n",
++	    gpio, name, ctl, ctl & 3U, (ctl >> 2) & 0xfU, (ctl >> 6) & 7U,
++	    (ctl >> 9) & 1U, io, io & 1U, (io >> 1) & 1U);
++}
++
++static void
++dump_qup5_state(const char *phase, struct mmio_ctx *ahb, struct mmio_ctx *vote,
++    struct mmio_ctx *qup5)
++{
++	SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 %s\n", phase);
++	dump_tlmm_pin_ro("TS_I2C_SDA", 87U, &g_input.tlmm_87_89, 0x0000U);
++	dump_tlmm_pin_ro("TS_I2C_SCL", 88U, &g_input.tlmm_87_89, 0x1000U);
++	dump_tlmm_pin_ro("TS_RESET_N", 89U, &g_input.tlmm_87_89, 0x2000U);
++	dump_tlmm_pin_ro("TS_INT_N", 125U, &g_input.tlmm_125, 0x0000U);
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input M0: GCC QUP5 bcr=0x%08x ahb_cbcr=0x%08x ahb_vote=0x%08x "
++	    "i2c_cbcr=0x%08x cmd_rcgr=0x%08x cfg_rcgr=0x%08x\n",
++	    mmio_read32(qup5, GCC_QUP5_BCR),
++	    mmio_read32(ahb, GCC_BLSP1_AHB_CBCR),
++	    mmio_read32(vote, GCC_BLSP1_AHB_VOTE),
++	    mmio_read32(qup5, GCC_QUP5_I2C_CBCR),
++	    mmio_read32(qup5, GCC_QUP5_I2C_CMD_RCGR),
++	    mmio_read32(qup5, GCC_QUP5_I2C_CFG_RCGR));
++}
++
++static bool
++qup5_wait_clear(struct mmio_ctx *mmio, uint32_t offset, uint32_t mask)
++{
++	for (unsigned spin = 0; spin < 100000U; spin++) {
++		uint32_t value = mmio_read32(mmio, offset);
++		if ((value & mask) == 0U) {
++			return true;
++		}
++		__asm__ volatile("yield");
++	}
++	return false;
++}
++
++static bool
++enable_qup5_clocks(struct mmio_ctx *ahb, struct mmio_ctx *vote, struct mmio_ctx *qup5)
++{
++	mmio_write32(vote, GCC_BLSP1_AHB_VOTE,
++	    mmio_read32(vote, GCC_BLSP1_AHB_VOTE) | GCC_BLSP1_AHB_VBIT);
++	if (!qup5_wait_clear(ahb, GCC_BLSP1_AHB_CBCR, GCC_CBCR_CLK_OFF)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: BLSP1 AHB clock enable timed out\n");
++		return false;
++	}
++
++	/* Source 0 is XO. A zero divider selects bypass. */
++	mmio_write32(qup5, GCC_QUP5_I2C_CFG_RCGR, 0);
++	mmio_write32(qup5, GCC_QUP5_I2C_CMD_RCGR,
++	    mmio_read32(qup5, GCC_QUP5_I2C_CMD_RCGR) | GCC_RCGR_UPDATE);
++	if (!qup5_wait_clear(qup5, GCC_QUP5_I2C_CMD_RCGR, GCC_RCGR_UPDATE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 I2C root clock update timed out\n");
++		return false;
++	}
++
++	mmio_write32(qup5, GCC_QUP5_I2C_CBCR,
++	    mmio_read32(qup5, GCC_QUP5_I2C_CBCR) | GCC_CBCR_ENABLE);
++	if (!qup5_wait_clear(qup5, GCC_QUP5_I2C_CBCR, GCC_CBCR_CLK_OFF)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 I2C apps clock enable timed out\n");
++		return false;
++	}
++
++	/* BLSP I2C function 3, 2 mA, no pull, GPIO output disabled. */
++	mmio_write32(&g_input.tlmm_87_89, TLMM_OFF_CTL, 3U << 2);
++	mmio_write32(&g_input.tlmm_87_89, 0x1000U + TLMM_OFF_CTL, 3U << 2);
++	return true;
++}
++
++static void
++probe_module_b_touch(void)
++{
++	if (!xnu_map_mmio(&g_input.tlmm_87_89, TLMM_GPIO87_PA, TLMM_PIN_PAIR_SIZE) ||
++	    !xnu_map_mmio(&g_input.tlmm_125, TLMM_GPIO125_PA, TLMM_SINGLE_PAGE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: TLMM pin map failed\n");
++		return;
++	}
++
++	struct mmio_ctx gcc_ahb, gcc_vote, gcc_qup5;
++	if (!xnu_map_mmio(&gcc_ahb, GCC_BLSP1_AHB_PAGE, TLMM_SINGLE_PAGE) ||
++	    !xnu_map_mmio(&gcc_vote, GCC_BLSP1_VOTE_PAGE, TLMM_SINGLE_PAGE) ||
++	    !xnu_map_mmio(&gcc_qup5, GCC_QUP5_PAGE, TLMM_SINGLE_PAGE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: GCC BLSP1/QUP5 map failed\n");
++		return;
++	}
++	int enable_arg = 0;
++	(void)PE_parse_boot_argn("sagit_qup5_clk_enable", &enable_arg, sizeof(enable_arg));
++	int configure_arg = 0;
++	(void)PE_parse_boot_argn("sagit_touch_configure", &configure_arg,
++	    sizeof(configure_arg));
++	g_input.touch_configure = (configure_arg == 1);
++	dump_qup5_state(enable_arg == 1 ? "pre-enable" : "preflight",
++	    &gcc_ahb, &gcc_vote, &gcc_qup5);
++	if (enable_arg == 1) {
++		bool enabled = enable_qup5_clocks(&gcc_ahb, &gcc_vote, &gcc_qup5);
++		dump_qup5_state("post-enable", &gcc_ahb, &gcc_vote, &gcc_qup5);
++		if (!enabled) {
++			return;
++		}
++	}
++	if (!sagit_qup_gcc_clocks_ready(mmio_read32(&gcc_qup5, GCC_QUP5_BCR),
++	    mmio_read32(&gcc_ahb, GCC_BLSP1_AHB_CBCR),
++	    mmio_read32(&gcc_vote, GCC_BLSP1_AHB_VOTE),
++	    mmio_read32(&gcc_qup5, GCC_QUP5_I2C_CBCR))) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: BLSP1 QUP5 clocks/power off; bailing safely\n");
++		return;
++	}
++
++	int release_reset = 0;
++	if (PE_parse_boot_argn("sagit_touch_release_reset", &release_reset, sizeof(release_reset)) &&
++	    release_reset == 1) {
++		const uint32_t pin = TLMM_GPIO89_PA - TLMM_GPIO87_PA;
++		uint32_t ctl = mmio_read32(&g_input.tlmm_87_89, pin + TLMM_OFF_CTL);
++		uint32_t io = mmio_read32(&g_input.tlmm_87_89, pin + TLMM_OFF_IO);
++		if ((ctl & (TLMM_OUTPUT_ENABLE | TLMM_FUNC_MASK)) != TLMM_OUTPUT_ENABLE || io == UINT32_MAX) {
++			SAGIT_INPUT_PRINTF("sagit_input M0: GPIO89 is not a GPIO output; reset untouched\n");
++			return;
++		}
++		if (!(io & TLMM_OUTPUT_HIGH)) {
++			mmio_write32(&g_input.tlmm_87_89, pin + TLMM_OFF_IO, io | TLMM_OUTPUT_HIGH);
++			delay(200000); /* Stock Sagit device tree: reset-delay-ms = 200. */
++		}
++		dump_tlmm_pin_ro("TS_RESET_N after release", 89U, &g_input.tlmm_87_89, pin);
++	}
++
++	if (!xnu_map_mmio(&g_input.qup_mmio, QUP5_I2C_PA, QUP5_I2C_MAP_SIZE)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 I2C map failed\n");
++		return;
++	}
++	uint32_t ver = mmio_read32(&g_input.qup_mmio, QUP_VERSION);
++	uint32_t state = mmio_read32(&g_input.qup_mmio, QUP_STATE);
++	uint32_t io_modes = mmio_read32(&g_input.qup_mmio, QUP_IO_MODES);
++	uint32_t bus_sts = mmio_read32(&g_input.qup_mmio, QUP_I2C_STATUS);
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input M0: QUP5 ver=0x%08x state=0x%08x io_modes=0x%08x status=0x%08x\n",
++	    ver, state, io_modes, bus_sts);
++	if (ver == 0U || ver == UINT32_MAX || state == UINT32_MAX) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 unreadable; bailing safely\n");
++		return;
++	}
++	if (!sagit_qup_i2c_init(&g_input.qup, &g_mmio_ops, &g_input.qup_mmio,
++	    QUP5_CORE_HZ, QUP5_BUS_HZ)) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: QUP5 PIO init failed (io_modes=0x%08x)\n",
++		    io_modes);
++		return;
++	}
++
++	g_input.rmi_bus.ctx = &g_input.qup;
++	g_input.rmi_bus.read_reg = xnu_i2c_read_reg;
++	g_input.rmi_bus.write_reg = xnu_i2c_write_reg;
++	g_input.rmi_bus.select_page = xnu_i2c_select_page;
++
++	int rc = sagit_rmi4_probe_info(&g_input.rmi_bus, &g_input.rmi_info);
++	if (rc != RMI4_OK) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: RMI4 probe failed rc=%d\n", rc);
++		return;
++	}
++
++	const struct sagit_rmi4_info *ri = &g_input.rmi_info;
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input M0: RMI4 F01 q=0x%04x cmd=0x%04x ctrl=0x%04x data=0x%04x "
++	    "irq_bytes=%u sts=0x%02x mfg=0x%02x fw=%02x.%02x prod=\"%s\"\n",
++	    ri->f01.query, ri->f01.cmd, ri->f01.ctrl, ri->f01.data,
++	    ri->irq_bytes, ri->f01_status, ri->mfg_id,
++	    ri->fw_info[0], ri->fw_info[1], ri->product);
++
++	if (ri->f34.number != 0U) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input M0: RMI4 F34 q=0x%04x cmd=0x%04x ctrl=0x%04x data=0x%04x "
++		    "bl_valid=%u bl_id=%02x%02x%02x%02x\n",
++		    ri->f34.query, ri->f34.cmd, ri->f34.ctrl, ri->f34.data,
++		    ri->f34_bl_valid ? 1U : 0U,
++		    ri->f34_bl_id[0], ri->f34_bl_id[1],
++		    ri->f34_bl_id[2], ri->f34_bl_id[3]);
++	}
++	if (ri->f12.number != 0U) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input M0: RMI4 F12 q=0x%04x ctrl=0x%04x data=0x%04x "
++		    "data_addr=0x%04x ready=%u en=%u contacts=%u max=%ux%u rpt=0x%02x\n",
++		    ri->f12.query, ri->f12.ctrl, ri->f12.data,
++		    ri->f12_data_addr, ri->f12_ready ? 1U : 0U, ri->f12_enabled,
++		    ri->max_contacts, ri->max_x, ri->max_y, ri->f12_report_cfg);
++	}
++	if (ri->f11.number != 0U) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: RMI4 F11 present q=0x%04x data=0x%04x\n",
++		    ri->f11.query, ri->f11.data);
++	}
++
++	(void)sagit_rmi4_try_configure(&g_input.rmi_bus, &g_input.rmi_info,
++	    g_input.touch_configure);
++
++	int st_rc = sagit_rmi4_status_check(ri->f01_status);
++	if (st_rc != RMI4_OK) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: RMI4 device status not ready (rc=%d sts=0x%02x)\n",
++		    st_rc, ri->f01_status);
++		return;
++	}
++	if (!ri->f12_ready) {
++		SAGIT_INPUT_PRINTF("sagit_input M0: RMI4 F12 not ready for coordinate polling\n");
++		return;
++	}
++	if (ri->f12_report_cfg != 0xffU) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input M0: F12 report_cfg=0x%02x (!=0xff); logging raw bytes only\n",
++		    ri->f12_report_cfg);
++	}
++
++	uint8_t sample[16] = { 0 };
++	uint8_t sample_len = (uint8_t)((size_t)ri->max_contacts * 8U < sizeof(sample) ?
++	    (size_t)ri->max_contacts * 8U : sizeof(sample));
++	if (sagit_rmi4_read(&g_input.rmi_bus, &g_input.rmi_info,
++	    ri->f12_data_addr, sample, sample_len)) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input M0: F12 raw[0..7]=%02x%02x%02x%02x%02x%02x%02x%02x "
++		    "raw[8..15]=%02x%02x%02x%02x%02x%02x%02x%02x\n",
++		    sample[0], sample[1], sample[2], sample[3],
++		    sample[4], sample[5], sample[6], sample[7],
++		    sample[8], sample[9], sample[10], sample[11],
++		    sample[12], sample[13], sample[14], sample[15]);
++	}
++
++	g_input.touch_active = true;
++}
++
++static void
++poll_module_a_spmi(void)
++{
++	if (!g_input.spmi_active) {
++		return;
++	}
++	struct sagit_btn_raw raw;
++	memset(&raw, 0, sizeof(raw));
++	bool any_err = false;
++
++	if (g_input.ch_pon.mapped && !g_input.ch_pon.faulted) {
++		if (sagit_spmi_obs_read(&g_input.ch_pon, &g_mmio_ops,
++		    PMIC_REG_RT_STS, &raw.pon_sts, 1U) == SPMI_OK) {
++			raw.pon_ok = true;
++		} else {
++			any_err = true;
++		}
++	}
++	if (g_input.ch_gpio6.mapped && !g_input.ch_gpio6.faulted) {
++		if (sagit_spmi_obs_read(&g_input.ch_gpio6, &g_mmio_ops,
++		    PMIC_REG_RT_STS, &raw.gpio6_sts, 1U) == SPMI_OK) {
++			raw.gpio6_ok = true;
++		} else {
++			any_err = true;
++		}
++	}
++	if (g_input.ch_gpio5.mapped && !g_input.ch_gpio5.faulted) {
++		if (sagit_spmi_obs_read(&g_input.ch_gpio5, &g_mmio_ops,
++		    PMIC_REG_RT_STS, &raw.gpio5_sts, 1U) == SPMI_OK) {
++			raw.gpio5_ok = true;
++		} else {
++			any_err = true;
++		}
++	}
++
++	if (any_err && !raw.pon_ok && !raw.gpio6_ok && !raw.gpio5_ok) {
++		if (++g_input.spmi_errs >= MAX_TOUCH_ERRS) {
++			g_input.spmi_active = false;
++			log_limited("sagit_input: SPMI observer stopped after repeated errors\n");
++		}
++		return;
++	}
++	g_input.spmi_errs = 0U;
++
++	struct sagit_btn_state decoded = sagit_btn_decode(&raw, &g_input.btn_db.stable);
++	bool first = false;
++	uint8_t changed = sagit_btn_debounce_step(&g_input.btn_db, &decoded, &first);
++	if (first) {
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input btn init: PWR=%u VOLDN=%u VOLUP=%u "
++		    "(pon=0x%02x gpio6=0x%02x gpio5=0x%02x)\n",
++		    decoded.pwr, decoded.voldn, decoded.volup,
++		    raw.pon_sts, raw.gpio6_sts, raw.gpio5_sts);
++		return;
++	}
++	if ((changed & 0x07U) != 0U && g_input.log_lines < MAX_LOG_LINES) {
++		g_input.log_lines++;
++		const struct sagit_btn_state *st = &g_input.btn_db.stable;
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input btn: PWR=%u VOLDN=%u VOLUP=%u mask=0x%x "
++		    "(pon=0x%02x gpio6=0x%02x gpio5=0x%02x)\n",
++		    st->pwr, st->voldn, st->volup, (unsigned)(changed & 0x07U),
++		    raw.pon_sts, raw.gpio6_sts, raw.gpio5_sts);
++	}
++	if ((changed & 0x08U) != 0U && g_input.log_lines < MAX_LOG_LINES) {
++		g_input.log_lines++;
++		SAGIT_INPUT_PRINTF("sagit_input gpio5-diag: raw=0x%02x low=%u\n",
++		    raw.gpio5_sts, g_input.btn_db.stable.gpio5_diag);
++	}
++}
++
++static void
++poll_module_b_touch(void)
++{
++	if (!g_input.touch_active) {
++		return;
++	}
++	uint32_t int_io = mmio_read32(&g_input.tlmm_125, TLMM_OFF_IO);
++	bool irq_low = ((int_io & 1U) == 0U);
++	if (!irq_low) {
++		if (++g_input.idle_div < IDLE_TOUCH_DIVIDER) {
++			return;
++		}
++		g_input.idle_div = 0U;
++	} else {
++		g_input.idle_div = 0U;
++	}
++
++	uint8_t status_buf[5] = { 0 };
++	uint8_t st_len = (uint8_t)(g_input.rmi_info.irq_bytes + 1U);
++	if (st_len > sizeof(status_buf) ||
++	    !sagit_rmi4_poll_read(&g_input.rmi_bus, &g_input.rmi_info, &g_input.qup,
++	        g_input.rmi_info.f01.data, status_buf, st_len)) {
++		if (++g_input.touch_errs >= MAX_TOUCH_ERRS) {
++			g_input.touch_active = false;
++			log_limited("sagit_input: RMI4 polling stopped after repeated I2C errors\n");
++		}
++		return;
++	}
++	int st_rc = sagit_rmi4_status_check(status_buf[0]);
++	if (st_rc != RMI4_OK) {
++		g_input.touch_active = false;
++		SAGIT_INPUT_PRINTF("sagit_input: RMI4 paused on status=0x%02x (rc=%d)\n",
++		    status_buf[0], st_rc);
++		return;
++	}
++
++	uint8_t raw[RMI4_MAX_CONTACTS * 8U];
++	uint8_t len = (uint8_t)(g_input.rmi_info.max_contacts * 8U);
++	/* F12 Data1 is one packet register. Keep its object array in one read. */
++	if (!sagit_rmi4_poll_read(&g_input.rmi_bus, &g_input.rmi_info, &g_input.qup,
++	    g_input.rmi_info.f12_data_addr, raw, len)) {
++		if (++g_input.touch_errs >= MAX_TOUCH_ERRS) {
++			g_input.touch_active = false;
++			log_limited("sagit_input: RMI4 data polling stopped after repeated I2C errors\n");
++		}
++		return;
++	}
++	g_input.touch_errs = 0U;
++
++	if (g_input.rmi_info.f12_report_cfg != 0xffU) {
++		size_t cmp_len = len < sizeof(g_input.prev_raw) ? len : sizeof(g_input.prev_raw);
++		if ((!g_input.prev_raw_valid || memcmp(raw, g_input.prev_raw, cmp_len) != 0) &&
++		    g_input.log_lines < MAX_LOG_LINES) {
++			g_input.prev_raw_valid = true;
++			memset(g_input.prev_raw, 0, sizeof(g_input.prev_raw));
++			memcpy(g_input.prev_raw, raw, cmp_len);
++			g_input.log_lines++;
++			SAGIT_INPUT_PRINTF(
++			    "sagit_input touch-raw: %02x%02x%02x%02x%02x%02x%02x%02x "
++			    "%02x%02x%02x%02x%02x%02x%02x%02x\n",
++			    raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
++			    len > 8 ? raw[8] : 0U, len > 9 ? raw[9] : 0U,
++			    len > 10 ? raw[10] : 0U, len > 11 ? raw[11] : 0U,
++			    len > 12 ? raw[12] : 0U, len > 13 ? raw[13] : 0U,
++			    len > 14 ? raw[14] : 0U, len > 15 ? raw[15] : 0U);
++		}
++		return;
++	}
++
++	struct sagit_touch_frame frame;
++	if (sagit_rmi4_decode_f12(raw, g_input.rmi_info.max_contacts,
++	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, &frame) != RMI4_OK) {
++		return;
++	}
++
++	if (g_input.touch_configure && !g_input.first_frame_logged &&
++	    g_input.log_lines < MAX_LOG_LINES) {
++		unsigned active = 0U;
++		for (uint8_t i = 0; i < frame.count; i++) {
++			if (frame.slots[i].active) {
++				active++;
++			}
++		}
++		g_input.first_frame_logged = true;
++		g_input.log_lines++;
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input touch: F12 first frame decoded contacts=%u active=%u\n",
++		    frame.count, active);
++	}
++
++	if (!g_input.prev_frame_valid) {
++		g_input.prev_frame = frame;
++		g_input.prev_frame_valid = true;
++		return;
++	}
++
++	for (uint8_t i = 0; i < frame.count; i++) {
++		const struct sagit_touch_slot *cur = &frame.slots[i];
++		const struct sagit_touch_slot *prev = &g_input.prev_frame.slots[i];
++		if (cur->active != prev->active) {
++			if (g_input.log_lines < MAX_LOG_LINES) {
++				g_input.log_lines++;
++				SAGIT_INPUT_PRINTF(
++				    "sagit_input touch: slot=%u state=%s x=%u y=%u wx=%u wy=%u\n",
++				    i, cur->active ? "down" : "up",
++				    cur->active ? cur->x : prev->x,
++				    cur->active ? cur->y : prev->y,
++				    cur->active ? cur->wx : prev->wx,
++				    cur->active ? cur->wy : prev->wy);
++			}
++		} else if (cur->active) {
++			int dx = (int)cur->x - (int)prev->x;
++			int dy = (int)cur->y - (int)prev->y;
++			if (dx < 0) dx = -dx;
++			if (dy < 0) dy = -dy;
++			if (dx + dy >= 2 || cur->wx != prev->wx || cur->wy != prev->wy) {
++				if (g_input.log_lines < MAX_LOG_LINES) {
++					g_input.log_lines++;
++					SAGIT_INPUT_PRINTF(
++					    "sagit_input touch: slot=%u state=move x=%u y=%u wx=%u wy=%u\n",
++					    i, cur->x, cur->y, cur->wx, cur->wy);
++				}
++			}
++		}
++	}
++	g_input.prev_frame = frame;
++}
++
++extern void sagit_ramoops_puts_raw(const char *s) __attribute__((weak_import));
++extern void sagit_gic_diag_snapshot(const char *tag) __attribute__((weak_import));
++
++static void
++trace_input_wait(unsigned tick, const char *phase, int result)
++{
++	if (sagit_ramoops_puts_raw == NULL) {
++		return;
++	}
++
++	char line[128];
++	uint64_t now;
++	clock_get_uptime(&now);
++	snprintf(line, sizeof(line),
++	    "sagit_input wait[%u]: %s=%d abs=%llu DAIF=%llx\n",
++	    tick, phase, result, (unsigned long long)now,
++	    (unsigned long long)__builtin_arm_rsr64("DAIF"));
++	sagit_ramoops_puts_raw(line);
++}
++
++static void
++sagit_input_poll_thread(void *parameter, wait_result_t result)
++{
++	(void)parameter;
++	(void)result;
++
++	trace_input_wait(0, "thread-entry", 0);
++	int busy_arg = 0;
++	uint64_t interval_abs = 0;
++	(void)PE_parse_boot_argn("sagit_input_busy", &busy_arg, sizeof(busy_arg));
++	bool busy = busy_arg == 1;
++	if (busy) {
++		nanoseconds_to_absolutetime(POLL_INTERVAL_MS * NSEC_PER_MSEC, &interval_abs);
++	}
++	unsigned max_ticks = busy ? MAX_BUSY_TICKS : MAX_POLL_TICKS;
++	SAGIT_INPUT_PRINTF("sagit_input: probe thread entered (busy=%u)\n", (unsigned)busy);
++	probe_module_b_touch();
++	probe_module_a_spmi();
++
++	if (!g_input.spmi_active && !g_input.touch_active) {
++		SAGIT_INPUT_PRINTF("sagit_input: no active input module; thread exiting\n");
++		thread_terminate_self();
++		return;
++	}
++
++	SAGIT_INPUT_PRINTF("sagit_input: polling started (spmi=%u touch=%u max_ticks=%u)\n",
++	    g_input.spmi_active ? 1U : 0U,
++	    g_input.touch_active ? 1U : 0U,
++	    max_ticks);
++
++	while (g_input.ticks < max_ticks &&
++	    (g_input.spmi_active || g_input.touch_active)) {
++		unsigned tick = g_input.ticks + 1U;
++		bool trace = tick == 1U || tick == 2U || tick == 5U;
++		uint64_t now;
++		if (trace) {
++			clock_get_uptime(&now);
++			SAGIT_INPUT_PRINTF("sagit_input tick[%u]: poll-enter abs=%llu\n",
++			    tick, (unsigned long long)now);
++		}
++		poll_module_a_spmi();
++		poll_module_b_touch();
++		g_input.ticks = tick;
++		if (busy) {
++			if (tick == 5U && sagit_gic_diag_snapshot != NULL) {
++				sagit_gic_diag_snapshot("input-busy5");
++			}
++			uint64_t start;
++			clock_get_uptime(&start);
++			do {
++				__asm__ volatile("yield");
++				clock_get_uptime(&now);
++			} while (now - start < interval_abs);
++			continue;
++		}
++
++		bool snapshot = trace && sagit_gic_diag_snapshot != NULL;
++		if (snapshot) {
++			sagit_gic_diag_snapshot(tick == 1U ? "input-pre1" :
++			    tick == 2U ? "input-pre2" : "input-pre5");
++		}
++		if (trace) {
++			trace_input_wait(tick, "pre-assert", 0);
++		}
++		wait_result_t armed = assert_wait_timeout((event_t)&g_input, THREAD_UNINT,
++		    POLL_INTERVAL_MS, NSEC_PER_MSEC);
++		if (trace) {
++			trace_input_wait(tick, "pre-block armed", armed);
++		}
++		wait_result_t wr = thread_block(THREAD_CONTINUE_NULL);
++		if (trace) {
++			trace_input_wait(tick, "wr", wr);
++		}
++		if (snapshot) {
++			sagit_gic_diag_snapshot(tick == 1U ? "input-post1" :
++			    tick == 2U ? "input-post2" : "input-post5");
++		}
++	}
++
++	SAGIT_INPUT_PRINTF("sagit_input: polling stopped (ticks=%u logs=%u)\n",
++	    g_input.ticks, g_input.log_lines);
++	thread_terminate_self();
++}
++
++void
++sagit_input_probe_start(void)
++{
++	static bool attempted;
++	if (attempted) {
++		return;
++	}
++	attempted = true;
++
++	int enabled = 0;
++	if (!PE_parse_boot_argn("sagit_input_probe", &enabled, sizeof(enabled)) ||
++	    enabled != 1) {
++		return;
++	}
++
++	thread_t thread;
++	kern_return_t kr = kernel_thread_start(sagit_input_poll_thread, NULL, &thread);
++	if (kr != KERN_SUCCESS) {
++		SAGIT_INPUT_PRINTF("sagit_input: cannot start poller: %d\n", kr);
++		return;
++	}
++	thread_deallocate(thread);
++}
++
++#endif /* !SAGIT_INPUT_HOST_TEST */
++#endif /* SAGIT_INPUT_BUILD */
+diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
+--- a/osfmk/conf/files.arm64
++++ b/osfmk/conf/files.arm64
+@@ -42,6 +42,7 @@
+ osfmk/arm64/arm_vm_init.c	optional config_pmap_ppl
+ osfmk/arm64/arm64_hypercall.c	standard
+ osfmk/arm64/sagit_dwc3_console.c	standard
+ osfmk/arm64/sagit_ufs_ro_probe.c	standard
++osfmk/arm64/sagit_input_probe.c	standard
+ osfmk/arm/io_map.c		standard
+ osfmk/arm64/loose_ends.c	standard
+diff --git a/osfmk/kern/startup.c b/osfmk/kern/startup.c
+--- a/osfmk/kern/startup.c
++++ b/osfmk/kern/startup.c
+@@ -714,10 +714,12 @@
+ 	vm_commpage_init();
+ 	vm_commpage_text_init();
+ #if defined(ARM64_BOARD_CONFIG_BCM2837)
+ 	extern void sagit_dwc3_console_start(void);
+ 	sagit_dwc3_console_start();
+ 	extern void sagit_ufs_ro_probe_start(void);
+ 	sagit_ufs_ro_probe_start();
++	extern void sagit_input_probe_start(void);
++	sagit_input_probe_start();
+ #endif
+ 
+ #if CONFIG_MACF

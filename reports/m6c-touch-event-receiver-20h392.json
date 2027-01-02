@@ -1,0 +1,48 @@
+{
+  "scope": "S3330 F12, source IOHIDEventService opening and neutral input on Mi 6",
+  "build": "20H392",
+  "source_commit": "6a12c8a5479ea6edd31cef07251615139546b1e9",
+  "image_sha256": "ed90b980afb939890c043339cda265a80a2cc7c084e3754ddb1f4d5ffcf2038d",
+  "kernel_sha256": "167050f8dbc44e31300ee9909546800c673df6631d0bbccafc0d7a3d4e8c8194",
+  "console_sha256": "eec6be91c0eb9239d0fb5e0deb953362eabf437c19431b8566972d793235caa0",
+  "firmware_boot_count": 1,
+  "method": "fastboot boot",
+  "root": "HFS+ sagitroot RAM disk",
+  "booted_at": "2026-12-31T17:55:44+08:00",
+  "returned_to_android": "2026-12-31T17:58:24+08:00",
+  "battery_temperature_c": [
+    35.0,
+    39.0
+  ],
+  "pre_and_post_sde40_sha256": "42a0710aa6108a75ac5828323067c0d64852d76b8b5d1c95473eec942b279ae0",
+  "pre_and_post_gpt_header_first_array_block_sha256": "77eaaf90d8698b2472510ed52911b37e08dcfe895f760630089527f36f2e164d",
+  "sda_sample_range_bytes": [
+    4096,
+    12288
+  ],
+  "android_boot_id_changed": true,
+  "f12_ready": true,
+  "iohid_attach": true,
+  "event_receiver_opened": true,
+  "registry_ids": {
+    "SagitDigitizer": "100000160",
+    "IOHIDInterface": "100000161",
+    "SagitTouchEventService": "100000162",
+    "receiver": "100000163"
+  },
+  "parsed_records": 336,
+  "verified_neutral_reports": 335,
+  "report_bytes": 94,
+  "active_reports": 0,
+  "serialized_callbacks_observed": 0,
+  "receiver_close_observed": false,
+  "active_touch_event_delivery_verified": false,
+  "backboardd_consumption_verified": false,
+  "native_launchd_pid1": false,
+  "springboard_verified": false,
+  "panic_observed": false,
+  "notes": [
+    "Record 336 has a parser line only. All 335 completed reports have zero active contacts.",
+    "No terminal release or client shutdown line was captured. Live contact delivery still needs a physical gesture."
+  ]
+}

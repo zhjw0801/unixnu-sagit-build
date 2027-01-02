@@ -1,0 +1,397 @@
+{
+  "report": "20H392 offline restore, root windows and Wave 2 host checks",
+  "ipsw": {
+    "sha256": "601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b",
+    "bytes": 6035280776,
+    "product_version": "16.7.16",
+    "product_build_version": "20H392",
+    "device_class": "d20ap",
+    "chip_id": 32789,
+    "board_id": 2,
+    "variant": "Customer Upgrade Install (IPSW)"
+  },
+  "entries": [
+    {
+      "name": "OS",
+      "member": "087-86684-044.dmg",
+      "bytes": 4601371757,
+      "sha256": "9317e9414fd6265bc9ef54d986241ccfddc1db8469f80d70c430e4684ddbdb5e",
+      "sha384": "632664f509236533a4be1c8a420694cf48a81c8e336f40fe7a18c3dc9a59a4c696d492025583b3e731f572b43bb7e9bc",
+      "sha384_match": true,
+      "file": "OS.dmg"
+    },
+    {
+      "name": "Cryptex1,SystemOS",
+      "member": "087-86580-047.dmg",
+      "bytes": 2743074816,
+      "sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
+      "sha384": "124b623e2e6d7317988848edb83f91394898bbb4b4067bac8c0cb31ca0a92057748072d54ce3295eed7e308ce6fb80c3",
+      "sha384_match": true,
+      "file": "Cryptex1,SystemOS.dmg"
+    },
+    {
+      "name": "StaticTrustCache",
+      "member": "Firmware/087-86684-044.dmg.trustcache",
+      "bytes": 66145,
+      "sha256": "ce9298134bb6129fa3c4b05ea9e8c7c97d8d8b1b03c28ebb7611bb41dbed1e04",
+      "sha384": "af7b24e6a7072490421390d63f4366b0fc6a0dd016b97e3b03f39b0c08647c412c6bb79104869508a890695d989392dc",
+      "sha384_match": true,
+      "file": "StaticTrustCache.bin"
+    },
+    {
+      "name": "Cryptex1,SystemTrustCache",
+      "member": "Firmware/087-86580-047.dmg.trustcache",
+      "bytes": 1511,
+      "sha256": "7b4a5a0e3baa1d844e52618e7fb5e67457e0457c8aab9c487f1f164638319ab8",
+      "sha384": "b3a2c7ca0d99bbd45359769cf18634821f35be7f5ff42d6e77a49c7deb54f1ca62f6a212828c27d3888ff651855e9a61",
+      "sha384_match": true,
+      "file": "Cryptex1,SystemTrustCache.bin"
+    },
+    {
+      "name": "Cryptex1,AppTrustCache",
+      "member": "Firmware/087-86715-047.dmg.trustcache",
+      "bytes": 767,
+      "sha256": "4e5fc21a171e7fc0e05698c83b9c080307e7cf57a3e88b09cfe0b4e135674067",
+      "sha384": "a58d8b89f43b8f0eeb097dc554df95def3ea62692b3bd9b0aeda2b710a1203815f829f56ef14e1c993245c130247f0ca",
+      "sha384_match": true,
+      "file": "Cryptex1,AppTrustCache.bin"
+    },
+    {
+      "name": "SystemVolume",
+      "member": "Firmware/087-86684-044.dmg.root_hash",
+      "bytes": 229,
+      "sha256": "82777ea8886a3043a34848c9588909169250aaa093ced8974d7c255b885810fc",
+      "sha384": "f9b14c06904122bea2e2a416937711ad642b33705ccf3118643de282c9772734a2806f20a5a3fdf5fb3e3b00749615a7",
+      "sha384_match": true,
+      "file": "OS.root_hash"
+    },
+    {
+      "name": "Cryptex1,SystemVolume",
+      "member": "Firmware/087-86580-047.dmg.root_hash",
+      "bytes": 229,
+      "sha256": "6a2f1a006e706a6494a0601e751394e56f78075d2b090d94c4b1fd5ce16f664c",
+      "sha384": "60510d24f434332775587cab8b95a54075502fbb5859173fdbfe5720b040779da817fba097997e86ff4383f50f5cc0cc",
+      "sha384_match": true,
+      "file": "Cryptex1,SystemOS.root_hash"
+    },
+    {
+      "name": "Ap,SystemVolumeCanonicalMetadata",
+      "member": "Firmware/087-86684-044.dmg.mtree",
+      "bytes": 21908239,
+      "sha256": "5fdd69c8852cd9d8db05e70cec6d7b0fd3d5c5fb98db9a3712db0b8df5011678",
+      "sha384": "2b346021017feac87a16545229f522c7ecd99a547ca6a8b34721145104e7ec08d25aa78aff63d9450402308953ade627",
+      "sha384_match": true,
+      "file": "OS.mtree"
+    }
+  ],
+  "two_module_bundle": {
+    "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537",
+    "module_count": 2,
+    "entry_count": 2815,
+    "bytes": 67620
+  },
+  "original_three_module_bundle": {
+    "sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+    "module_count": 3,
+    "entry_count": 2845,
+    "bytes": 68368,
+    "modules": [
+      {
+        "offset": 16,
+        "version": 2,
+        "uuid": "8e4a06b32a7a4486a1ade19b7d84e5f0",
+        "entry_count": 2754
+      },
+      {
+        "offset": 66136,
+        "version": 2,
+        "uuid": "398fba82d37c4898a06e7b99372609a8",
+        "entry_count": 61
+      },
+      {
+        "offset": 67624,
+        "version": 2,
+        "uuid": "e80bce1c547f45a0bafe9704a557ce85",
+        "entry_count": 30
+      }
+    ],
+    "selected_for_merge": true
+  },
+  "shngroot_v1": {
+    "image_bytes": 8233418752,
+    "windows": [
+      {
+        "name": "OS",
+        "offset": 1048576,
+        "size": 5488281088,
+        "sha256": "a0b777b7b494ac26ebf65e2afd1a05bf44d8cd3bc5932ae6a8ece9411fd19d62",
+        "dmg_sha256": "9317e9414fd6265bc9ef54d986241ccfddc1db8469f80d70c430e4684ddbdb5e",
+        "volume_uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE"
+      },
+      {
+        "name": "SystemOS",
+        "offset": 5490343936,
+        "size": 2743074816,
+        "sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
+        "dmg_sha256": "c30e091cd3aabfe0e045513b7270150373a9e0289a508dabb39ee64d6f7435a6",
+        "volume_uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550"
+      }
+    ],
+    "image_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+    "manifest_sha256": "5b432d6cfbf7c68f5ebaf591287e736f00299fe1bf0187c2f175b7cc98d799d6",
+    "verified_readback": true,
+    "device_write": false,
+    "native_launchd_pid1": false
+  },
+  "owner_data_readback": {
+    "owner-data-20H392-32": {
+      "bytes": 33554432,
+      "sha256": "53a0eea6d51b4e214f98884002a7fbec1c07e2c6a1267b324fafd8c59b2856b4",
+      "encoded_bytes": 966736,
+      "encoded_sha256": "b578ace1f6667e40da9fa6206f51b054140e923dae00e10c7ddaba3ea6df79e4",
+      "packed": true,
+      "last_system_version": null,
+      "volume_uuid": "F2E4D24D-E80C-4629-9BDA-A8FED1557B59"
+    },
+    "owner-data-20H392-skip": {
+      "bytes": 33554432,
+      "sha256": "cad54370cbbc94231794fc9742081ab28ff7af0ebc84689ca63d97b2d377e26b",
+      "encoded_bytes": 1097808,
+      "encoded_sha256": "2df862a8a7dd25b4052679143ecd71bb88832269d718bdd81cec7ef4f86b11b4",
+      "packed": true,
+      "last_system_version": "20H392",
+      "volume_uuid": "F2E4D24D-E80C-4629-9BDA-A8FED1557B59"
+    }
+  },
+  "executables": {
+    "launchd": {
+      "sha256": "12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c",
+      "cdhash": "b65c36c9f5b287a6a8f5ca83d9427fb55ef04f4e",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 36,
+        "missing_required": [],
+        "missing_weak": [
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "dyld": {
+      "sha256": "5806834564fe6462ae981d0915d612b1eb2f6f168822b5d278bee56254933757",
+      "cdhash": "684d847c40e6e873eeaec693011d4d997a869d2a",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": null,
+      "closure": {
+        "cache_images": 0,
+        "missing_required": [],
+        "missing_weak": []
+      }
+    },
+    "launchd_cache_loader": {
+      "sha256": "e1f0b581b73222465a36778af0c3260d7f52ab0e24c374b9111c599830b1e00f",
+      "cdhash": "24edfda4520d9f9b246a0c6c91facbd9f0954a38",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 173,
+        "missing_required": [],
+        "missing_weak": [
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "runningboardd": {
+      "sha256": "f10b5614d269c8a8d2b2fe50604998ee57a6f9a428aab543d0973af23f1f3a9f",
+      "cdhash": "3227a20ff63924eca408a736db27e883d966f493",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 313,
+        "missing_required": [],
+        "missing_weak": [
+          "/System/Library/PrivateFrameworks/Darwinup.framework/Darwinup",
+          "/System/Library/PrivateFrameworks/MLCompilerRuntime.framework/MLCompilerRuntime",
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "backboardd": {
+      "sha256": "7aa6f8bf5ea2c3634fb8c8916a4e9c3c84508de78eccf57ca65c1ae4f676267c",
+      "cdhash": "89e6328541c2e37522d90fa4a693c746825b22a8",
+      "trust_module": 0,
+      "codesign_exit": 0,
+      "codesign_detail": "",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 299,
+        "missing_required": [],
+        "missing_weak": [
+          "/System/Library/PrivateFrameworks/Darwinup.framework/Darwinup",
+          "/System/Library/PrivateFrameworks/MLCompilerRuntime.framework/MLCompilerRuntime",
+          "/usr/appleinternal/lib/liblinkguard.dylib",
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    },
+    "SpringBoard": {
+      "sha256": "ea835980610a95591fb349bca077840fab7bdd663efaa11ef054d91bc2125475",
+      "cdhash": "ea637d6bde7ac2fcdb20b8403d7fdc10e15f206e",
+      "trust_module": 0,
+      "codesign_exit": 1,
+      "codesign_detail": "SpringBoard: resource envelope is obsolete (custom omit rules)",
+      "interpreter": "/usr/lib/dyld",
+      "closure": {
+        "cache_images": 1095,
+        "missing_required": [],
+        "missing_weak": [
+          "/System/Library/PrivateFrameworks/Darwinup.framework/Darwinup",
+          "/System/Library/PrivateFrameworks/MLCompilerRuntime.framework/MLCompilerRuntime",
+          "/usr/appleinternal/lib/liblinkguard.dylib",
+          "/usr/local/lib/libobjc-env.dylib"
+        ]
+      }
+    }
+  },
+  "launchd_cache": {
+    "job_count": 532,
+    "jobs": {
+      "backboardd": {
+        "label": "com.apple.backboardd",
+        "path": "/usr/libexec/backboardd",
+        "mach_services": 18
+      },
+      "runningboardd": {
+        "label": "com.apple.runningboardd",
+        "path": "/usr/libexec/runningboardd",
+        "mach_services": 3
+      },
+      "SpringBoard": {
+        "label": "com.apple.SpringBoard",
+        "path": "/System/Library/CoreServices/SpringBoard.app/SpringBoard",
+        "mach_services": 33
+      }
+    },
+    "sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+    "signature_sha256": "e0493ef2eb7ddda73621bd07f0a233d6ba2c625952b1a79aafc9e125d08cb9a1",
+    "cdhash": "0929c21f782ca30589264a21a24be6ec19bdaecf",
+    "trust_module": 0,
+    "codesign_exit": 0,
+    "codesign_detail": ""
+  },
+  "dyld": {
+    "image_count": 2705,
+    "file_count": 44,
+    "total_bytes": 3329294336,
+    "implementation_location": "Cryptex1,SystemOS"
+  },
+  "cryptex_view": {
+    "os_link_target": "../../private/preboot/Cryptexes/OS",
+    "systemos_probe": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+    "zzyb_extension_probe_in_systemos": false,
+    "runtime_mount_verified": false
+  },
+  "dependency_closure": {
+    "scope": "arm64 LC_LOAD_DYLINKER and recursive load, weak, reexport, upward and lazy dylib commands",
+    "unique_cached_images_visited": 1102,
+    "missing_required": [],
+    "host_codesign_failures": [
+      "SpringBoard"
+    ]
+  },
+  "status": {
+    "host_closure_verified": false,
+    "static_dependencies_resolved": true,
+    "launchd_inputs_verified": true,
+    "native_rootfs_staged": false,
+    "native_launchd_pid1_verified": false,
+    "springboard_runtime_verified": false,
+    "real_device_written": false
+  },
+  "wave2_baselines": {
+    "unixnu": "8542980d",
+    "stage3_wave2": "010a66e3",
+    "stage3_sec": "f44a22a2",
+    "donor": "2ae120f3",
+    "source_iohid": "8aa95cf"
+  },
+  "wave2_build": {
+    "status": "static-prelink-complete",
+    "runtime_qualified": false,
+    "authorization_qualified": false,
+    "candidate_sha256": "69acd5034159a4e0fb888db0b0e266cfe15745c31e748fc292c39d1e3c5fe80d",
+    "kernelcache_sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71",
+    "diagnostic_candidate_sha256": "8bfb5bea6f81d12864835f178dd748f2797e8a4f2c3d3eb7303bb768b9d710f0",
+    "early_security_initializers": {
+      "com.apple.driver.AppleMobileFileIntegrity": "0xfffffff0046f8320"
+    },
+    "component_count": 17,
+    "storage_glue_byte_identical": true,
+    "storage_glue_original_bindings_sha256": "d549d065ad136176c1cfc5b2868a9beb91c1fcd8870ee1a859085e5d6760b390",
+    "aes_runtime_audit_performed": false
+  },
+  "wave2_static_check": {
+    "gate_ok": true,
+    "target_wave": 2,
+    "prelink_kext_count": 17,
+    "missing_dependencies": [],
+    "lib_source_storage_duplicate_classes": [],
+    "duplicate_bundles": [],
+    "blockers": [],
+    "forbidden_boot_args_hits": []
+  },
+  "wave2_transport": {
+    "scope": "offline Wave 2 FAT16 transport with HFS RAM test root",
+    "boot_args": "-v -enable_kprintf_spam debug=0x14e sagit_wdt=31 rd=md0 armcpu-skip-gic=1 sagit_ufs_probe=1 sagit_input_probe=1 sagit_disp_probe=2 sagit_hid_publish=1 sagit_ufs_media=1 sagit_fb_sample=1 sagit_qup5_clk_enable=1 sagit_touch_release_reset=1 sagit_touch_configure=1",
+    "payload_sha256": "d2a9f685b06601dcbf3147224b5c3cc30126c3300073ca760e3d222230f76252",
+    "prelink_sha256": "69acd5034159a4e0fb888db0b0e266cfe15745c31e748fc292c39d1e3c5fe80d",
+    "readback_sha256": {
+      "kernel.macho": "90301a56bfd42acbdfe3c34a6e51fa78061bbe4bc74b508c0676042e90e8a623",
+      "kernel.macho.adt": "169a3d955526c31175ab04782cadde7a9341d55aecc03d87a4c3b235fe59274f",
+      "root.img": "701a3983c2dd267e314ced6d1af72d4045eaaa6ca9a8004cdb1c2f18c130eccc",
+      "kernel.macho.trustcache": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d"
+    },
+    "profile_sha256": "381b1afce45a70eeab3f8157c46078bafb61d885067456935b418ab2e9aa0e0f",
+    "darwinboot_host": {
+      "owned_bytes": 939524096,
+      "ramdisk_offset": 11344,
+      "trust_offset": 11396,
+      "valid_trust_caches": true,
+      "rejected_truncation": true
+    },
+    "startup_calls": [
+      {
+        "call": "0xfffffff007a08a3c",
+        "function": "_trust_cache_runtime_init",
+        "target": "0xfffffff0077218e8"
+      },
+      {
+        "call": "0xfffffff007a08a40",
+        "function": "_load_static_trust_cache",
+        "target": "0xfffffff007722064"
+      }
+    ],
+    "device_boot_qualified": false,
+    "trust_cache_runtime_verified": false,
+    "apfs_root_mounted": false,
+    "native_launchd_pid1_verified": false,
+    "springboard_runtime_verified": false
+  },
+  "root_layout_host_probe": {
+    "driver": "NativeUfs/RootLayout.h",
+    "source": "donor",
+    "synthetic_gpt": true,
+    "real_shngroot_header": true,
+    "userdata_windows": 2,
+    "unixnu_only": "no userdata partition",
+    "altered_header_status": 3
+  }
+}

@@ -1,0 +1,236 @@
+diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
+--- a/osfmk/arm64/sagit_input_probe.c
++++ b/osfmk/arm64/sagit_input_probe.c
+@@ -27,6 +27,7 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ #include "sagit_hid_publication.h"
++#include "sagit_hid_parser.h"
+ 
+ #ifdef SAGIT_INPUT_HOST_TEST
+ #include <stdio.h>
+@@ -1673,6 +1674,22 @@
+ };
+ static struct sagit_hid_delivery_state g_hid_delivery;
+ 
++static int
++sagit_hid_consume(const uint8_t *bytes, size_t length, void *context)
++{
++	struct sagit_hid_sample sample;
++	int rc = sagit_hid_parser_read(bytes, length, &sample);
++	if (rc != SAGIT_HID_OK) {
++		return rc;
++	}
++	if (g_input.hid_reports < MAX_LOG_LINES) {
++		SAGIT_INPUT_PRINTF("sagit_input parsed[%u]: tips=%#x x0=%u y0=%u scan=%u\n",
++		    g_input.hid_reports + 1U, (unsigned)sample.tips,
++		    (unsigned)sample.x[0], (unsigned)sample.y[0], (unsigned)sample.scan_time);
++	}
++	return sagit_hid_diagnostic_sink(bytes, length, context);
++}
++
+ static void
+ sagit_hid_emit_frame(const struct sagit_touch_frame *frame)
+ {
+@@ -1683,7 +1700,7 @@
+ 	struct sagit_hid_digitizer_report report = {0};
+ 	int rc = sagit_hid_publish_touch_frame(frame,
+ 	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, xnu_now_us(NULL) * 1000ULL,
+-	    &g_hid_delivery, sagit_hid_diagnostic_sink, &g_hid_diagnostic,
++	    &g_hid_delivery, sagit_hid_consume, &g_hid_diagnostic,
+ 	    &report);
+ 	if (g_input.hid_reports < MAX_LOG_LINES) {
+ 		g_input.hid_reports++;
+@@ -1704,7 +1721,7 @@
+ 	struct sagit_hid_digitizer_report report = {0};
+ 	int rc = sagit_hid_delivery_terminal_release(&g_hid_delivery,
+ 	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, xnu_now_us(NULL) * 1000ULL,
+-	    sagit_hid_diagnostic_sink, &g_hid_diagnostic, &report);
++	    sagit_hid_consume, &g_hid_diagnostic, &report);
+ 	if (g_input.hid_reports < MAX_LOG_LINES) {
+ 		g_input.hid_reports++;
+ 		SAGIT_INPUT_PRINTF(
+@@ -2129,6 +2146,14 @@
+ 		return;
+ 	}
+ 
++	if (g_input.hid_publish && g_input.touch_active) {
++		int rc = sagit_hid_parser_open();
++		SAGIT_INPUT_PRINTF("sagit_input descriptor parser: rc=%d native_abi=0\n", rc);
++		if (rc != SAGIT_HID_OK) {
++			g_input.hid_publish = false;
++		}
++	}
++
+ 	SAGIT_INPUT_PRINTF("sagit_input: polling started (spmi=%u touch=%u max_ticks=%u)\n",
+ 	    g_input.spmi_active ? 1U : 0U,
+ 	    g_input.touch_active ? 1U : 0U,
+@@ -2184,6 +2209,7 @@
+ 	}
+ 
+ 	sagit_hid_terminal_epilogue();
++	sagit_hid_parser_close();
+ 	SAGIT_INPUT_PRINTF("sagit_input: polling stopped (ticks=%u logs=%u)\n",
+ 	    g_input.ticks, g_input.log_lines);
+ 	thread_terminate_self();
+diff --git a/osfmk/arm64/sagit_hid_parser.c b/osfmk/arm64/sagit_hid_parser.c
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_hid_parser.c
+@@ -0,0 +1,133 @@
++#include "sagit_hid_parser.h"
++#include "IOHIDDescriptorParser.h"
++#include <string.h>
++
++enum {
++	kDesktopPage = 1,
++	kDigitizerPage = 0x0d,
++	kTouchScreen = 4,
++	kFinger = 0x22,
++	kTipSwitch = 0x42,
++	kInRange = 0x32,
++	kConfidence = 0x47,
++	kContactIdentifier = 0x51,
++	kContactCount = 0x54,
++	kScanTime = 0x56,
++	kX = 0x30,
++	kY = 0x31,
++	kApplication = 1,
++	kFirstFinger = 2,
++	kNodeCount = kFirstFinger + SAGIT_HID_MAX_CONTACTS,
++};
++
++static HIDPreparsedDataRef parser;
++
++void
++sagit_hid_parser_close(void)
++{
++	if (parser != NULL) {
++		HIDCloseReportDescriptor(parser);
++		parser = NULL;
++	}
++}
++
++int
++sagit_hid_parser_open(void)
++{
++	uint8_t descriptor[SAGIT_HID_DESCRIPTOR_BYTES];
++	HIDCaps caps = {0};
++	HIDCollectionNode nodes[kNodeCount] = {0};
++	UInt32 count = kNodeCount;
++
++	if (parser != NULL ||
++	    sagit_hid_build_descriptor(descriptor, sizeof(descriptor)) != sizeof(descriptor)) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++	HIDPreparsedDataRef candidate = NULL;
++	if (HIDOpenReportDescriptor(descriptor, sizeof(descriptor), &candidate,
++	    kHIDFlag_StrictErrorChecking) != kHIDSuccess) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++	if (HIDGetCaps(candidate, &caps) != kHIDSuccess ||
++	    caps.usagePage != kDigitizerPage || caps.usage != kTouchScreen ||
++	    caps.inputReportByteLength != SAGIT_HID_DIGITIZER_REPORT_BYTES ||
++	    caps.featureReportByteLength != 2 || caps.numberCollectionNodes != kNodeCount ||
++	    HIDGetCollectionNodes(nodes, &count, candidate) != kHIDSuccess || count != kNodeCount ||
++	    nodes[kApplication].numberOfChildren != SAGIT_HID_MAX_CONTACTS) {
++		goto fail;
++	}
++	for (unsigned i = kFirstFinger; i < count; ++i) {
++		if (nodes[i].parent != kApplication || nodes[i].collectionUsage != kFinger ||
++		    nodes[i].collectionUsagePage != kDigitizerPage) {
++			goto fail;
++		}
++	}
++	parser = candidate;
++	return SAGIT_HID_OK;
++
++fail:
++	HIDCloseReportDescriptor(candidate);
++	return SAGIT_HID_ERR_INVALID;
++}
++
++static bool
++read_value(uint8_t *report, UInt32 collection, HIDUsage page, HIDUsage usage,
++    uint16_t limit, uint16_t *out)
++{
++	SInt32 value = 0;
++	if (HIDGetUsageValue(kHIDInputReport, page, collection, usage, &value, parser,
++	    report, SAGIT_HID_DIGITIZER_REPORT_BYTES) != kHIDSuccess ||
++	    value < 0 || value > limit) {
++		return false;
++	}
++	*out = (uint16_t)value;
++	return true;
++}
++
++int
++sagit_hid_parser_read(const uint8_t *bytes, size_t length, struct sagit_hid_sample *sample)
++{
++	uint8_t report[SAGIT_HID_DIGITIZER_REPORT_BYTES];
++	if (parser == NULL || bytes == NULL || sample == NULL || length != sizeof(report) ||
++	    bytes[0] != SAGIT_HID_DIGITIZER_REPORT_ID) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++	/* The parser takes mutable input. Preserve the report delivered to the next consumer. */
++	memcpy(report, bytes, sizeof(report));
++	struct sagit_hid_sample next = {0};
++	uint16_t expected = 0;
++	if (!read_value(report, kApplication, kDigitizerPage, kContactCount,
++	    SAGIT_HID_MAX_CONTACTS, &expected) ||
++	    !read_value(report, kApplication, kDigitizerPage, kScanTime, UINT16_MAX, &next.scan_time)) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++	unsigned active = 0;
++	for (unsigned slot = 0; slot < SAGIT_HID_MAX_CONTACTS; ++slot) {
++		const UInt32 node = kFirstFinger + slot;
++		uint16_t identifier = 0;
++		HIDUsage buttons[4] = {0};
++		UInt32 count = sizeof(buttons) / sizeof(buttons[0]);
++		if (!read_value(report, node, kDigitizerPage, kContactIdentifier,
++		    SAGIT_HID_MAX_CONTACTS - 1, &identifier) || identifier != slot ||
++		    !read_value(report, node, kDesktopPage, kX, 32767, &next.x[slot]) ||
++		    !read_value(report, node, kDesktopPage, kY, 32767, &next.y[slot]) ||
++		    HIDGetButtonsOnPage(kHIDInputReport, kDigitizerPage, node, buttons, &count,
++		    parser, report, sizeof(report)) != kHIDSuccess) {
++			return SAGIT_HID_ERR_INVALID;
++		}
++		if (count == 1 && buttons[0] == kConfidence) {
++			continue;
++		}
++		if (count != 3 || buttons[0] != kTipSwitch ||
++		    buttons[1] != kInRange || buttons[2] != kConfidence) {
++			return SAGIT_HID_ERR_INVALID;
++		}
++		next.tips |= (uint16_t)(1U << slot);
++		active++;
++	}
++	if (active != expected) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++	*sample = next;
++	return SAGIT_HID_OK;
++}
+diff --git a/osfmk/arm64/sagit_hid_parser.h b/osfmk/arm64/sagit_hid_parser.h
+new file mode 100644
+--- /dev/null
++++ b/osfmk/arm64/sagit_hid_parser.h
+@@ -0,0 +1,18 @@
++#ifndef SAGIT_HID_PARSER_H
++#define SAGIT_HID_PARSER_H
++
++#include "sagit_hid_publication.h"
++
++struct sagit_hid_sample {
++	uint16_t tips;
++	uint16_t scan_time;
++	uint16_t x[SAGIT_HID_MAX_CONTACTS];
++	uint16_t y[SAGIT_HID_MAX_CONTACTS];
++};
++
++/* The single input polling thread owns the parser from open through close. */
++int sagit_hid_parser_open(void);
++int sagit_hid_parser_read(const uint8_t *bytes, size_t length, struct sagit_hid_sample *sample);
++void sagit_hid_parser_close(void);
++
++#endif
