@@ -13,7 +13,7 @@ diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_input_probe.c
-@@ -0,0 +1,2081 @@
+@@ -0,0 +1,2162 @@
 +/*
 + * Clean-room read-only PM8998 SPMI button probe and BLSP1 QUP5 I2C
 + * Synaptics DSX RMI4 touch probe for Xiaomi Mi 6 (sagit, MSM8998).
@@ -220,6 +220,7 @@ new file mode 100644
 +	MAX_BUSY_TICKS        = 2500U,  /* 25 seconds of pauses @ 10 ms */
 +	MAX_LOG_LINES         = 2000U,
 +	MAX_TOUCH_ERRS        = 5U,
++	MAX_RMI4_I2C_ERROR_LOGS = 5U,
 +	IDLE_TOUCH_DIVIDER    = 10U,    /* read touch every 100 ms when INT_N high */
 +};
 +
@@ -565,6 +566,16 @@ new file mode 100644
 +	uint32_t rx_size;
 +};
 +
++struct sagit_qup_xfer_diag {
++	int rc;
++	uint32_t op;
++	uint32_t status;
++	uint32_t errors;
++	uint32_t received;
++	uint32_t tx_size;
++	uint32_t rx_size;
++};
++
 +struct sagit_qup_i2c {
 +	const struct sagit_io_ops *ops;
 +	void *ctx;
@@ -574,6 +585,8 @@ new file mode 100644
 +	uint32_t in_size;
 +	uint32_t clk_ctl;
 +	bool configured;
++	struct sagit_qup_xfer_diag last_xfer;
++	unsigned rmi4_error_logs;
 +};
 +
 +static bool
@@ -722,18 +735,33 @@ new file mode 100644
 +sagit_qup_read_fifo(struct sagit_qup_i2c *qup,
 +    struct sagit_qup_packet *pkt, uint32_t *received, uint32_t chunk_bytes)
 +{
-+	for (uint32_t n = 0; n < chunk_bytes && *received < pkt->rx_size; n += 4U) {
++	if (pkt->rx_size > sizeof(pkt->rx) || *received >= pkt->rx_size) {
++		return;
++	}
++	uint32_t remaining = pkt->rx_size - *received;
++	uint32_t end = *received + (chunk_bytes < remaining ? chunk_bytes : remaining);
++	while (*received < end) {
 +		uint32_t word = qup->ops->read32(qup->ctx, QUP_INPUT_FIFO);
-+		for (uint32_t b = 0; b < 4U && *received < pkt->rx_size; b++) {
++		for (uint32_t b = 0; b < 4U && *received < end; b++) {
 +			pkt->rx[(*received)++] = (uint8_t)(word & 0xffU);
 +			word >>= 8;
 +		}
 +	}
 +}
 +
++static void
++sagit_qup_sample_xfer(struct sagit_qup_i2c *qup)
++{
++	struct sagit_qup_xfer_diag *diag = &qup->last_xfer;
++	diag->status = qup->ops->read32(qup->ctx, QUP_I2C_STATUS);
++	diag->errors = qup->ops->read32(qup->ctx, QUP_ERROR_FLAGS);
++	diag->op = qup->ops->read32(qup->ctx, QUP_OPERATIONAL);
++}
++
 +static int
 +sagit_qup_finish(struct sagit_qup_i2c *qup, int rc)
 +{
++	qup->last_xfer.rc = rc;
 +	qup->ops->write32(qup->ctx, QUP_SW_RESET, 1U);
 +	return rc;
 +}
@@ -742,7 +770,12 @@ new file mode 100644
 +sagit_qup_i2c_xfer(struct sagit_qup_i2c *qup, uint8_t addr7,
 +    struct sagit_i2c_msg *msgs, unsigned count, uint32_t timeout_us)
 +{
-+	if (qup == NULL || !qup->configured || qup->out_size == 0U || qup->in_size == 0U) {
++	if (qup == NULL) {
++		return I2C_ERR_NOT_READY;
++	}
++	struct sagit_qup_xfer_diag *diag = &qup->last_xfer;
++	*diag = (struct sagit_qup_xfer_diag){ .rc = I2C_ERR_NOT_READY };
++	if (!qup->configured || qup->out_size == 0U || qup->in_size == 0U) {
 +		return I2C_ERR_NOT_READY;
 +	}
 +	if (timeout_us == 0U) {
@@ -752,28 +785,35 @@ new file mode 100644
 +	struct sagit_qup_packet pkt;
 +	int rc = sagit_qup_encode(addr7, msgs, count, &pkt);
 +	if (rc != I2C_OK) {
++		diag->rc = rc;
 +		return rc;
 +	}
++	diag->tx_size = pkt.tx_size;
++	diag->rx_size = pkt.rx_size;
 +
 +	uint64_t deadline = qup->ops->now_us(qup->ctx) + timeout_us;
 +	while ((qup->ops->read32(qup->ctx, QUP_I2C_STATUS) & QUP_I2C_BUS_ACTIVE) != 0U) {
 +		if (qup->ops->now_us(qup->ctx) >= deadline) {
 +			/* Never reset a bus actively owned by another master. */
++			sagit_qup_sample_xfer(qup);
++			diag->rc = I2C_ERR_TIMEOUT;
 +			return I2C_ERR_TIMEOUT;
 +		}
 +		qup->ops->delay_us(qup->ctx, 10U);
 +	}
 +
 +	qup->ops->write32(qup->ctx, QUP_SW_RESET, 1U);
++	rc = I2C_ERR_TIMEOUT;
 +	if (!sagit_qup_wait_state(qup, QUP_STATE_RESET, deadline)) {
-+		return sagit_qup_finish(qup, I2C_ERR_TIMEOUT);
++		goto setup_failed;
 +	}
 +
 +	qup->ops->write32(qup->ctx, QUP_CONFIG,
 +	    QUP_CFG_I2C_BASE | (pkt.rx_size == 0U ? QUP_CFG_NO_INPUT : 0U));
 +	while ((qup->ops->read32(qup->ctx, QUP_STATE) & QUP_CONFIG_VALID) == 0U) {
 +		if (qup->ops->now_us(qup->ctx) >= deadline) {
-+			return sagit_qup_finish(qup, I2C_ERR_UNSUPPORTED);
++			rc = I2C_ERR_UNSUPPORTED;
++			goto setup_failed;
 +		}
 +		qup->ops->delay_us(qup->ctx, 1U);
 +	}
@@ -794,37 +834,36 @@ new file mode 100644
 +	qup->ops->write32(qup->ctx, QUP_MX_READ_CNT, rx_block ? 0U : pkt.rx_size);
 +
 +	if (!sagit_qup_wait_state(qup, QUP_STATE_RUN, deadline)) {
-+		return sagit_qup_finish(qup, I2C_ERR_TIMEOUT);
++		goto setup_failed;
 +	}
 +	qup->ops->write32(qup->ctx, QUP_I2C_CLK_CTL, qup->clk_ctl);
 +	if (!sagit_qup_wait_state(qup, QUP_STATE_PAUSE, deadline)) {
-+		return sagit_qup_finish(qup, I2C_ERR_TIMEOUT);
++		goto setup_failed;
 +	}
 +
 +	uint32_t sent = 0U;
-+	uint32_t received = 0U;
 +	if (!tx_block) {
 +		sagit_qup_write_fifo(qup, &pkt, &sent, pkt.tx_size);
 +	}
 +	if (!sagit_qup_wait_state(qup, QUP_STATE_RUN, deadline)) {
-+		return sagit_qup_finish(qup, I2C_ERR_TIMEOUT);
++		goto setup_failed;
 +	}
 +
 +	bool tx_done = false;
 +	bool rx_done = (pkt.rx_size == 0U);
 +
 +	for (;;) {
-+		uint32_t status = qup->ops->read32(qup->ctx, QUP_I2C_STATUS);
-+		uint32_t errors = qup->ops->read32(qup->ctx, QUP_ERROR_FLAGS);
++		sagit_qup_sample_xfer(qup);
++		uint32_t status = diag->status;
++		uint32_t op = diag->op;
 +		if ((status & QUP_I2C_NACK_BIT) != 0U) {
 +			return sagit_qup_finish(qup, I2C_ERR_NACK);
 +		}
 +		if ((status & QUP_I2C_BUS_ERR_MASK) != 0U ||
-+		    (errors & QUP_CORE_ERR_MASK) != 0U) {
++		    (diag->errors & QUP_CORE_ERR_MASK) != 0U) {
 +			return sagit_qup_finish(qup, I2C_ERR_BUS);
 +		}
 +
-+		uint32_t op = qup->ops->read32(qup->ctx, QUP_OPERATIONAL);
 +		if ((op & QUP_OP_MAX_OUT_DONE) != 0U ||
 +		    (!tx_block && (op & QUP_OP_OUT_SVC) != 0U &&
 +		     (op & QUP_OP_OUT_NOT_EMPTY) == 0U)) {
@@ -839,14 +878,21 @@ new file mode 100644
 +			qup->ops->write32(qup->ctx, QUP_OPERATIONAL, QUP_OP_OUT_SVC);
 +			sagit_qup_write_fifo(qup, &pkt, &sent, qup->out_block);
 +		}
-+		if ((op & QUP_OP_IN_SVC) != 0U &&
-+		    (!rx_block || (op & QUP_OP_IN_BLK_READ) != 0U)) {
-+			qup->ops->write32(qup->ctx, QUP_OPERATIONAL, QUP_OP_IN_SVC);
-+			sagit_qup_read_fifo(qup, &pkt, &received,
++		bool in_service = (op & QUP_OP_IN_SVC) != 0U;
++		uint32_t remaining = pkt.rx_size - diag->received;
++		/* MAX_IN_DONE can expose a short final block without a block request. */
++		bool final_partial = rx_block && rx_done &&
++		    remaining != 0U && remaining < qup->in_block;
++		if ((in_service && (!rx_block || (op & QUP_OP_IN_BLK_READ) != 0U)) ||
++		    final_partial) {
++			if (in_service) {
++				qup->ops->write32(qup->ctx, QUP_OPERATIONAL, QUP_OP_IN_SVC);
++			}
++			sagit_qup_read_fifo(qup, &pkt, &diag->received,
 +			    rx_block ? qup->in_block : pkt.rx_size);
 +		}
 +
-+		if (sent == pkt.tx_size && received == pkt.rx_size &&
++		if (sent == pkt.tx_size && diag->received == pkt.rx_size &&
 +		    tx_done && rx_done && (status & QUP_I2C_BUS_ACTIVE) == 0U) {
 +			sagit_qup_decode(msgs, count, &pkt);
 +			return sagit_qup_finish(qup, I2C_OK);
@@ -857,6 +903,10 @@ new file mode 100644
 +		}
 +		qup->ops->delay_us(qup->ctx, 10U);
 +	}
++
++setup_failed:
++	sagit_qup_sample_xfer(qup);
++	return sagit_qup_finish(qup, rc);
 +}
 +
 +static bool
@@ -1006,6 +1056,62 @@ new file mode 100644
 +		return false;
 +	}
 +	return bus->read_reg(bus->ctx, (uint8_t)(full_addr & 0xffU), buf, len);
++}
++
++static void
++sagit_rmi4_log_read_failure(struct sagit_qup_i2c *qup, uint16_t addr, uint8_t len)
++{
++	if (qup->rmi4_error_logs >= MAX_RMI4_I2C_ERROR_LOGS) {
++		return;
++	}
++	qup->rmi4_error_logs++;
++	const struct sagit_qup_xfer_diag *diag = &qup->last_xfer;
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input: RMI4 I2C read failed rc=%d addr=0x%04x len=%u "
++	    "op=0x%08x status=0x%08x errors=0x%08x received=%u "
++	    "tx_size=%u rx_size=%u in_size=%u in_block=%u\n",
++	    diag->rc, (unsigned)addr, (unsigned)len, diag->op, diag->status,
++	    diag->errors, diag->received, diag->tx_size, diag->rx_size,
++	    qup->in_size, qup->in_block);
++}
++
++static bool
++sagit_rmi4_poll_read(const struct sagit_rmi4_bus *bus, struct sagit_rmi4_info *info,
++    struct sagit_qup_i2c *qup, uint16_t addr, uint8_t *buf, uint8_t len)
++{
++	if (sagit_rmi4_read(bus, info, addr, buf, len)) {
++		return true;
++	}
++	if (sagit_rmi4_range_ok(addr, len)) {
++		sagit_rmi4_log_read_failure(qup, addr, len);
++	}
++	return false;
++}
++
++static bool
++xnu_i2c_read_reg(void *ctx, uint8_t reg, uint8_t *buf, uint8_t len)
++{
++	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
++	struct sagit_i2c_msg msgs[2] = {
++		{ .read = false, .len = 1U, .buf = &reg },
++		{ .read = true, .len = len, .buf = buf },
++	};
++	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, msgs, 2U, QUP_XFER_TIMEOUT_US) == I2C_OK;
++}
++
++static bool
++xnu_i2c_write_reg(void *ctx, uint8_t reg, uint8_t value)
++{
++	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
++	uint8_t cmd[2] = { reg, value };
++	struct sagit_i2c_msg msg = { .read = false, .len = 2U, .buf = cmd };
++	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, &msg, 1U, QUP_XFER_TIMEOUT_US) == I2C_OK;
++}
++
++static bool
++xnu_i2c_select_page(void *ctx, uint8_t page)
++{
++	return xnu_i2c_write_reg(ctx, RMI4_PAGE_SELECT_REG, page);
 +}
 +
 +static bool
@@ -1395,32 +1501,6 @@ new file mode 100644
 +};
 +
 +static struct sagit_input_state g_input;
-+
-+static bool
-+xnu_i2c_read_reg(void *ctx, uint8_t reg, uint8_t *buf, uint8_t len)
-+{
-+	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
-+	struct sagit_i2c_msg msgs[2] = {
-+		{ .read = false, .len = 1U, .buf = &reg },
-+		{ .read = true, .len = len, .buf = buf },
-+	};
-+	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, msgs, 2U, QUP_XFER_TIMEOUT_US) == I2C_OK;
-+}
-+
-+static bool
-+xnu_i2c_write_reg(void *ctx, uint8_t reg, uint8_t value)
-+{
-+	struct sagit_qup_i2c *qup = (struct sagit_qup_i2c *)ctx;
-+	uint8_t cmd[2] = { reg, value };
-+	struct sagit_i2c_msg msg = { .read = false, .len = 2U, .buf = cmd };
-+	return sagit_qup_i2c_xfer(qup, RMI4_I2C_ADDR, &msg, 1U, QUP_XFER_TIMEOUT_US) == I2C_OK;
-+}
-+
-+static bool
-+xnu_i2c_select_page(void *ctx, uint8_t page)
-+{
-+	return xnu_i2c_write_reg(ctx, RMI4_PAGE_SELECT_REG, page);
-+}
 +
 +static void
 +log_limited(const char *msg)
@@ -1858,7 +1938,7 @@ new file mode 100644
 +	uint8_t status_buf[5] = { 0 };
 +	uint8_t st_len = (uint8_t)(g_input.rmi_info.irq_bytes + 1U);
 +	if (st_len > sizeof(status_buf) ||
-+	    !sagit_rmi4_read(&g_input.rmi_bus, &g_input.rmi_info,
++	    !sagit_rmi4_poll_read(&g_input.rmi_bus, &g_input.rmi_info, &g_input.qup,
 +	        g_input.rmi_info.f01.data, status_buf, st_len)) {
 +		if (++g_input.touch_errs >= MAX_TOUCH_ERRS) {
 +			g_input.touch_active = false;
@@ -1876,7 +1956,8 @@ new file mode 100644
 +
 +	uint8_t raw[RMI4_MAX_CONTACTS * 8U];
 +	uint8_t len = (uint8_t)(g_input.rmi_info.max_contacts * 8U);
-+	if (!sagit_rmi4_read(&g_input.rmi_bus, &g_input.rmi_info,
++	/* F12 Data1 is one packet register. Keep its object array in one read. */
++	if (!sagit_rmi4_poll_read(&g_input.rmi_bus, &g_input.rmi_info, &g_input.qup,
 +	    g_input.rmi_info.f12_data_addr, raw, len)) {
 +		if (++g_input.touch_errs >= MAX_TOUCH_ERRS) {
 +			g_input.touch_active = false;

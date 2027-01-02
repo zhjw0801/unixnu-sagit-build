@@ -343,28 +343,6 @@ if ! git -C "$SRC" apply --reverse --check "$ROOT/rebased/01-driver-edits.patch"
   git -C "$SRC" apply "$ROOT/rebased/01-driver-edits.patch"
 fi
 
-echo "== ArmCpu sleep hook (weak import unresolved on XNU 8796; same fix as BLA-J build.sh) =="
-python3 - "$SRC/drivers/ArmCpu/ArmCpu.cpp" <<'PY'
-import sys
-path = sys.argv[1]
-text = open(path).read()
-old = 'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) __attribute__((weak_import));'
-new = 'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) = nullptr;'
-if old in text:
-    text = text.replace(old, new)
-if '&arm64_platform_sleep_hook && ' in text:
-    text = text.replace('&arm64_platform_sleep_hook && ', '')
-if '&arm64_platform_sleep_hook' in text:
-    raise SystemExit('ArmCpu.cpp: remaining &arm64_platform_sleep_hook reference')
-if new not in text:
-    raise SystemExit('ArmCpu.cpp: sleep hook declaration not found')
-open(path, 'w').write(text)
-print('ArmCpu.cpp: arm64_platform_sleep_hook defined locally, guard dropped')
-PY
-if [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
-  python3 "$ROOT/scripts/patch-armcpu-msm8998.py" "$SRC/drivers/ArmCpu/ArmCpu.cpp"
-fi
-
 echo "== 0027 guard =="
 python3 - "$SRC/package/UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.c" <<'PY'
 import sys
@@ -706,6 +684,28 @@ fi
 echo "== unixnu fetch =="
 cd "$SRC"
 python3 ./unixnu fetch -D "$DEV"
+
+echo "== ArmCpu sleep hook (after unixnu fetch so submodule sync cannot revert it) =="
+python3 - "$SRC/drivers/ArmCpu/ArmCpu.cpp" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+old = 'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) __attribute__((weak_import));'
+new = 'extern "C" void (*arm64_platform_sleep_hook) (boolean_t boot_cpu) = nullptr;'
+if old in text:
+    text = text.replace(old, new)
+if '&arm64_platform_sleep_hook && ' in text:
+    text = text.replace('&arm64_platform_sleep_hook && ', '')
+if '&arm64_platform_sleep_hook' in text:
+    raise SystemExit('ArmCpu.cpp: remaining &arm64_platform_sleep_hook reference')
+if new not in text:
+    raise SystemExit('ArmCpu.cpp: sleep hook declaration not found')
+open(path, 'w').write(text)
+print('ArmCpu.cpp: arm64_platform_sleep_hook defined locally, guard dropped')
+PY
+if [ "$SAGIT_ARMCPU_GIC" = 1 ]; then
+  python3 "$ROOT/scripts/patch-armcpu-msm8998.py" "$SRC/drivers/ArmCpu/ArmCpu.cpp"
+fi
 
 echo "== prelink 0026 guard: upstream 0025 is truncated, 0026 carries libm rows + span shrink =="
 python3 - "$SRC/kits/XnuPrelink/emit_prelink.py" <<'PY'
