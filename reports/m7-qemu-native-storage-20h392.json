@@ -1,0 +1,108 @@
+{
+  "target": "storage",
+  "kernel_sha256": "0e6a5bd7411a311391dfc3de0d325a480c7f62f19058b88c0378c08499bd5518",
+  "prelink_sha256": "70773cb37b3ec640de01422de958889cd7adb3bbea03edb00c10ff21b6e7bb60",
+  "component_count": 5,
+  "virtio_archive_sha256": "9d68fdb102434aecd30a6788cffe27b7af655e2b3baaf3fb17385ee27803ad07",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "emulator": "QEMU emulator version 9.2.4",
+  "stop": "two read-only whole media",
+  "checkpoints": [
+    "_mac_policy_initmach",
+    "_StartIOKitMatching",
+    "_IOKitBSDInit",
+    "_native_virtio_read_checkpoint",
+    "_native_virtio_read_checkpoint",
+    "_sagit_vm_media_checkpoint",
+    "_sagit_vm_media_checkpoint"
+  ],
+  "gic_ready": true,
+  "native_read_count": 6,
+  "native_read_failures": 0,
+  "media": {
+    "SystemOS": {
+      "name": "SystemOS",
+      "bsd_name": "disk0",
+      "registry_ids": {
+        "NativeVirtioBlock": 4294967635,
+        "IOBlockStorageDriver": 4294967697,
+        "IOMedia": 4294967698,
+        "IOMediaBSDClient": 4294967702
+      },
+      "size": 2743074816,
+      "preferred_block_size": 512,
+      "whole": true,
+      "active": true,
+      "writable": false,
+      "volume_uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550",
+      "media_reads": {
+        "NXSB": {
+          "offset": 0,
+          "sha256": "d98540897d98f6cfd696ae3668015255e5003c696082dca7fb85bc57bcd6f020"
+        },
+        "APSB": {
+          "offset": 14553088,
+          "sha256": "2b2cea647ef0a87cf63d744e4531fb3d6cd7d1e07b03b4b392d3fc01c7a90ee3"
+        }
+      },
+      "mmio": "0xa000200",
+      "sectors": 5357568,
+      "sector_sha256": "c0f7726383d9c02128b0b4add02b4c9be8f3d74d5eae5de4cdd1adb06d7f98ab"
+    },
+    "OS": {
+      "name": "OS",
+      "bsd_name": "disk1",
+      "registry_ids": {
+        "NativeVirtioBlock": 4294967633,
+        "IOBlockStorageDriver": 4294967699,
+        "IOMedia": 4294967700,
+        "IOMediaBSDClient": 4294967703
+      },
+      "size": 5488281088,
+      "preferred_block_size": 512,
+      "whole": true,
+      "active": true,
+      "writable": false,
+      "volume_uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE",
+      "media_reads": {
+        "NXSB": {
+          "offset": 17408,
+          "sha256": "bd526fa74ee01258a350265e5c02a26f6c3e0bc5d3d5cdcdeb49521e190afc0e"
+        },
+        "APSB": {
+          "offset": 87614464,
+          "sha256": "3ba64709a924bd3bcc288973118e47c0baa5a43f9dbc2d56da3e27f71105e59a"
+        }
+      },
+      "mmio": "0xa000000",
+      "sectors": 10719299,
+      "sector_sha256": "663176f2ffa9f764d94a869ce3b6a6e55cb2c6c342bca832bec241826347df0b"
+    }
+  },
+  "xnu_virtio_publication_verified": true,
+  "backend": {
+    "OS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    },
+    "SystemOS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    }
+  },
+  "serial": [
+    "ENTRY-PROBE: CurrentEL=0x0000000000000004",
+    "ENTRY-PROBE: MMFR0=0x0000022200101122",
+    "ENTRY-PROBE: CNTFRQ=0x0000000003b9aca0",
+    "ENTRY-PROBE: entering unchanged kernel"
+  ],
+  "xnu_root_mount_verified": false,
+  "native_launchd_pid1_verified": false,
+  "device_booted": false
+}

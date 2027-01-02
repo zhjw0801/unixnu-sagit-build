@@ -1,0 +1,163 @@
+{
+  "compile_flags": [
+    "-std=c++17",
+    "-Wall",
+    "-Wextra"
+  ],
+  "compiler": "clang++",
+  "coverage_notes": [
+    "selectBoard and selectSNOCBoard validate the container magic and TLV layout. The format parsed by these APIs has no version or checksum field."
+  ],
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "sanitizers": {
+    "available": true,
+    "flags": [
+      "-fsanitize=address,undefined",
+      "-fno-sanitize-recover=all"
+    ],
+    "probe_compile_exit_code": 0,
+    "probe_run_exit_code": 0
+  },
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/baseband/QcomBaseband/BasebandFIFO.h": {
+      "sha256": "ffc11acd92866a34a89bb470bda9a3c2da4291e9e367fa68288b6b0c50749d50",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/BasebandProtocol.h": {
+      "sha256": "83dfdc3fce3f7a4d20fb09ced4c24fee38ea34a09a23a62792aa19a7ee1c0d21",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/WLANProtocol.h": {
+      "sha256": "3a6e54facb7dfce38fa51639bcc40fd4dd7092126ee1cb27c8d49639f31613d1",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/wifi/QcomWLAN/WLANBoardData.h": {
+      "sha256": "cc1829dede3c92db2a36f9eef188eb8aab60a8b28b4ca78b45686447510a42b2",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/wifi/QcomWLAN/WLANCopyEngine.h": {
+      "sha256": "e7a9b4560528ba85e251e52998748f57e35b823ce1787aead6adf552b379729e",
+      "verified": true
+    }
+  },
+  "suites": {
+    "baseband-fifo": {
+      "cases": {
+        "capacity_bounds_allow_exact_maximum": "PASS",
+        "contiguous_push_peek_and_partial_consume": "PASS",
+        "corrupted_head_or_tail_quarantines_until_reinitialization": "PASS",
+        "cursor_read_failure_is_retriable_and_keeps_last_observation": "PASS",
+        "empty_fifo_allows_zero_length_peek_and_rejects_consume": "PASS",
+        "failed_cursor_publish_or_kick_quarantines_fifo": "PASS",
+        "full_fifo_reserves_notification_and_empty_slots": "PASS",
+        "peek_and_consume_reject_out_of_range_requests": "PASS",
+        "rejects_invalid_push_and_notification_sizes": "PASS",
+        "wrapped_push_peek_and_consume_on_aligned_non_power_of_two_capacity": "PASS",
+        "wrapped_push_zero_pads_to_eight_bytes": "PASS",
+        "wrapped_read_failure_preserves_tail_and_can_be_retried": "PASS",
+        "write_or_pad_failure_does_not_publish_head": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/BasebandProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/baseband/QcomBaseband/BasebandFIFO.h",
+      "run_exit_code": 0,
+      "sanitized": {
+        "compile_exit_code": 0,
+        "run_exit_code": 0,
+        "test_count": 13,
+        "verdict": "PASS"
+      },
+      "source": "tools/test-m9-baseband-fifo-host.cpp",
+      "test_count": 13,
+      "verdict": "PASS"
+    },
+    "wlan-board": {
+      "cases": {
+        "binary_identity_is_length_delimited": "PASS",
+        "checks_all_truncation_offsets": "PASS",
+        "checks_container_size_limit": "PASS",
+        "checks_data_size_limits": "PASS",
+        "checks_input_pointers_and_identity_size_limit": "PASS",
+        "rejects_duplicate_identity_and_malformed_entries_after_match": "PASS",
+        "rejects_each_corrupt_magic_byte_including_terminator": "PASS",
+        "rejects_inner_length_and_padding_overruns": "PASS",
+        "rejects_missing_misordered_and_duplicate_subrecords": "PASS",
+        "rejects_missing_outer_padding_and_partial_trailing_header": "PASS",
+        "rejects_wrapping_tlv_lengths": "PASS",
+        "selects_exact_entry_and_returns_original_payload": "PASS",
+        "skips_unknown_tlvs_and_uses_relative_four_byte_padding": "PASS",
+        "snoc_ids_use_short_lowercase_hex_and_exact_match": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/WLANProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/wifi/QcomWLAN/WLANBoardData.h",
+      "run_exit_code": 0,
+      "sanitized": {
+        "compile_exit_code": 0,
+        "run_exit_code": 0,
+        "test_count": 14,
+        "verdict": "PASS"
+      },
+      "source": "tools/test-m9-wlan-board-host.cpp",
+      "test_count": 14,
+      "verdict": "PASS"
+    },
+    "wlan-ce": {
+      "cases": {
+        "descriptor_accepts_exact_limits": "PASS",
+        "descriptor_layout_and_little_endian_fields": "PASS",
+        "descriptor_rejects_invalid_fields_without_modifying_output": "PASS",
+        "dma_alignment_and_overflow_checks": "PASS",
+        "generation_does_not_wrap": "PASS",
+        "host_pipe_table_has_valid_ring_sizes": "PASS",
+        "maximum_ring_capacity_and_wrap": "PASS",
+        "minimum_ring_capacity_and_wrap": "PASS",
+        "ring_preserves_order_and_outputs_on_error": "PASS",
+        "ring_rejects_invalid_epochs_cursors_and_empty_completion": "PASS",
+        "timeout_quarantines_pending_work_until_isolation": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/WLANProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/wifi/QcomWLAN/WLANCopyEngine.h",
+      "run_exit_code": 0,
+      "sanitized": {
+        "compile_exit_code": 0,
+        "run_exit_code": 0,
+        "test_count": 11,
+        "verdict": "PASS"
+      },
+      "source": "tools/test-m9-wlan-ce-host.cpp",
+      "test_count": 11,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 38,
+  "verdict": "PASS",
+  "wlan_ce_compile_rejections": {
+    "rejects_ring_size_0": {
+      "compile_exit_code": 1,
+      "verdict": "PASS"
+    },
+    "rejects_ring_size_1": {
+      "compile_exit_code": 1,
+      "verdict": "PASS"
+    },
+    "rejects_ring_size_3": {
+      "compile_exit_code": 1,
+      "verdict": "PASS"
+    },
+    "rejects_ring_size_4096": {
+      "compile_exit_code": 1,
+      "verdict": "PASS"
+    }
+  }
+}

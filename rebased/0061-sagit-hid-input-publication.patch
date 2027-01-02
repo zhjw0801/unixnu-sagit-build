@@ -1,0 +1,668 @@
+diff --git a/osfmk/arm64/sagit_hid_publication.h b/osfmk/arm64/sagit_hid_publication.h
+new file mode 100644
+index 0000000..ca3e734
+--- /dev/null
++++ b/osfmk/arm64/sagit_hid_publication.h
+@@ -0,0 +1,117 @@
++#ifndef SAGIT_HID_PUBLICATION_H
++#define SAGIT_HID_PUBLICATION_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#define SAGIT_HID_MAX_CONTACTS 10U
++#define SAGIT_HID_REPORT_MAX (2U + SAGIT_HID_MAX_CONTACTS * 8U)
++#define SAGIT_HID_DIGITIZER_CONTACT_BYTES 9U
++#define SAGIT_HID_DIGITIZER_REPORT_BYTES \
++	(1U + SAGIT_HID_MAX_CONTACTS * SAGIT_HID_DIGITIZER_CONTACT_BYTES + 3U)
++#define SAGIT_HID_DESCRIPTOR_BYTES 785U
++#define SAGIT_HID_DIGITIZER_REPORT_ID 1U
++#define SAGIT_HID_DIGITIZER_FEATURE_ID 2U
++
++enum sagit_hid_result {
++	SAGIT_HID_OK = 0,
++	SAGIT_HID_ERR_INVALID = -1,
++	SAGIT_HID_ERR_NO_SINK = -2,
++};
++
++struct sagit_hid_contact {
++	bool active;
++	uint8_t slot;
++	uint16_t x;
++	uint16_t y;
++	uint8_t pressure;
++	uint8_t width;
++};
++
++struct sagit_hid_frame {
++	uint8_t count;
++	uint16_t max_x;
++	uint16_t max_y;
++	struct sagit_hid_contact contacts[SAGIT_HID_MAX_CONTACTS];
++};
++
++struct sagit_hid_report {
++	uint8_t bytes[SAGIT_HID_REPORT_MAX];
++	size_t length;
++	uint8_t contact_count;
++};
++
++struct sagit_hid_digitizer_contact {
++	bool active;
++	uint16_t x;
++	uint16_t y;
++	uint8_t width;
++	uint8_t height;
++};
++
++struct sagit_hid_digitizer_frame {
++	uint16_t max_x;
++	uint16_t max_y;
++	uint64_t scan_time_ns;
++	struct sagit_hid_digitizer_contact contacts[SAGIT_HID_MAX_CONTACTS];
++};
++
++struct sagit_hid_digitizer_report {
++	uint8_t bytes[SAGIT_HID_DIGITIZER_REPORT_BYTES];
++	size_t length;
++	uint8_t contact_count;
++};
++
++struct sagit_hid_delivery_state {
++	struct sagit_hid_digitizer_contact accepted[SAGIT_HID_MAX_CONTACTS];
++	bool neutral_pending;
++};
++
++typedef int (*sagit_hid_report_sink_t)(const uint8_t *bytes, size_t length,
++    void *context);
++
++typedef void (*sagit_hid_diagnostic_logger_t)(const char *event,
++    const uint8_t *bytes, size_t length, void *context);
++
++struct sagit_hid_diagnostic_context {
++	sagit_hid_diagnostic_logger_t logger;
++	void *logger_context;
++	uint8_t previous_contact_count;
++};
++
++/* Build the stable, source-independent report used by the future HID sink. */
++int sagit_hid_build_report(const struct sagit_hid_frame *frame,
++    struct sagit_hid_report *report);
++
++/* Build the fixed 10-slot digitizer report (input report ID 1). */
++int sagit_hid_build_digitizer_report(
++    const struct sagit_hid_digitizer_frame *frame,
++    struct sagit_hid_digitizer_report *report);
++
++/* Build the donor-compatible 10-finger digitizer descriptor. Returns the
++ * number of bytes written, or zero when out is NULL or capacity is too small. */
++size_t sagit_hid_build_descriptor(uint8_t *out, size_t capacity);
++
++/* Install a qualified sink. A missing sink is an explicit qualification result. */
++void sagit_hid_set_report_sink(sagit_hid_report_sink_t sink, void *context);
++int sagit_hid_publish_frame(const struct sagit_hid_frame *frame,
++    struct sagit_hid_report *report);
++int sagit_hid_diagnostic_sink(const uint8_t *bytes, size_t length,
++    void *context);
++
++/* Delivery state advances only after a sink accepts the report. Inactive slots
++ * retain the last accepted XY/width/height across release frames. */
++void sagit_hid_delivery_reset(struct sagit_hid_delivery_state *state);
++void sagit_hid_delivery_release(struct sagit_hid_delivery_state *state);
++bool sagit_hid_delivery_held(const struct sagit_hid_delivery_state *state);
++bool sagit_hid_delivery_releasing(const struct sagit_hid_delivery_state *state);
++int sagit_hid_delivery_send(struct sagit_hid_delivery_state *state,
++    const struct sagit_hid_digitizer_frame *frame,
++    sagit_hid_report_sink_t sink, void *context,
++    struct sagit_hid_digitizer_report *report);
++
++/* False until a reviewed 20H392 OriginalHidDeviceABI is supplied. */
++bool sagit_hid_native_abi_qualified(void);
++
++#endif /* SAGIT_HID_PUBLICATION_H */
+diff --git a/osfmk/arm64/sagit_hid_publication.c b/osfmk/arm64/sagit_hid_publication.c
+new file mode 100644
+index 0000000..8af8e7d
+--- /dev/null
++++ b/osfmk/arm64/sagit_hid_publication.c
+@@ -0,0 +1,316 @@
++#include "sagit_hid_publication.h"
++
++#include <string.h>
++
++/*
++ * The 20H392 source tree checked for this milestone does not contain a
++ * qualified IOHIDFamily/IOHIDDevice ABI record. Keep native publication behind
++ * explicit audit macros and do not invent a vtable or call undocumented
++ * private methods. The portable report builder remains usable by a later,
++ * independently audited sink.
++ */
++#if defined(SAGIT_HID_ENABLE_NATIVE_IOHID) && \
++    defined(SAGIT_HID_20H392_ABI_QUALIFIED) && \
++    defined(SAGIT_HID_ORIGINAL_ABI_HEADER) && \
++    defined(SAGIT_HID_NATIVE_PUBLISH_IMPLEMENTED)
++#define SAGIT_HID_NATIVE_PUBLISH 1
++#else
++#define SAGIT_HID_NATIVE_PUBLISH 0
++#endif
++
++/*
++ * Donor-compatible HID descriptor: one digitizer application collection with
++ * report ID 1, ten parallel Finger collections (9 bytes each), a contact count,
++ * a 100 us scan time, and the donor feature report (ID 2).
++ */
++static const uint8_t g_sagit_hid_descriptor_begin[] = {
++	0x05, 0x0d, 0x09, 0x04, 0xa1, 0x01, 0x85,
++	SAGIT_HID_DIGITIZER_REPORT_ID,
++};
++
++static const uint8_t g_sagit_hid_descriptor_finger[] = {
++	0x05, 0x0d, 0x09, 0x22, 0xa1, 0x02,
++	0x09, 0x42, 0x09, 0x32, 0x09, 0x47, 0x15, 0x00, 0x25, 0x01,
++	0x75, 0x01, 0x95, 0x03, 0x81, 0x02,
++	0x75, 0x05, 0x95, 0x01, 0x81, 0x03,
++	0x09, 0x51, 0x25, 0x09, 0x75, 0x08, 0x81, 0x02,
++	0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x26, 0xff, 0x7f,
++	0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
++	0x05, 0x0d, 0x09, 0x48, 0x09, 0x49, 0x26, 0xff, 0x00,
++	0x75, 0x08, 0x95, 0x02, 0x81, 0x02,
++	0x75, 0x08, 0x95, 0x01, 0x81, 0x03,
++	0xc0,
++};
++
++static const uint8_t g_sagit_hid_descriptor_end[] = {
++	0x05, 0x0d, 0x09, 0x54, 0x15, 0x00, 0x25, 0x0a,
++	0x75, 0x08, 0x95, 0x01, 0x81, 0x02,
++	0x09, 0x56, 0x27, 0xff, 0xff, 0x00, 0x00, 0x75, 0x10,
++	0x55, 0x0c, 0x66, 0x01, 0x10, 0x81, 0x02,
++	0x55, 0x00, 0x65, 0x00,
++	0x85, SAGIT_HID_DIGITIZER_FEATURE_ID,
++	0x09, 0x55, 0x25, 0x0a, 0x75, 0x08, 0x95, 0x01, 0xb1, 0x02,
++	0xc0,
++};
++
++static sagit_hid_report_sink_t g_sink;
++static void *g_sink_context;
++
++static void
++sagit_hid_put_le16(uint8_t *dst, uint16_t value)
++{
++	dst[0] = (uint8_t)(value & 0xffU);
++	dst[1] = (uint8_t)(value >> 8);
++}
++
++int
++sagit_hid_build_report(const struct sagit_hid_frame *frame,
++    struct sagit_hid_report *report)
++{
++	if (frame == NULL || report == NULL || frame->count > SAGIT_HID_MAX_CONTACTS ||
++	    frame->max_x == 0U || frame->max_y == 0U) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++
++	memset(report, 0, sizeof(*report));
++	report->bytes[0] = 0x01U; /* report ID: digitizer */
++
++	bool seen[SAGIT_HID_MAX_CONTACTS] = { false };
++	for (uint8_t i = 0; i < frame->count; i++) {
++		const struct sagit_hid_contact *contact = &frame->contacts[i];
++		if (!contact->active) {
++			continue;
++		}
++		if (contact->slot >= SAGIT_HID_MAX_CONTACTS || seen[contact->slot] ||
++		    contact->x > frame->max_x || contact->y > frame->max_y) {
++			return SAGIT_HID_ERR_INVALID;
++		}
++		seen[contact->slot] = true;
++		uint8_t *dst = report->bytes + 2U + (size_t)report->contact_count * 8U;
++		dst[0] = (uint8_t)(contact->slot + 1U); /* stable ID, never frame index */
++		dst[1] = 0x01U;                         /* contact is down/valid */
++		sagit_hid_put_le16(dst + 2U, contact->x);
++		sagit_hid_put_le16(dst + 4U, contact->y);
++		dst[6] = contact->pressure;
++		dst[7] = contact->width;
++		report->contact_count++;
++	}
++
++	report->bytes[1] = report->contact_count;
++	report->length = 2U + (size_t)report->contact_count * 8U;
++	return SAGIT_HID_OK;
++}
++
++int
++sagit_hid_build_digitizer_report(
++    const struct sagit_hid_digitizer_frame *frame,
++    struct sagit_hid_digitizer_report *report)
++{
++	if (frame == NULL || report == NULL || frame->max_x == 0U ||
++	    frame->max_y == 0U) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++
++	memset(report, 0, sizeof(*report));
++	report->bytes[0] = SAGIT_HID_DIGITIZER_REPORT_ID;
++
++	uint8_t active_count = 0U;
++	for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++		const struct sagit_hid_digitizer_contact *contact =
++		    &frame->contacts[slot];
++		if (contact->x > frame->max_x || contact->y > frame->max_y) {
++			return SAGIT_HID_ERR_INVALID;
++		}
++
++		uint8_t *dst = report->bytes + 1U +
++		    (size_t)slot * SAGIT_HID_DIGITIZER_CONTACT_BYTES;
++		dst[0] = contact->active ? 0x07U : 0x04U;
++		dst[1] = slot;
++		uint16_t x = (uint16_t)((uint32_t)contact->x * 32767U /
++		    frame->max_x);
++		uint16_t y = (uint16_t)((uint32_t)contact->y * 32767U /
++		    frame->max_y);
++		sagit_hid_put_le16(dst + 2U, x);
++		sagit_hid_put_le16(dst + 4U, y);
++		dst[6] = contact->width;
++		dst[7] = contact->height;
++		dst[8] = 0U;
++		if (contact->active) {
++			active_count++;
++		}
++	}
++
++	report->bytes[1U + SAGIT_HID_MAX_CONTACTS *
++	    SAGIT_HID_DIGITIZER_CONTACT_BYTES] = active_count;
++	sagit_hid_put_le16(report->bytes + SAGIT_HID_DIGITIZER_REPORT_BYTES - 2U,
++	    (uint16_t)(frame->scan_time_ns / 100000ULL));
++	report->length = SAGIT_HID_DIGITIZER_REPORT_BYTES;
++	report->contact_count = active_count;
++	return SAGIT_HID_OK;
++}
++
++size_t
++sagit_hid_build_descriptor(uint8_t *out, size_t capacity)
++{
++	if (out == NULL || capacity < SAGIT_HID_DESCRIPTOR_BYTES) {
++		return 0U;
++	}
++
++	size_t offset = 0U;
++	memcpy(out + offset, g_sagit_hid_descriptor_begin,
++	    sizeof(g_sagit_hid_descriptor_begin));
++	offset += sizeof(g_sagit_hid_descriptor_begin);
++	for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++		memcpy(out + offset, g_sagit_hid_descriptor_finger,
++		    sizeof(g_sagit_hid_descriptor_finger));
++		offset += sizeof(g_sagit_hid_descriptor_finger);
++	}
++	memcpy(out + offset, g_sagit_hid_descriptor_end,
++	    sizeof(g_sagit_hid_descriptor_end));
++	offset += sizeof(g_sagit_hid_descriptor_end);
++	return offset;
++}
++
++void
++sagit_hid_set_report_sink(sagit_hid_report_sink_t sink, void *context)
++{
++	g_sink = sink;
++	g_sink_context = context;
++}
++
++int
++sagit_hid_publish_frame(const struct sagit_hid_frame *frame,
++    struct sagit_hid_report *report)
++{
++	int rc = sagit_hid_build_report(frame, report);
++	if (rc != SAGIT_HID_OK) {
++		return rc;
++	}
++	if (g_sink == NULL) {
++		return SAGIT_HID_ERR_NO_SINK;
++	}
++	return g_sink(report->bytes, report->length, g_sink_context);
++}
++
++void
++sagit_hid_delivery_reset(struct sagit_hid_delivery_state *state)
++{
++	if (state != NULL) {
++		memset(state, 0, sizeof(*state));
++	}
++}
++
++void
++sagit_hid_delivery_release(struct sagit_hid_delivery_state *state)
++{
++	if (state != NULL) {
++		state->neutral_pending = true;
++	}
++}
++
++bool
++sagit_hid_delivery_held(const struct sagit_hid_delivery_state *state)
++{
++	if (state == NULL) {
++		return false;
++	}
++	for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++		if (state->accepted[slot].active) {
++			return true;
++		}
++	}
++	return false;
++}
++
++bool
++sagit_hid_delivery_releasing(const struct sagit_hid_delivery_state *state)
++{
++	return state != NULL && state->neutral_pending;
++}
++
++int
++sagit_hid_delivery_send(struct sagit_hid_delivery_state *state,
++    const struct sagit_hid_digitizer_frame *frame,
++    sagit_hid_report_sink_t sink, void *context,
++    struct sagit_hid_digitizer_report *report)
++{
++	if (state == NULL || frame == NULL || report == NULL) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++
++	struct sagit_hid_digitizer_frame next = *frame;
++	if (state->neutral_pending) {
++		for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++			next.contacts[slot].active = false;
++			next.contacts[slot].x = 0U;
++			next.contacts[slot].y = 0U;
++			next.contacts[slot].width = 0U;
++			next.contacts[slot].height = 0U;
++		}
++	}
++	for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++		if (!next.contacts[slot].active) {
++			next.contacts[slot].x = state->accepted[slot].x;
++			next.contacts[slot].y = state->accepted[slot].y;
++			next.contacts[slot].width = state->accepted[slot].width;
++			next.contacts[slot].height = state->accepted[slot].height;
++		}
++	}
++
++	int rc = sagit_hid_build_digitizer_report(&next, report);
++	if (rc != SAGIT_HID_OK) {
++		return rc;
++	}
++	if (sink == NULL) {
++		return SAGIT_HID_ERR_NO_SINK;
++	}
++	rc = sink(report->bytes, report->length, context);
++	if (rc != SAGIT_HID_OK) {
++		return rc;
++	}
++	for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++		state->accepted[slot] = next.contacts[slot];
++	}
++	state->neutral_pending = false;
++	return SAGIT_HID_OK;
++}
++
++int
++sagit_hid_diagnostic_sink(const uint8_t *bytes, size_t length, void *context)
++{
++	struct sagit_hid_diagnostic_context *diagnostic =
++	    (struct sagit_hid_diagnostic_context *)context;
++	const size_t contact_count_offset =
++	    1U + SAGIT_HID_MAX_CONTACTS * SAGIT_HID_DIGITIZER_CONTACT_BYTES;
++	if (bytes == NULL || diagnostic == NULL ||
++	    length != SAGIT_HID_DIGITIZER_REPORT_BYTES ||
++	    bytes[0] != SAGIT_HID_DIGITIZER_REPORT_ID ||
++	    bytes[contact_count_offset] > SAGIT_HID_MAX_CONTACTS) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++
++	const uint8_t contact_count = bytes[contact_count_offset];
++	const char *event = "neutral";
++	if (diagnostic->previous_contact_count == 0U && contact_count > 0U) {
++		event = "down";
++	} else if (diagnostic->previous_contact_count > 0U && contact_count > 0U) {
++		event = "move";
++	} else if (diagnostic->previous_contact_count > 0U && contact_count == 0U) {
++		event = "release";
++	}
++	if (diagnostic->logger != NULL) {
++		diagnostic->logger(event, bytes, length, diagnostic->logger_context);
++	}
++	diagnostic->previous_contact_count = contact_count;
++	return SAGIT_HID_OK;
++}
++
++bool
++sagit_hid_native_abi_qualified(void)
++{
++#if SAGIT_HID_NATIVE_PUBLISH
++	return true;
++#else
++	return false;
++#endif
++}
+diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
+--- a/osfmk/arm64/sagit_input_probe.c
++++ b/osfmk/arm64/sagit_input_probe.c
+@@ -26,6 +26,7 @@
+ #include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
++#include "sagit_hid_publication.h"
+ 
+ #ifdef SAGIT_INPUT_HOST_TEST
+ #include <stdio.h>
+@@ -1277,7 +1278,61 @@
+ 	}
+ 	return ((status & 0x0fU) != 0U) ? RMI4_ERR_IO : RMI4_OK;
+ }
++
++static int
++sagit_hid_publish_touch_frame(const struct sagit_touch_frame *frame,
++    uint16_t max_x, uint16_t max_y, uint64_t scan_time_ns,
++    struct sagit_hid_delivery_state *delivery,
++    sagit_hid_report_sink_t sink, void *sink_context,
++    struct sagit_hid_digitizer_report *report)
++{
++	if (frame == NULL || delivery == NULL || report == NULL) {
++		return SAGIT_HID_ERR_INVALID;
++	}
+ 
++	struct sagit_hid_digitizer_frame digitizer = {0};
++	digitizer.max_x = max_x;
++	digitizer.max_y = max_y;
++	digitizer.scan_time_ns = scan_time_ns;
++	for (uint8_t slot = 0U; slot < SAGIT_HID_MAX_CONTACTS; slot++) {
++		const struct sagit_touch_slot *src = &frame->slots[slot];
++		struct sagit_hid_digitizer_contact *dst =
++		    &digitizer.contacts[slot];
++		dst->active = src->active;
++		dst->x = src->x;
++		dst->y = src->y;
++		dst->width = src->wx;
++		dst->height = src->wy;
++	}
++	return sagit_hid_delivery_send(delivery, &digitizer, sink,
++	    sink_context, report);
++}
++
++static int
++sagit_hid_delivery_terminal_release(struct sagit_hid_delivery_state *delivery,
++    uint16_t max_x, uint16_t max_y, uint64_t scan_time_ns,
++    sagit_hid_report_sink_t sink, void *sink_context,
++    struct sagit_hid_digitizer_report *report)
++{
++	if (delivery == NULL || report == NULL) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++	if (!sagit_hid_delivery_held(delivery)) {
++		return SAGIT_HID_OK;
++	}
++	if (max_x == 0U || max_y == 0U) {
++		return SAGIT_HID_ERR_INVALID;
++	}
++
++	sagit_hid_delivery_release(delivery);
++	struct sagit_hid_digitizer_frame neutral = {0};
++	neutral.max_x = max_x;
++	neutral.max_y = max_y;
++	neutral.scan_time_ns = scan_time_ns;
++	return sagit_hid_delivery_send(delivery, &neutral, sink,
++	    sink_context, report);
++}
++
+ /* -------------------------------------------------------------------------- */
+ /* XNU runtime wiring (excluded in host test builds)                          */
+ /* -------------------------------------------------------------------------- */
+@@ -1359,6 +1414,8 @@
+ 	/* Module B */
+ 	bool touch_active;
+ 	bool touch_configure;
++	bool hid_publish;
++	unsigned hid_reports;
+ 	struct mmio_ctx tlmm_87_89;
+ 	struct mmio_ctx tlmm_125;
+ 	struct mmio_ctx qup_mmio;
+@@ -1594,6 +1651,67 @@
+ 	mmio_write32(&g_input.tlmm_87_89, TLMM_OFF_CTL, 3U << 2);
+ 	mmio_write32(&g_input.tlmm_87_89, 0x1000U + TLMM_OFF_CTL, 3U << 2);
+ 	return true;
++}
++
++static void
++sagit_hid_diagnostic_log(const char *event, const uint8_t *bytes,
++    size_t length, void *context)
++{
++	(void)context;
++	const uint8_t contact_count =
++	    length >= SAGIT_HID_DIGITIZER_REPORT_BYTES
++	        ? bytes[1U + SAGIT_HID_MAX_CONTACTS *
++	            SAGIT_HID_DIGITIZER_CONTACT_BYTES]
++	        : 0U;
++	SAGIT_INPUT_PRINTF(
++	    "sagit_input HID sink=diagnostic event=%s len=%zu contacts=%u\n",
++	    event, length, contact_count);
++}
++
++static struct sagit_hid_diagnostic_context g_hid_diagnostic = {
++	.logger = sagit_hid_diagnostic_log,
++};
++static struct sagit_hid_delivery_state g_hid_delivery;
++
++static void
++sagit_hid_emit_frame(const struct sagit_touch_frame *frame)
++{
++	if (!g_input.hid_publish || frame == NULL) {
++		return;
++	}
++
++	struct sagit_hid_digitizer_report report = {0};
++	int rc = sagit_hid_publish_touch_frame(frame,
++	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, xnu_now_us(NULL) * 1000ULL,
++	    &g_hid_delivery, sagit_hid_diagnostic_sink, &g_hid_diagnostic,
++	    &report);
++	if (g_input.hid_reports < MAX_LOG_LINES) {
++		g_input.hid_reports++;
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input HID report[%u]: sink=diagnostic rc=%d len=%zu contacts=%u native_abi=%u\n",
++		    g_input.hid_reports, rc, report.length, report.contact_count,
++		    sagit_hid_native_abi_qualified() ? 1U : 0U);
++	}
++}
++
++static void
++sagit_hid_terminal_epilogue(void)
++{
++	if (!g_input.hid_publish || !sagit_hid_delivery_held(&g_hid_delivery)) {
++		return;
++	}
++
++	struct sagit_hid_digitizer_report report = {0};
++	int rc = sagit_hid_delivery_terminal_release(&g_hid_delivery,
++	    g_input.rmi_info.max_x, g_input.rmi_info.max_y, xnu_now_us(NULL) * 1000ULL,
++	    sagit_hid_diagnostic_sink, &g_hid_diagnostic, &report);
++	if (g_input.hid_reports < MAX_LOG_LINES) {
++		g_input.hid_reports++;
++		SAGIT_INPUT_PRINTF(
++		    "sagit_input HID terminal release: sink=diagnostic rc=%d len=%zu contacts=%u native_abi=%u\n",
++		    rc, report.length, report.contact_count,
++		    sagit_hid_native_abi_qualified() ? 1U : 0U);
++	}
+ }
+ 
+ static void
+@@ -1618,6 +1736,18 @@
+ 	(void)PE_parse_boot_argn("sagit_touch_configure", &configure_arg,
+ 	    sizeof(configure_arg));
+ 	g_input.touch_configure = (configure_arg == 1);
++	int hid_arg = 0;
++	(void)PE_parse_boot_argn("sagit_hid_publish", &hid_arg, sizeof(hid_arg));
++	g_input.hid_publish = (hid_arg == 1);
++	if (g_input.hid_publish) {
++		g_hid_diagnostic.previous_contact_count = 0U;
++		sagit_hid_delivery_reset(&g_hid_delivery);
++		sagit_hid_set_report_sink(sagit_hid_diagnostic_sink, &g_hid_diagnostic);
++		SAGIT_INPUT_PRINTF("sagit_input: HID publication qualification enabled (native_abi=%u)\n",
++		    sagit_hid_native_abi_qualified() ? 1U : 0U);
++	} else {
++		sagit_hid_set_report_sink(NULL, NULL);
++	}
+ 	dump_qup5_state(enable_arg == 1 ? "pre-enable" : "preflight",
+ 	    &gcc_ahb, &gcc_vote, &gcc_qup5);
+ 	if (enable_arg == 1) {
+@@ -1847,6 +1977,7 @@
+ 		if (++g_input.touch_errs >= MAX_TOUCH_ERRS) {
+ 			g_input.touch_active = false;
+ 			log_limited("sagit_input: RMI4 polling stopped after repeated I2C errors\n");
++			sagit_hid_terminal_epilogue();
+ 		}
+ 		return;
+ 	}
+@@ -1855,6 +1986,7 @@
+ 		g_input.touch_active = false;
+ 		SAGIT_INPUT_PRINTF("sagit_input: RMI4 paused on status=0x%02x (rc=%d)\n",
+ 		    status_buf[0], st_rc);
++		sagit_hid_terminal_epilogue();
+ 		return;
+ 	}
+ 
+@@ -1865,6 +1997,7 @@
+ 		if (++g_input.touch_errs >= MAX_TOUCH_ERRS) {
+ 			g_input.touch_active = false;
+ 			log_limited("sagit_input: RMI4 data polling stopped after repeated I2C errors\n");
++			sagit_hid_terminal_epilogue();
+ 		}
+ 		return;
+ 	}
+@@ -1896,6 +2029,8 @@
+ 		return;
+ 	}
+ 
++	sagit_hid_emit_frame(&frame);
++
+ 	if (g_input.touch_configure && !g_input.first_frame_logged &&
+ 	    g_input.log_lines < MAX_LOG_LINES) {
+ 		unsigned active = 0U;
+@@ -2048,6 +2183,7 @@
+ 		}
+ 	}
+ 
++	sagit_hid_terminal_epilogue();
+ 	SAGIT_INPUT_PRINTF("sagit_input: polling stopped (ticks=%u logs=%u)\n",
+ 	    g_input.ticks, g_input.log_lines);
+ 	thread_terminate_self();
+diff --git a/osfmk/conf/files.arm64 b/osfmk/conf/files.arm64
+--- a/osfmk/conf/files.arm64
++++ b/osfmk/conf/files.arm64
+@@ -42,8 +42,9 @@
+ osfmk/arm64/arm_vm_init.c	optional config_pmap_ppl
+ osfmk/arm64/arm64_hypercall.c	standard
+ osfmk/arm64/sagit_dwc3_console.c	standard
+ osfmk/arm64/sagit_ufs_ro_probe.c	standard
+ osfmk/arm64/sagit_input_probe.c	standard
++osfmk/arm64/sagit_hid_publication.c	standard
+ osfmk/arm64/sagit_disp_probe.c	standard
+ osfmk/arm/io_map.c		standard
+ osfmk/arm64/loose_ends.c	standard

@@ -1,0 +1,10 @@
+--- a/dts/sagit.dts
++++ b/dts/sagit.dts
+@@ -33,6 +33,6 @@
+ 		pil_mba_region@94500000        { reg = <0x0 0x94500000 0x0 0x00200000>; no-map; };
+ 		pil_slpi_region@94700000       { reg = <0x0 0x94700000 0x0 0x00f00000>; no-map; };
+ 		pil_ipa_gpu_region@95600000    { reg = <0x0 0x95600000 0x0 0x00100000>; no-map; };
+-		splash_region@9d600000         { reg = <0x0 0x9d600000 0x0 0x02400000>; no-map; };
++		splash_region@9d400000         { reg = <0x0 0x9d400000 0x0 0x02400000>; no-map; };
+ 	};
+ };

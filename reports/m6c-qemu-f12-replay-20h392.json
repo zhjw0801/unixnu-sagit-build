@@ -1,0 +1,58 @@
+{
+  "kernel_sha256": "c8116dfc78fb6ee4e07601ab04d1a548095a22f8e1d945a89a51cf76f6381a91",
+  "prelink_sha256": "fd842bc9c88a328cf93fb562b596a8a79640ceba46020b2d0bbbe33c5d4baab6",
+  "component_count": 5,
+  "emulator": "QEMU emulator version 9.2.4",
+  "touch_trace_sha256": "9fbbbd9c43538cb362a095892c58cc6759747fef29f234856080fc1f70494ef4",
+  "event_archive_sha256": "1fe8f85c05a54e7305fa91f29ccd323098b4df9a786f5c609994053ee93ac007",
+  "shngroot_sha256": "3b74900035e781a4a8624e89ff69b23c8daedfedd92941037d866a825bf114c1",
+  "backend": {
+    "OS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    },
+    "SystemOS": {
+      "rd_operations": 3,
+      "rd_bytes": 8704,
+      "wr_operations": 0,
+      "wr_bytes": 0,
+      "read_only": true
+    }
+  },
+  "native_read_count": 6,
+  "native_read_failures": 0,
+  "device_booted": false,
+  "xnu_root_mount_verified": false,
+  "native_launchd_pid1_verified": false,
+  "input": "replayed F12 log",
+  "capture_image_sha256": "5b19aec654ac6458c43e5ad32e9d971022bae88f22162f18aff651ff10f428fd",
+  "registry_ids": {
+    "SagitDigitizer": 4294967707,
+    "IOHIDInterface": 4294967708,
+    "SagitTouchEventService": 4294967709,
+    "client": 4294967711
+  },
+  "frames": 241,
+  "contacts_per_frame_histogram": {
+    "0": 139,
+    "1": 31,
+    "2": 66,
+    "4": 5
+  },
+  "collections": 119,
+  "children": 217,
+  "lifts": 34,
+  "positions_changed": 182,
+  "closed": true,
+  "physical_input_verified": false,
+  "user_client_consumption_verified": false,
+  "full_guest_report_sha256": "d03f2e02d9f11c6d59fd76d350234caee6b2a715f44da96f009dd80207919198",
+  "frame_queue_hashes_sha256": "9f4f249fe8fe1dfd3d49d1fcda0f0b43b8ef83c5c550b59b869b73b869afcb38",
+  "notes": [
+    "Source is the earlier phone log. Slot changes are reconstructed at the last printed position.",
+    "The full guest report includes per-event timestamps and stays with the QEMU build."
+  ]
+}

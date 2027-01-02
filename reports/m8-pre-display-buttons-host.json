@@ -1,0 +1,279 @@
+{
+  "commands": [
+    {
+      "argv": [
+        "clang",
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "drivers",
+        "<tmp>/c-abi.c",
+        "-c",
+        "-o",
+        "<tmp>/c-abi.o"
+      ],
+      "exit_code": 0
+    },
+    {
+      "argv": [
+        "clang++",
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fsanitize=address,undefined",
+        "-fno-sanitize-recover=all",
+        "-fno-omit-frame-pointer",
+        "-I",
+        "drivers",
+        "drivers/SagitButtons.cpp",
+        "<tmp>/harness.cpp",
+        "<tmp>/c-abi.o",
+        "-o",
+        "<tmp>/test-buttons"
+      ],
+      "exit_code": 0
+    },
+    {
+      "argv": [
+        "<tmp>/test-buttons"
+      ],
+      "exit_code": 0,
+      "stdout": "PASS power\nPASS volume_down_resin\nPASS volume_up_active_low\nPASS debounce_samples\nPASS debounce_ms\nPASS configurable_polarity\nPASS home_short_chord\nPASS home_configurable_hold\nPASS home_independent_hint\nPASS force_release_multikey\nPASS force_release_chord\nPASS hid_descriptor\nPASS report_builder\nPASS c_abi"
+    },
+    {
+      "argv": [
+        "python3",
+        "../unixnu-src/drivers/GopFramebuffer/Test/check-fence-wait.py"
+      ],
+      "exit_code": 0,
+      "environment": {
+        "CXX": "clang++"
+      },
+      "stdout": "PASS: actual display methods defer busy/unknown/slow fences, preserve targets and clear cancelled waits"
+    }
+  ],
+  "buttons_cases": [
+    "power",
+    "volume_down_resin",
+    "volume_up_active_low",
+    "debounce_samples",
+    "debounce_ms",
+    "configurable_polarity",
+    "home_short_chord",
+    "home_configurable_hold",
+    "home_independent_hint",
+    "force_release_multikey",
+    "force_release_chord",
+    "hid_descriptor",
+    "report_builder",
+    "c_abi"
+  ],
+  "buttons_cases_passed": 14,
+  "gop_framebuffer": {
+    "scope": "Static source audit and split-out fence harness on the host",
+    "sagit": {
+      "physical_base": "0x9d400000",
+      "width": 1080,
+      "height": 1920,
+      "bits_per_pixel": 32,
+      "stride_bytes": 4320,
+      "mapping_bytes": 8294400,
+      "mapping_bytes_hex": "0x7e9000",
+      "vsync_boot_arg": "vsync=<Hz>"
+    },
+    "geometry": {
+      "matches_scalar_guards": true,
+      "mapping_conditions": "offline-legacy-gop=1; successful PE_current_console with zero rotation; provider memory index 0 gives a nonzero virtual address, physical base 0x9d400000 and exactly 8294400 bytes; installed dimensions round-trip and the mapping observer accepts it. Optional default-surface setup must also succeed when enabled.",
+      "evidence": {
+        "path": "../unixnu-src/drivers/GopFramebuffer/NativeLegacyDisplay.cpp",
+        "excerpts": [
+          {
+            "line": 993,
+            "code": "PE_parse_boot_argn(\"offline-legacy-gop\",&enabled,sizeof(enabled));"
+          },
+          {
+            "line": 994,
+            "code": "if(enabled!=1)return false;"
+          },
+          {
+            "line": 996,
+            "code": "if(!provider || PE_current_console(&video) || !video.v_baseAddr ||"
+          },
+          {
+            "line": 997,
+            "code": "!video.v_width || !video.v_height || video.v_depth!=32 || video.v_rotate ||"
+          },
+          {
+            "line": 998,
+            "code": "video.v_width>16384 || video.v_height>16384 || video.v_rowBytes<video.v_width*4 ||"
+          },
+          {
+            "line": 999,
+            "code": "video.v_rowBytes>UINT64_MAX/video.v_height)return false;"
+          },
+          {
+            "line": 1000,
+            "code": "IOMemoryMap *mapping=provider->mapDeviceMemoryWithIndex(0,kIOMapInhibitCache);"
+          },
+          {
+            "line": 1002,
+            "code": "bool valid=mapping->getVirtualAddress() && mapping->getPhysicalAddress()==video.v_baseAddr &&"
+          },
+          {
+            "line": 1003,
+            "code": "mapping->getLength()==video.v_rowBytes*video.v_height;"
+          },
+          {
+            "line": 1005,
+            "code": "installBootDimensions((uint32_t)video.v_width,(uint32_t)video.v_height);"
+          },
+          {
+            "line": 1007,
+            "code": "valid=width==video.v_width && height==video.v_height;"
+          },
+          {
+            "line": 1010,
+            "code": "valid=native_legacy_gop_mapping_observed(this,bootMapping,width,height);"
+          },
+          {
+            "line": 1013,
+            "code": "if(valid)valid=installDefaultSurface(width,height);"
+          },
+          {
+            "line": 759,
+            "code": "if(!native_legacy_copy_pixels(reinterpret_cast<volatile void *>(bootMapping->getVirtualAddress()),"
+          },
+          {
+            "line": 760,
+            "code": "bootMapping->getLength(),video.v_rowBytes,reinterpret_cast<const void *>(source->getVirtualAddress()),"
+          }
+        ]
+      },
+      "board_evidence": {
+        "path": "rebased/0059-sagit-mdss-display-probe.patch",
+        "excerpts": [
+          {
+            "line": 26,
+            "code": "+#define SAGIT_DISP_FB_PA           0x9d400000UL"
+          },
+          {
+            "line": 198,
+            "code": "+#define SAGIT_DISP_FB_PA           0x9d400000UL"
+          },
+          {
+            "line": 27,
+            "code": "+#define SAGIT_DISP_FB_WIDTH        1080U"
+          },
+          {
+            "line": 199,
+            "code": "+#define SAGIT_DISP_FB_WIDTH        1080U"
+          },
+          {
+            "line": 28,
+            "code": "+#define SAGIT_DISP_FB_HEIGHT       1920U"
+          },
+          {
+            "line": 200,
+            "code": "+#define SAGIT_DISP_FB_HEIGHT       1920U"
+          },
+          {
+            "line": 29,
+            "code": "+#define SAGIT_DISP_FB_ROWBYTES     4320U"
+          },
+          {
+            "line": 201,
+            "code": "+#define SAGIT_DISP_FB_ROWBYTES     4320U"
+          },
+          {
+            "line": 30,
+            "code": "+#define SAGIT_DISP_FB_SIZE         0x007e9000UL"
+          },
+          {
+            "line": 202,
+            "code": "+#define SAGIT_DISP_FB_SIZE         0x007e9000UL"
+          },
+          {
+            "line": 142,
+            "code": "+ * (sagit, jdi_fhd_r63452_cmd, GOP framebuffer 0x9d400000, 1080x1920 BGRA)."
+          }
+        ]
+      }
+    },
+    "vsync": {
+      "finding": "The default weak refresh provider reads vsync=<Hz> into a zero-initialized unsigned. The software timer requires 1–240 Hz, a primary mapped display, a work loop and a registered vsync client. Its cadence is 1000000000/hz ns. The primary flag comes from v_display==1. The refresh-attribute override applies only above 60 Hz through 240 Hz. No board refresh rate was assumed.",
+      "evidence": {
+        "path": "../unixnu-src/drivers/GopFramebuffer/NativeLegacyDisplay.cpp",
+        "excerpts": [
+          {
+            "line": 114,
+            "code": "extern \"C\" __attribute__((weak)) unsigned native_legacy_refresh_hz(void) {"
+          },
+          {
+            "line": 115,
+            "code": "unsigned hz=0;PE_parse_boot_argn(\"vsync\",&hz,sizeof(hz));return hz;"
+          },
+          {
+            "line": 1009,
+            "code": "OSSafeReleaseNULL(bootMapping);bootMapping=mapping;mapping=nullptr;primary=video.v_display==1;"
+          },
+          {
+            "line": 461,
+            "code": "if(!hz || hz>240 || !primary || !bootMapping || vsyncTimer)return;"
+          },
+          {
+            "line": 466,
+            "code": "if(loop->addEventSource(timer)!=kIOReturnSuccess){timer->release();return;}"
+          },
+          {
+            "line": 467,
+            "code": "nanoseconds_to_absolutetime(1000000000ull/hz,&vsyncInterval);"
+          },
+          {
+            "line": 443,
+            "code": "if(!vsyncTimer || vsyncArmed || !vsyncWanted())return;"
+          },
+          {
+            "line": 451,
+            "code": "if(!vsyncWanted()){native_legacy_vsync_observed(2,vsyncHz);return;}"
+          },
+          {
+            "line": 453,
+            "code": "native_legacy_vsync_notify(this,now,mach_continuous_time(),vsyncInterval);"
+          },
+          {
+            "line": 578,
+            "code": "if(hz<=60 || hz>240)return true;"
+          }
+        ]
+      }
+    },
+    "abi": {
+      "finding": "The header declares the supplied iOS17 family layout, getDisplayDimensions(uint32_t *, uint32_t *) and the 136/144-byte IOService/IOMobileFramebuffer size assertions. The display uses the dimensions contract with uint32_t values. Binary compatibility with the target kernel and an actual Mi 6 boot were not exercised.",
+      "evidence": {
+        "path": "../unixnu-src/drivers/GopFramebuffer/OriginalMobileFramebufferABI.h",
+        "excerpts": [
+          {
+            "line": 3,
+            "code": "// Experimental binary dispatch layout for the exact supplied iOS17 family."
+          },
+          {
+            "line": 93,
+            "code": "virtual void getDisplayDimensions(uint32_t *, uint32_t *) = 0;"
+          },
+          {
+            "line": 107,
+            "code": "static_assert(sizeof(IOService)==136 && sizeof(IOMobileFramebuffer)==144);"
+          }
+        ]
+      }
+    }
+  },
+  "fence_wait_exit_code": 0,
+  "passed": true
+}

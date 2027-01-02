@@ -1,0 +1,530 @@
+{
+  "device_serial": "415f884",
+  "device_tested_with_fix": false,
+  "dts_sources": {
+    "../ilertnost-unixnu-sagit/dts/sagit.dts": {
+      "comparison": {
+        "fixed_region_count": 9,
+        "identical_reg_count": 8,
+        "identical_reg_nodes": [
+          "modem_region@8d000000",
+          "pil_adsp_region@8b200000",
+          "pil_ipa_gpu_region@95600000",
+          "pil_mba_region@94500000",
+          "pil_slpi_region@94700000",
+          "pil_video_region@94000000",
+          "removed_regions@85800000",
+          "spss_region@8ab00000"
+        ],
+        "splash_discrepancy": {
+          "captured_node": "splash_region@9d600000",
+          "dts": {
+            "base": "0x9d600000",
+            "end_exclusive": "0x9fa00000",
+            "size_bytes": 37748736
+          },
+          "dts_base_minus_real_bytes": 2097152,
+          "dts_only": [
+            {
+              "base": "0x9f800000",
+              "end_exclusive": "0x9fa00000",
+              "size_bytes": 2097152
+            }
+          ],
+          "real": {
+            "base": "0x9d400000",
+            "end_exclusive": "0x9f800000",
+            "size_bytes": 37748736
+          },
+          "real_only": [
+            {
+              "base": "0x9d400000",
+              "end_exclusive": "0x9d600000",
+              "size_bytes": 2097152
+            }
+          ]
+        }
+      },
+      "framebuffer_coverage": {
+        "covered_bytes": 6197248,
+        "covered_ranges": [
+          {
+            "base": "0x9d600000",
+            "end_exclusive": "0x9dbe9000",
+            "size_bytes": 6197248
+          }
+        ],
+        "fully_covered": false,
+        "uncovered_bytes": 2097152,
+        "uncovered_ranges": [
+          {
+            "base": "0x9d400000",
+            "end_exclusive": "0x9d600000",
+            "size_bytes": 2097152
+          }
+        ]
+      },
+      "reserved_memory_reg": {
+        "modem_region@8d000000": {
+          "base": "0x8d000000",
+          "end_exclusive": "0x94000000",
+          "size_bytes": 117440512
+        },
+        "pil_adsp_region@8b200000": {
+          "base": "0x8b200000",
+          "end_exclusive": "0x8d000000",
+          "size_bytes": 31457280
+        },
+        "pil_ipa_gpu_region@95600000": {
+          "base": "0x95600000",
+          "end_exclusive": "0x95700000",
+          "size_bytes": 1048576
+        },
+        "pil_mba_region@94500000": {
+          "base": "0x94500000",
+          "end_exclusive": "0x94700000",
+          "size_bytes": 2097152
+        },
+        "pil_slpi_region@94700000": {
+          "base": "0x94700000",
+          "end_exclusive": "0x95600000",
+          "size_bytes": 15728640
+        },
+        "pil_video_region@94000000": {
+          "base": "0x94000000",
+          "end_exclusive": "0x94500000",
+          "size_bytes": 5242880
+        },
+        "removed_regions@85800000": {
+          "base": "0x85800000",
+          "end_exclusive": "0x88f00000",
+          "size_bytes": 57671680
+        },
+        "splash_region@9d600000": {
+          "base": "0x9d600000",
+          "end_exclusive": "0x9fa00000",
+          "size_bytes": 37748736
+        },
+        "spss_region@8ab00000": {
+          "base": "0x8ab00000",
+          "end_exclusive": "0x8b200000",
+          "size_bytes": 7340032
+        }
+      }
+    },
+    "../xiahaor-unixnu-sagit/dts/sagit.dts": {
+      "comparison": {
+        "fixed_region_count": 9,
+        "identical_reg_count": 8,
+        "identical_reg_nodes": [
+          "modem_region@8d000000",
+          "pil_adsp_region@8b200000",
+          "pil_ipa_gpu_region@95600000",
+          "pil_mba_region@94500000",
+          "pil_slpi_region@94700000",
+          "pil_video_region@94000000",
+          "removed_regions@85800000",
+          "spss_region@8ab00000"
+        ],
+        "splash_discrepancy": {
+          "captured_node": "splash_region@9d600000",
+          "dts": {
+            "base": "0x9d600000",
+            "end_exclusive": "0x9fa00000",
+            "size_bytes": 37748736
+          },
+          "dts_base_minus_real_bytes": 2097152,
+          "dts_only": [
+            {
+              "base": "0x9f800000",
+              "end_exclusive": "0x9fa00000",
+              "size_bytes": 2097152
+            }
+          ],
+          "real": {
+            "base": "0x9d400000",
+            "end_exclusive": "0x9f800000",
+            "size_bytes": 37748736
+          },
+          "real_only": [
+            {
+              "base": "0x9d400000",
+              "end_exclusive": "0x9d600000",
+              "size_bytes": 2097152
+            }
+          ]
+        }
+      },
+      "framebuffer_coverage": {
+        "covered_bytes": 6197248,
+        "covered_ranges": [
+          {
+            "base": "0x9d600000",
+            "end_exclusive": "0x9dbe9000",
+            "size_bytes": 6197248
+          }
+        ],
+        "fully_covered": false,
+        "uncovered_bytes": 2097152,
+        "uncovered_ranges": [
+          {
+            "base": "0x9d400000",
+            "end_exclusive": "0x9d600000",
+            "size_bytes": 2097152
+          }
+        ]
+      },
+      "reserved_memory_reg": {
+        "modem_region@8d000000": {
+          "base": "0x8d000000",
+          "end_exclusive": "0x94000000",
+          "size_bytes": 117440512
+        },
+        "pil_adsp_region@8b200000": {
+          "base": "0x8b200000",
+          "end_exclusive": "0x8d000000",
+          "size_bytes": 31457280
+        },
+        "pil_ipa_gpu_region@95600000": {
+          "base": "0x95600000",
+          "end_exclusive": "0x95700000",
+          "size_bytes": 1048576
+        },
+        "pil_mba_region@94500000": {
+          "base": "0x94500000",
+          "end_exclusive": "0x94700000",
+          "size_bytes": 2097152
+        },
+        "pil_slpi_region@94700000": {
+          "base": "0x94700000",
+          "end_exclusive": "0x95600000",
+          "size_bytes": 15728640
+        },
+        "pil_video_region@94000000": {
+          "base": "0x94000000",
+          "end_exclusive": "0x94500000",
+          "size_bytes": 5242880
+        },
+        "removed_regions@85800000": {
+          "base": "0x85800000",
+          "end_exclusive": "0x88f00000",
+          "size_bytes": 57671680
+        },
+        "splash_region@9d600000": {
+          "base": "0x9d600000",
+          "end_exclusive": "0x9fa00000",
+          "size_bytes": 37748736
+        },
+        "spss_region@8ab00000": {
+          "base": "0x8ab00000",
+          "end_exclusive": "0x8b200000",
+          "size_bytes": 7340032
+        }
+      }
+    }
+  },
+  "external_dts_modified": false,
+  "gop_framebuffer": {
+    "base": "0x9d400000",
+    "bytes_per_pixel": 4,
+    "end_exclusive": "0x9dbe9000",
+    "geometry_source": "Wave 33 task specification",
+    "height": 1920,
+    "real_device_coverage": {
+      "covered_bytes": 8294400,
+      "covered_ranges": [
+        {
+          "base": "0x9d400000",
+          "end_exclusive": "0x9dbe9000",
+          "size_bytes": 8294400
+        }
+      ],
+      "fully_covered": true,
+      "uncovered_bytes": 0,
+      "uncovered_ranges": []
+    },
+    "size_bytes": 8294400,
+    "width": 1080
+  },
+  "input_sha256": {
+    "../docs/mi6-device-inventory.txt": "fcaf3f4d011f7685f828f9e6930f76ddd8a608ef1411ee8b81afaf58a94ca7b9",
+    "../ilertnost-unixnu-sagit/dts/sagit.dts": "c7f3f021296191e04d94cc75cf225d53110533be7f6eea89886ec88b77f14cc9",
+    "../worktree-ag-m7f-smp-ram/reports/m7f-high-ram-dma-audit.json": "cf49f35c6da6315aa36c6794f975a0f4027935d331cea4342f14b98b22bda22b",
+    "../worktree-ag-m7f-smp-ram/reports/m7f-real-device-readiness-20270101.json": "76df9d6a2e00d87f9747a3adf8f2f37b4bb06953b99892809c9ecc68d40c129d",
+    "../xiahaor-unixnu-sagit/dts/sagit.dts": "c7f3f021296191e04d94cc75cf225d53110533be7f6eea89886ec88b77f14cc9"
+  },
+  "interval_convention": "All physical intervals are half-open except labeled base bounds.",
+  "m7f_owned_memory": {
+    "candidate_source": "../worktree-ag-m7f-smp-ram/reports/m7f-real-device-readiness-20270101.json",
+    "checks": [
+      {
+        "actual_base": null,
+        "actual_splash_overlap_bytes": null,
+        "example_at_0x44c04000": {
+          "splash_overlap_bytes": 0,
+          "splash_overlap_ranges": [],
+          "window": {
+            "base": "0x44c04000",
+            "end_exclusive": "0x7cc04000",
+            "size_bytes": 939524096
+          },
+          "within_documented_low_bank_bounds": true
+        },
+        "overlap_base_bounds_inclusive_before_allocation_constraints": {
+          "maximum": "0x9f7fffff",
+          "minimum": "0x65400001"
+        },
+        "owned_size_bytes": 939524096,
+        "owned_size_mib": 896,
+        "staged_candidates": [
+          "smp4-896m-hardened",
+          "smp8-896m-hardened"
+        ]
+      },
+      {
+        "actual_base": null,
+        "actual_splash_overlap_bytes": null,
+        "example_at_0x44c04000": {
+          "splash_overlap_bytes": 0,
+          "splash_overlap_ranges": [],
+          "window": {
+            "base": "0x44c04000",
+            "end_exclusive": "0x80c04000",
+            "size_bytes": 1006632960
+          },
+          "within_documented_low_bank_bounds": true
+        },
+        "overlap_base_bounds_inclusive_before_allocation_constraints": {
+          "maximum": "0x9f7fffff",
+          "minimum": "0x61400001"
+        },
+        "owned_size_bytes": 1006632960,
+        "owned_size_mib": 960,
+        "staged_candidates": [
+          "c1-960m"
+        ]
+      },
+      {
+        "actual_base": null,
+        "actual_splash_overlap_bytes": null,
+        "example_at_0x44c04000": {
+          "splash_overlap_bytes": 37748736,
+          "splash_overlap_ranges": [
+            {
+              "base": "0x9d400000",
+              "end_exclusive": "0x9f800000",
+              "size_bytes": 37748736
+            }
+          ],
+          "window": {
+            "base": "0x44c04000",
+            "end_exclusive": "0xc4c04000",
+            "size_bytes": 2147483648
+          },
+          "within_documented_low_bank_bounds": false
+        },
+        "overlap_base_bounds_inclusive_before_allocation_constraints": {
+          "maximum": "0x9f7fffff",
+          "minimum": "0x1d400001"
+        },
+        "owned_size_bytes": 2147483648,
+        "owned_size_mib": 2048,
+        "staged_candidates": []
+      }
+    ],
+    "documented_approximate_upper_bank": {
+      "base": "0xe0600000",
+      "end_exclusive": "0x130000000",
+      "size_bytes": 1335885824
+    },
+    "documented_banks_overlap_real_splash": {
+      "low": false,
+      "upper": false
+    },
+    "documented_low_bank": {
+      "base": "0x43404000",
+      "end_exclusive": "0x83300000",
+      "size_bytes": 1072676864
+    },
+    "placement_evidence": "The readiness report supplies sizes without per-candidate bases. DarwinBoot placement depends on the available UEFI memory map. 0x44c04000 is the documented ilertnost example base. 2 GiB is the offline opt-in ceiling and is absent from the staged candidates.",
+    "placement_source": "../worktree-ag-m7f-smp-ram/reports/m7f-high-ram-dma-audit.json",
+    "upper_bank_fits_2_gib_by_documented_bounds": false
+  },
+  "real_device_dts_verified": true,
+  "real_device_reserved_memory": {
+    "fixed_region_count": 9,
+    "node_count": 14,
+    "nodes": {
+      "adsp_region": {
+        "base": null,
+        "captured_u32_words": [
+          "00000000",
+          "00008000"
+        ],
+        "dt_bytes_hex": "0000000000800000",
+        "property": "size",
+        "size_bytes": 8388608
+      },
+      "linux,cma": {
+        "base": null,
+        "captured_u32_words": [
+          "00000000",
+          "00000002"
+        ],
+        "dt_bytes_hex": "0000000002000000",
+        "property": "size",
+        "size_bytes": 33554432
+      },
+      "modem_region@8d000000": {
+        "base": "0x8d000000",
+        "captured_u32_words": [
+          "00000000",
+          "0000008d",
+          "00000000",
+          "00000007"
+        ],
+        "dt_bytes_hex": "000000008d0000000000000007000000",
+        "end_exclusive": "0x94000000",
+        "property": "reg",
+        "size_bytes": 117440512
+      },
+      "pil_adsp_region@0x8b200000": {
+        "base": "0x8b200000",
+        "captured_u32_words": [
+          "00000000",
+          "0000208b",
+          "00000000",
+          "0000e001"
+        ],
+        "dt_bytes_hex": "000000008b2000000000000001e00000",
+        "end_exclusive": "0x8d000000",
+        "property": "reg",
+        "size_bytes": 31457280
+      },
+      "pil_ipa_gpu_region@95600000": {
+        "base": "0x95600000",
+        "captured_u32_words": [
+          "00000000",
+          "00006095",
+          "00000000",
+          "00001000"
+        ],
+        "dt_bytes_hex": "00000000956000000000000000100000",
+        "end_exclusive": "0x95700000",
+        "property": "reg",
+        "size_bytes": 1048576
+      },
+      "pil_mba_region@94500000": {
+        "base": "0x94500000",
+        "captured_u32_words": [
+          "00000000",
+          "00005094",
+          "00000000",
+          "00002000"
+        ],
+        "dt_bytes_hex": "00000000945000000000000000200000",
+        "end_exclusive": "0x94700000",
+        "property": "reg",
+        "size_bytes": 2097152
+      },
+      "pil_slpi_region@94700000": {
+        "base": "0x94700000",
+        "captured_u32_words": [
+          "00000000",
+          "00007094",
+          "00000000",
+          "0000f000"
+        ],
+        "dt_bytes_hex": "00000000947000000000000000f00000",
+        "end_exclusive": "0x95600000",
+        "property": "reg",
+        "size_bytes": 15728640
+      },
+      "pil_video_region@94000000": {
+        "base": "0x94000000",
+        "captured_u32_words": [
+          "00000000",
+          "00000094",
+          "00000000",
+          "00005000"
+        ],
+        "dt_bytes_hex": "00000000940000000000000000500000",
+        "end_exclusive": "0x94500000",
+        "property": "reg",
+        "size_bytes": 5242880
+      },
+      "qseecom_region": {
+        "base": null,
+        "captured_u32_words": [
+          "00000000",
+          "00004001"
+        ],
+        "dt_bytes_hex": "0000000001400000",
+        "property": "size",
+        "size_bytes": 20971520
+      },
+      "removed_regions@85800000": {
+        "base": "0x85800000",
+        "captured_u32_words": [
+          "00000000",
+          "00008085",
+          "00000000",
+          "00007003"
+        ],
+        "dt_bytes_hex": "00000000858000000000000003700000",
+        "end_exclusive": "0x88f00000",
+        "property": "reg",
+        "size_bytes": 57671680
+      },
+      "secure_region": {
+        "base": null,
+        "captured_u32_words": [
+          "00000000",
+          "0000c005"
+        ],
+        "dt_bytes_hex": "0000000005c00000",
+        "property": "size",
+        "size_bytes": 96468992
+      },
+      "sp_region": {
+        "base": null,
+        "captured_u32_words": [
+          "00000000",
+          "00008000"
+        ],
+        "dt_bytes_hex": "0000000000800000",
+        "property": "size",
+        "size_bytes": 8388608
+      },
+      "splash_region@9d600000": {
+        "base": "0x9d400000",
+        "captured_u32_words": [
+          "00000000",
+          "0000409d",
+          "00000000",
+          "00004002"
+        ],
+        "dt_bytes_hex": "000000009d4000000000000002400000",
+        "end_exclusive": "0x9f800000",
+        "property": "reg",
+        "size_bytes": 37748736
+      },
+      "spss_region@8ab00000": {
+        "base": "0x8ab00000",
+        "captured_u32_words": [
+          "00000000",
+          "0000b08a",
+          "00000000",
+          "00007000"
+        ],
+        "dt_bytes_hex": "000000008ab000000000000000700000",
+        "end_exclusive": "0x8b200000",
+        "property": "reg",
+        "size_bytes": 7340032
+      }
+    },
+    "size_only_node_count": 5,
+    "source": "../docs/mi6-device-inventory.txt"
+  },
+  "recommended_dts_line": "splash_region@9d400000 { reg = <0x0 0x9d400000 0x0 0x02400000>; no-map; };"
+}

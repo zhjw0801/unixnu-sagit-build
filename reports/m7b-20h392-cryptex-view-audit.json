@@ -1,0 +1,222 @@
+{
+  "amfi_authorization_verified": false,
+  "build": "20H392",
+  "cryptex_runtime_mount_verified": false,
+  "cryptex_view": {
+    "os_link_target": "../../private/preboot/Cryptexes/OS",
+    "runtime_mount_verified": false,
+    "stale_probe": {
+      "listed_in_qemu_systemos_inventory": false,
+      "listed_in_selected_launch_services": false,
+      "name": "WebContentExtension.appex",
+      "systemos_probe_recorded_present": false
+    },
+    "systemos_probe": "System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64",
+    "volumes": {
+      "OS": {
+        "capacity_bytes": 5488281088,
+        "uuid": "CA538815-24C1-4EB7-9295-4D7B0F5BB9EE"
+      },
+      "SystemOS": {
+        "capacity_bytes": 2743074816,
+        "uuid": "50A2C063-4499-4960-A8ED-EEB276A2B550"
+      }
+    },
+    "zzyb_extension_probe_in_systemos": false
+  },
+  "device_booted": false,
+  "dyld_closure": {
+    "cache_index": {
+      "files": 44,
+      "images": 2705,
+      "runtime_mappings": 51
+    },
+    "launchd": {
+      "cache_images": 36,
+      "edges": 355
+    },
+    "missing_required": [],
+    "pread_bytes": 73183232,
+    "pread_count": 1157,
+    "shared_cache": {
+      "file_count": 44,
+      "implementation_location": "Cryptex1,SystemOS",
+      "subcache_count": 42,
+      "symbols_file": {
+        "bytes": 592019456,
+        "path": "/System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.symbols",
+        "sha256": "7b8b1835917552ccbd43278fdec8facc1612eb0a584521ef8c44d89768821a40"
+      },
+      "total_bytes": 3329294336
+    },
+    "unique_images": 1102
+  },
+  "input_report_sha256": {
+    "reports/m7-20h392-offline-closure.json": "13b469902c4d7c7ec2a63450c79a58ffdb8e830c8d033089c898cb4b4a593060",
+    "reports/m7-launch-services-20h392.json": "627aa2187f2896eca2c873187b100b943ae7c4341063509c49dc0588f6b396b6",
+    "reports/m7-qemu-apfs-data-views-20h392.json": "c3a922863ccecd32913c58c21ef25c28ff3251dc4463b70f68c898eec6aa7a39",
+    "reports/m7-qemu-code-pages-20h392.json": "9bac1cd105f5ef44aa58a866506138211813f9b950191aaf33266cb1f67db0ab",
+    "reports/m7-qemu-dyld-closure-20h392.json": "4933a18567b7b26c985919eedde549c20ceabac4d17aa4e7945694a17e5b623a",
+    "reports/m7d-20h392-service-triage.json": "2282e0ed8d43441782c7309ebb49713a90b5e565d811af040d630aceaa809999"
+  },
+  "launch_services": {
+    "job_count": 532,
+    "launchd_cache_sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+    "matched_stage1_binaries": 6,
+    "triage_full_audit_sha256": "2bedaff25379de1316600e4d7971d8d170677fe2ebcc4e48d8b9a811c187e5fe"
+  },
+  "native_launchd_pid1_verified": false,
+  "negative_contract": {
+    "contracts": {
+      "capacity_or_requested_uuid_mismatch_including_swapped_request": {
+        "condition_line": 125,
+        "errno": "EINVAL",
+        "return_code": 22,
+        "return_line": 127
+      },
+      "lookup_path_missing_from_allowlist": {
+        "condition_line": 234,
+        "errno": "ENOENT",
+        "return_code": 2,
+        "return_line": 235
+      },
+      "missing_device_or_args_unsafe_flags_rootfs_update": {
+        "condition_line": 111,
+        "errno": "EROFS",
+        "return_code": 30,
+        "return_line": 112
+      },
+      "noWrite_vnop_stub": {
+        "condition_line": 426,
+        "errno": "EROFS",
+        "return_code": 30,
+        "return_line": 426
+      },
+      "writable_device_invalid_sector_size_or_ioctl_failure": {
+        "condition_line": 119,
+        "errno": "ENXIO",
+        "return_code": 6,
+        "return_line": 123
+      },
+      "write_open_or_truncate": {
+        "condition_line": 278,
+        "errno": "EROFS",
+        "return_code": 30,
+        "return_line": 278
+      }
+    },
+    "reader_failure_paths": {
+      "allowlisted_file_missing_on_disk": {
+        "errno": "EIO",
+        "reader_return_line": 451,
+        "reader_return_value": false,
+        "return_code": 5,
+        "view_return_line": 250
+      },
+      "on_disk_volume_uuid_mismatch": {
+        "errno": "EIO",
+        "reader_return_line": 361,
+        "reader_return_value": false,
+        "return_code": 5,
+        "view_return_line": 144
+      }
+    },
+    "reader_source": "tools/qemu-20h392/ApfsReader.hpp",
+    "source": "tools/qemu-20h392/SagitApfsView.cpp",
+    "verification": "static source and host unit checks"
+  },
+  "negative_qemu_fault_injection_executed": false,
+  "optional_input_report": {
+    "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/userspace-closure-report.json",
+    "pinned_sha256": "be36d659b51b915c37603f5ddafe2996d4fd83d7dfc2b3d77572cff0a5c13c04",
+    "verification": "digest and cross-report checks when available"
+  },
+  "qemu_read_only_views": {
+    "reports/m7-qemu-apfs-data-views-20h392.json": {
+      "backend": {
+        "OS": {
+          "read_only": true,
+          "wr_bytes": 0,
+          "wr_operations": 0
+        },
+        "SystemOS": {
+          "read_only": true,
+          "wr_bytes": 0,
+          "wr_operations": 0
+        }
+      },
+      "file_count": 52,
+      "filesystem": "sagitapfs",
+      "logical_bytes": 3333676326,
+      "native_read_failures": 0,
+      "unmounts": 2,
+      "write_open_errno": {
+        "OS": 30,
+        "SystemOS": 30
+      }
+    },
+    "reports/m7-qemu-code-pages-20h392.json": {
+      "backend": {
+        "OS": {
+          "read_only": true,
+          "wr_bytes": 0,
+          "wr_operations": 0
+        },
+        "SystemOS": {
+          "read_only": true,
+          "wr_bytes": 0,
+          "wr_operations": 0
+        }
+      },
+      "checked_pages": 203798,
+      "covered_bytes": 3326498024,
+      "directories": 51,
+      "file_count": 52,
+      "files": 52,
+      "filesystem": "sagitapfs",
+      "flags": "MAP_PRIVATE",
+      "logical_bytes": 3333676326,
+      "native_read_failures": 0,
+      "pagein_errors": 0,
+      "paired_windows": 234,
+      "protection": "PROT_READ",
+      "unmounts": 2,
+      "write_open_errno": {
+        "OS": 30,
+        "SystemOS": 30
+      }
+    },
+    "reports/m7-qemu-dyld-closure-20h392.json": {
+      "backend": {
+        "OS": {
+          "read_only": true,
+          "wr_bytes": 0,
+          "wr_operations": 0
+        },
+        "SystemOS": {
+          "read_only": true,
+          "wr_bytes": 0,
+          "wr_operations": 0
+        }
+      },
+      "checked_pages": 203798,
+      "covered_bytes": 3326498024,
+      "directories": 51,
+      "file_count": 52,
+      "files": 52,
+      "filesystem": "sagitapfs",
+      "flags": "MAP_PRIVATE",
+      "logical_bytes": 3333676326,
+      "native_read_failures": 0,
+      "pagein_errors": 0,
+      "paired_windows": 234,
+      "protection": "PROT_READ",
+      "unmounts": 2,
+      "write_open_errno": {
+        "OS": 30,
+        "SystemOS": 30
+      }
+    }
+  },
+  "scope": "M7b offline audit of pinned source and reports"
+}

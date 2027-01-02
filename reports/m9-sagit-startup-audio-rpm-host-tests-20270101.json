@@ -1,0 +1,234 @@
+{
+  "compile_flags": [
+    "-std=c++17",
+    "-Wall",
+    "-Wextra",
+    "-MMD",
+    "-MF",
+    "host-test.d",
+    "-MT",
+    "host-test"
+  ],
+  "compiler": "clang++",
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPOutput.h": {
+      "sha256": "ee1a1670e2cf4671022922199a04ab03d54d212dd65bdaec8ec01e87119317f7",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPProtocol.h": {
+      "sha256": "c74740badc5b46a64c714e26434e0e8821d402433dedb88fd77654445550c972",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/bus/QcomSMMU/RetainedPageTables.h": {
+      "sha256": "ac5056c6d9ebaa12a129afd5447d5113a1872a945e1db419fd8e7863ee02a76d",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoAddressSpace.h": {
+      "sha256": "3561a9ea23054ba72ea008e71bc20448cdde4547bb3bf42ab0539a700c58b0f8",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoBackend.h": {
+      "sha256": "a53aee11f0f40f343248f7bed6e0426986da63c6bb065796ca87feee2a6ce2bf",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoComputeRestore.h": {
+      "sha256": "a87c85f558aeae9d05da72683e3cf0386e78a4afe83a8a0676d6580a872b4225",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoMMU.h": {
+      "sha256": "f4a67745bb4dc2785b06bb6adef3cb7448c1827aa594b79aa870a1538785ed40",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoPreemptionProbe.h": {
+      "sha256": "0f1aebac1a948bed671012b43a4ad02e9257e2a25488bb4cd4f1e1d20be0341c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoStartup.h": {
+      "sha256": "ac94d77fb84d4a1a6eee3e73b46369cfdf10ef3263cdae30ddedf584d3909d5a",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoSubmit.h": {
+      "sha256": "e272f39c183787ea6d9ad494f073e8d441243d1e7c5aa52e515d6ce25a40b3a2",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/GPUResources.h": {
+      "sha256": "3602e0f91b8e97790423b21f72997b408740bd201a9efc06cf4a88a90868600d",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/AudioOutputTypes.h": {
+      "sha256": "7e3e9e7e134258120a3bc2d764f5a8178e1815ebf7ab329a36f52f30cec693a5",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/BasebandProtocol.h": {
+      "sha256": "83dfdc3fce3f7a4d20fb09ced4c24fee38ea34a09a23a62792aa19a7ee1c0d21",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/ClockControllerProtocol.h": {
+      "sha256": "8f846c0965544942937d81182192e700987e4d7e528bb802e6b9034b43321531",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/GPUDiagnostics.h": {
+      "sha256": "21c07bf3045371b34deff4498c291e8d5b02fff44b805bfe695a77f224fb8a17",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/GPUUserProtocol.h": {
+      "sha256": "3f455789264eb9b4e5ba4142e77fd34f5f83bd5dfd51d7e93d6b8b55435f7533",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/PowerVoltagePolicy.h": {
+      "sha256": "57f05677c751c4073adf48b8b9ef9a374b4ea4d3566c740830f8bc78bd8d5d55",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h": {
+      "sha256": "22f2c9a1d55cfe615ba73f307d69cfce41df2f573b2fff06a7a3c6eae29e85ce",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMClockHandoff.h": {
+      "sha256": "c26c23c59e8b73b42f2b5932ea460a05a8aead56a56ea53f19855d3d530b9a2c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMInterconnect.h": {
+      "sha256": "0af34679e8409169f3aa2d01044442cf3569c6c37d8adb40e0bf8cc8c869015c",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMRails.h": {
+      "sha256": "9bb70c36cf91232f1572f8d5aaa422d3d81910c0281f429a57b7f0f3740c1e58",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMRegulators.h": {
+      "sha256": "e1e546ab5d922d90e344c11656e2e7d6eb073d1b5ef081b4f1f5d8b81e9f7eae",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMResourceHandoff.h": {
+      "sha256": "51f2e8c9a22720962caf3941bc1829f77c09e90e2de174d6f409ac2166ac9cf4",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMTransport.h": {
+      "sha256": "7cf08decfaa4be4c7089dd82a6086bcbc8f61375ef51b06ffdcdd9c5318322b3",
+      "verified": true
+    }
+  },
+  "suites": {
+    "adreno-startup": {
+      "cases": {
+        "core_blocks_rbccu_invalid_read": "PASS",
+        "core_blocks_rbccu_ready_before_sp": "PASS",
+        "core_blocks_rbccu_timeout": "PASS",
+        "core_blocks_sp_invalid_read": "PASS",
+        "core_blocks_sp_timeout": "PASS",
+        "firmware_handoff_adjacent_ranges": "PASS",
+        "firmware_handoff_alignment": "PASS",
+        "firmware_handoff_all_overlap_pairs": "PASS",
+        "firmware_handoff_version_flags_reserved": "PASS",
+        "firmware_power_frequency_out_of_range": "PASS",
+        "firmware_power_reserved": "PASS",
+        "firmware_power_valid_limits": "PASS",
+        "firmware_power_voltage_range_and_alignment": "PASS",
+        "qgfw_gpmu_register_chunking_and_odd_parity": "PASS",
+        "qgfw_open_copy_cp_header_strip_and_padding": "PASS",
+        "qgfw_reject_container_version": "PASS",
+        "qgfw_reject_entry_count": "PASS",
+        "qgfw_reject_gpmu_version": "PASS",
+        "qgfw_reject_instruction_ram_overflow": "PASS",
+        "qgfw_reject_magic": "PASS",
+        "qgfw_reject_unaligned_offset": "PASS"
+      },
+      "compile_exit_code": 0,
+      "include_dirs": [
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU",
+        "../ref-mc-xiaoxiao/drivers/include"
+      ],
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoSubmit.h",
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoBackend.h",
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/GPUResources.h",
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoAddressSpace.h",
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoMMU.h",
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoComputeRestore.h",
+        "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoPreemptionProbe.h",
+        "../ref-mc-xiaoxiao/drivers/bus/QcomSMMU/RetainedPageTables.h",
+        "../ref-mc-xiaoxiao/drivers/include/GPUDiagnostics.h",
+        "../ref-mc-xiaoxiao/drivers/include/GPUUserProtocol.h",
+        "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/gpu/QcomGPU/AdrenoStartup.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-adreno-startup-host.cpp",
+      "test_count": 21,
+      "verdict": "PASS"
+    },
+    "adsp-output": {
+      "cases": {
+        "output_invalid_state_and_generation": "PASS",
+        "output_map_open_format_route": "PASS",
+        "output_pause_flush_close_unmap": "PASS",
+        "output_position_prefetch_bound_and_ring_wrap": "PASS",
+        "output_reject_malformed_map_reply": "PASS",
+        "output_reject_time_before_baseline_and_frame_overrun": "PASS",
+        "output_reject_wrong_opcode_and_write_done_length": "PASS",
+        "output_reject_wrong_ring_extent": "PASS",
+        "output_reject_wrong_write_done_address": "PASS",
+        "output_run_submit_and_out_of_order_write_done": "PASS",
+        "output_timeout_poison_blocks_release": "PASS"
+      },
+      "compile_exit_code": 0,
+      "include_dirs": [
+        "../ref-mc-xiaoxiao/drivers/audio/QcomAudio",
+        "../ref-mc-xiaoxiao/drivers/include"
+      ],
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPProtocol.h",
+        "../ref-mc-xiaoxiao/drivers/include/AudioOutputTypes.h",
+        "../ref-mc-xiaoxiao/drivers/include/BasebandProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/audio/QcomAudio/ADSPOutput.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-adsp-output-host.cpp",
+      "test_count": 11,
+      "verdict": "PASS"
+    },
+    "rpm-handoff": {
+      "cases": {
+        "resource_baseline_active_and_sleep_acked_before_scaling": "PASS",
+        "resource_baseline_cached_recheck_detects_close": "PASS",
+        "resource_baseline_malformed_ack_prevents_global_scaling": "PASS",
+        "resource_baseline_rejects_clock_cap_mismatch": "PASS",
+        "resource_baseline_rejects_mismatched_sleep_floor": "PASS",
+        "resource_baseline_stale_ack_times_out_without_scaling_or_replay": "PASS",
+        "resource_policy_rejects_duplicate_and_out_of_range_entries": "PASS",
+        "transport_handoff_rejects_version_and_flags": "PASS",
+        "transport_rejects_duplicate_fifo": "PASS",
+        "transport_rejects_fifo_cursor_overlap": "PASS",
+        "transport_rejects_fifo_out_of_range": "PASS",
+        "transport_rejects_malformed_fifo_length": "PASS",
+        "usb_baseline_rejects_uncovered_rates_and_failed_preflight": "PASS"
+      },
+      "compile_exit_code": 0,
+      "include_dirs": [
+        "../ref-mc-xiaoxiao/drivers/power/QcomRPM",
+        "../ref-mc-xiaoxiao/drivers/include"
+      ],
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMClockHandoff.h",
+        "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMInterconnect.h",
+        "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMRails.h",
+        "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMRegulators.h",
+        "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMTransport.h",
+        "../ref-mc-xiaoxiao/drivers/include/ClockControllerProtocol.h",
+        "../ref-mc-xiaoxiao/drivers/include/PowerVoltagePolicy.h",
+        "../ref-mc-xiaoxiao/drivers/include/QcomPowerHardware.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/power/QcomRPM/RPMResourceHandoff.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-rpm-handoff-host.cpp",
+      "test_count": 13,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 45,
+  "verdict": "PASS"
+}

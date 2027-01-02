@@ -1,0 +1,3472 @@
+{
+  "abi": {
+    "generated_legacy_header_sha256_by_path": {
+      "/Users/zhangjiawei/Projects/active/MI6 IOS/unixnu-src/drivers/GopFramebuffer/OriginalLegacyFramebufferABI.h": null,
+      "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/native-legacy-display/OriginalLegacyFramebufferABI.h": null
+    },
+    "mobile_framebuffer_header": {
+      "scope": "iOS 17 experimental declarations against the iOS 16 target's build headers",
+      "sha256": "676e9c956683a91bf8224901cf4c94db5f0e36826b3de5c870bd54b9bab179f9",
+      "syntax_probe": {
+        "argv": [
+          "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+          "-xc++",
+          "/Users/zhangjiawei/Projects/active/MI6 IOS/unixnu-src/drivers/GopFramebuffer/OriginalMobileFramebufferABI.h",
+          "--driver-mode=g++",
+          "-std=gnu++1z",
+          "-fsized-deallocation",
+          "-fapple-kext",
+          "-g",
+          "-nostdinc",
+          "-ferror-limit=10000",
+          "-fno-builtin",
+          "-fno-common",
+          "-ftrivial-auto-var-init=zero",
+          "-fsigned-bitfields",
+          "-fmerge-all-constants",
+          "-fc++-static-destructors=none",
+          "-fsanitize-minimal-runtime",
+          "-fsanitize-ignorelist=driver-tree/build/xnu/ios-obj/san/kasan-blacklist-arm64",
+          "-fsanitize=signed-integer-overflow",
+          "-D",
+          "ARM64_BOARD_CONFIG_BCM2837",
+          "-D",
+          "arm64",
+          "-D",
+          "ARM64",
+          "-D",
+          "__ARM64__",
+          "-D",
+          "LP64",
+          "-D",
+          "PAGE_SIZE_FIXED",
+          "-D",
+          "VM_KERNEL_LINK_ADDRESS=0xfffffff007004000",
+          "-U",
+          "ARM_LARGE_MEMORY",
+          "-momit-leaf-frame-pointer",
+          "-fno-strict-aliasing",
+          "-D",
+          "__API__=v4",
+          "-mkernel",
+          "-D",
+          "IOASSERT=1",
+          "-O2",
+          "-D",
+          "XNU_TARGET_OS_IOS",
+          "-D",
+          "XNU_PLATFORM_iPhoneOS",
+          "-D",
+          "APPLE",
+          "-D",
+          "KERNEL",
+          "-D",
+          "KERNEL_PRIVATE",
+          "-D",
+          "XNU_KERNEL_PRIVATE",
+          "-D",
+          "PRIVATE",
+          "-D",
+          "__MACHO__=1",
+          "-D",
+          "volatile=__volatile",
+          "-D",
+          "XNU_KERN_EVENT_DATA_IS_VLA",
+          "-D",
+          "CURRENT_MACHINE_CONFIG_LC=bcm2837",
+          "-D",
+          "INET",
+          "-D",
+          "MACH",
+          "-D",
+          "IF_FAKE",
+          "-D",
+          "IF_HEADLESS",
+          "-D",
+          "AH_ALL_CRYPTO",
+          "-D",
+          "PF",
+          "-D",
+          "DUMMYNET",
+          "-D",
+          "TRAFFIC_MGT",
+          "-D",
+          "MULTICAST",
+          "-D",
+          "MULTIPATH",
+          "-D",
+          "MPTCP",
+          "-D",
+          "PSYNCH",
+          "-D",
+          "FLOW_DIVERT",
+          "-D",
+          "NECP",
+          "-D",
+          "CONTENT_FILTER",
+          "-D",
+          "PACKET_MANGLER",
+          "-D",
+          "SKYWALK",
+          "-D",
+          "CONFIG_NEXUS_USER_PIPE",
+          "-D",
+          "CONFIG_NEXUS_KERNEL_PIPE",
+          "-D",
+          "CONFIG_NEXUS_MONITOR",
+          "-D",
+          "CONFIG_NEXUS_FLOWSWITCH",
+          "-D",
+          "CONFIG_NEXUS_NETIF",
+          "-D",
+          "SOCKETS",
+          "-D",
+          "CONFIG_FSE",
+          "-D",
+          "CONFIG_IMAGEBOOT",
+          "-D",
+          "FIFO",
+          "-D",
+          "FDESC",
+          "-D",
+          "DEVFS",
+          "-D",
+          "ROUTEFS",
+          "-D",
+          "BINDFS",
+          "-D",
+          "FS_COMPRESSION",
+          "-D",
+          "NAMEDSTREAMS",
+          "-D",
+          "CONFIG_MNT_ROOTSNAP",
+          "-D",
+          "CONFIG_UNION_MOUNTS",
+          "-D",
+          "NFSSERVER",
+          "-D",
+          "CONFIG_NETBOOT",
+          "-D",
+          "IPSEC",
+          "-D",
+          "IPSEC_ESP",
+          "-D",
+          "CRYPTO_SHA2",
+          "-D",
+          "ZLIB",
+          "-D",
+          "IF_BRIDGE",
+          "-D",
+          "CONFIG_KN_HASHSIZE=48",
+          "-D",
+          "CONFIG_NC_HASH=2048",
+          "-D",
+          "CONFIG_VFS_NAMES=3072",
+          "-D",
+          "CONFIG_MAX_CLUSTERS=4",
+          "-D",
+          "CONFIG_MIN_NBUF=80",
+          "-D",
+          "CONFIG_MIN_NIOBUF=64",
+          "-D",
+          "CONFIG_NMBCLUSTERS=((1024 * 256) / MCLBYTES)",
+          "-D",
+          "CONFIG_TCBHASHSIZE=128",
+          "-D",
+          "CONFIG_AIO_MAX=20",
+          "-D",
+          "CONFIG_AIO_PROCESS_MAX=8",
+          "-D",
+          "CONFIG_AIO_THREAD_COUNT=2",
+          "-D",
+          "CONFIG_MAXVIFS=16",
+          "-D",
+          "CONFIG_MFCTBLSIZ=128",
+          "-D",
+          "CONFIG_MSG_BSIZE_REL=16384",
+          "-D",
+          "CONFIG_MSG_BSIZE_DEV=131072",
+          "-D",
+          "CONFIG_MSG_BSIZE=CONFIG_MSG_BSIZE_DEV",
+          "-D",
+          "CONFIG_IPC_TABLE_ENTRIES_SIZE_MAX=3145728",
+          "-D",
+          "CONFIG_IPC_TABLE_REQUEST_SIZE_MAX=1048576",
+          "-D",
+          "CONFIG_IPC_KERNEL_MAP_SIZE=32",
+          "-D",
+          "CONFIG_EMBEDDED",
+          "-D",
+          "CONFIG_PMAP_PPL",
+          "-D",
+          "NOS_ARM_ASM",
+          "-D",
+          "NOS_ARM_PMAP",
+          "-D",
+          "CONFIG_DYNAMIC_CODE_SIGNING",
+          "-D",
+          "CONFIG_ENFORCE_LIBRARY_VALIDATION",
+          "-D",
+          "CONFIG_CODE_DECRYPTION",
+          "-D",
+          "CONFIG_PROTECT",
+          "-D",
+          "CONFIG_MEMORYSTATUS",
+          "-D",
+          "CONFIG_JETSAM",
+          "-D",
+          "CONFIG_FREEZE",
+          "-D",
+          "CHECK_CS_VALIDATION_BITMAP",
+          "-D",
+          "CONFIG_PHANTOM_CACHE",
+          "-D",
+          "VM_PRESSURE_EVENTS",
+          "-D",
+          "CONFIG_SECLUDED_MEMORY",
+          "-D",
+          "CONFIG_IOSCHED",
+          "-D",
+          "CONFIG_IO_ACCOUNTING",
+          "-D",
+          "IMPORTANCE_INHERITANCE",
+          "-D",
+          "IMPORTANCE_TRACE",
+          "-D",
+          "CONFIG_TELEMETRY",
+          "-D",
+          "CONFIG_PROC_UUID_POLICY",
+          "-D",
+          "CONFIG_ECC_LOGGING",
+          "-D",
+          "CONFIG_COREDUMP",
+          "-D",
+          "CONFIG_VNGUARD",
+          "-D",
+          "IOKITSTATS",
+          "-D",
+          "IOTRACKING",
+          "-D",
+          "CONFIG_SLEEP",
+          "-D",
+          "CONFIG_MAX_THREADS=500",
+          "-D",
+          "NO_KEXTD",
+          "-D",
+          "NO_KERNEL_HID",
+          "-D",
+          "LIBKERNCPP",
+          "-D",
+          "CONFIG_BLOCKS",
+          "-D",
+          "CONFIG_KEC_FIPS",
+          "-D",
+          "CONFIG_PERSONAS",
+          "-D",
+          "CONFIG_MACF",
+          "-D",
+          "CONFIG_MACF_SOCKET_SUBSET",
+          "-D",
+          "CONFIG_SETUID",
+          "-D",
+          "CONFIG_SECURE_BSD_ROOT",
+          "-D",
+          "CONFIG_KAS_INFO",
+          "-D",
+          "CONFIG_ZLEAKS",
+          "-D",
+          "KPERF",
+          "-D",
+          "KPC",
+          "-D",
+          "CONFIG_IOTRACE",
+          "-D",
+          "PGO",
+          "-D",
+          "DEVELOPMENT",
+          "-D",
+          "MACH_BSD",
+          "-D",
+          "IOKIT",
+          "-D",
+          "CONFIG_THREAD_MAX=1536",
+          "-D",
+          "CONFIG_TASK_MAX=512",
+          "-D",
+          "CONFIG_ZONE_MAP_MIN=120586240",
+          "-D",
+          "CONFIG_VC_PROGRESS_WHITE",
+          "-D",
+          "CONFIG_SCHED_TRADITIONAL",
+          "-D",
+          "CONFIG_SCHED_MULTIQ",
+          "-D",
+          "CONFIG_SCHED_TIMESHARE_CORE",
+          "-D",
+          "CONFIG_CLUTCH",
+          "-D",
+          "CONFIG_PROB_GZALLOC",
+          "-D",
+          "CONFIG_SCHED_DEFERRED_AST",
+          "-D",
+          "MACH_KDP",
+          "-D",
+          "CONFIG_SERIAL_KDP",
+          "-D",
+          "CONFIG_KDP_INTERACTIVE_DEBUGGING",
+          "-D",
+          "CONFIG_TASKWATCH",
+          "-D",
+          "CONFIG_XNUPOST",
+          "-D",
+          "PROC_REF_DEBUG",
+          "-D",
+          "CONFIG_ATM",
+          "-D",
+          "CONFIG_COALITIONS",
+          "-D",
+          "CONFIG_SYSDIAGNOSE",
+          "-D",
+          "SERIAL_CONSOLE",
+          "-D",
+          "VIDEO_CONSOLE",
+          "-D",
+          "CONFIG_REQUIRES_U32_MUNGING",
+          "-D",
+          "CONFIG_MACH_BRIDGE_RECV_TIME",
+          "-D",
+          "CONFIG_QUIESCE_COUNTER",
+          "-D",
+          "CONFIG_SERVICE_PORT_INFO",
+          "-D",
+          "SCHED_HYGIENE_DEBUG",
+          "-D",
+          "ALTERNATE_DEBUGGER",
+          "-D",
+          "CONFIG_VNODES=1024",
+          "-D",
+          "CONFIG_FREEZE_SUSPENDED_MIN=4",
+          "-D",
+          "CONFIG_MACH_APPROXIMATE_TIME",
+          "-D",
+          "CONFIG_KERNEL_INTEGRITY",
+          "-D",
+          "CONFIG_UBSAN_MINIMAL",
+          "-D",
+          "XNU_NATIVE_PAN=0",
+          "-D",
+          "XNU_SOURCE_CORECRYPTO14=1",
+          "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src=/unixnu-src",
+          "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-sagit=/unixnu-sagit",
+          "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-sagit-donor=/unixnu-donor",
+          "-fsanitize-undefined-strip-path-components=11",
+          "-D",
+          "XNU_BOOT_PROGRESS=0",
+          "-include",
+          "meta_features.h",
+          "-D",
+          "DRIVER_PRIVATE",
+          "-D",
+          "IOKIT_KERNEL_PRIVATE",
+          "-D",
+          "DRIVERKIT_PRIVATE=1",
+          "-D",
+          "IOMATCHDEBUG=1",
+          "-D",
+          "IOALLOCDEBUG=1",
+          "-D",
+          "PRIVATE_WIFI_ONLY=1",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT",
+          "-I",
+          "driver-tree/.cache/xnu-work/iokit",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/iokit",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/osfmk",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/bsd",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/libkern",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/pexpert",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/libsa",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/security",
+          "-I",
+          "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/san",
+          "-I",
+          "driver-tree/.cache/xnu-work/EXTERNAL_HEADERS",
+          "-I",
+          "driver-tree/.cache/fakeroot/usr/local/include/kernel",
+          "-I",
+          "driver-tree/.cache/fakeroot/usr/local/include",
+          "-I",
+          "driver-tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/platform",
+          "-Xclang",
+          "-clang-vendor-feature=+disableNonDependentMemberExprInCurrentInstantiation",
+          "-Xclang",
+          "-fno-odr-hash-protocols",
+          "-Xclang",
+          "-clang-vendor-feature=+enableAggressiveVLAFolding",
+          "-Xclang",
+          "-clang-vendor-feature=+revert09abecef7bbf",
+          "-Xclang",
+          "-clang-vendor-feature=+thisNoAlignAttr",
+          "-Xclang",
+          "-clang-vendor-feature=+thisNoNullAttr",
+          "-Xclang",
+          "-clang-vendor-feature=+disableAtImportPrivateFrameworkInImplementationError",
+          "-mlinker-version=27033.1",
+          "-target",
+          "arm64-apple-ios16.0",
+          "-isysroot",
+          "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk",
+          "-fdebug-compilation-dir=.",
+          "-fno-color-diagnostics",
+          "-Wall",
+          "-Wextra",
+          "-Werror",
+          "-Wno-unused-parameter",
+          "-Wno-c99-designator",
+          "-Wno-reorder-init-list",
+          "-Wno-deprecated-enum-enum-conversion",
+          "-Wno-unnecessary-virtual-specifier",
+          "-I",
+          "driver-tree/.cache/xnu-work/osfmk",
+          "-fsyntax-only",
+          "-Wno-pragma-once-outside-header"
+        ],
+        "exit_code": 0,
+        "stderr": "",
+        "stdout": ""
+      }
+    },
+    "presenter_dependency": "Separate translation unit imports native_legacy_gpu_complete. The legacy unit calls native_legacy_gpu_offer, which needs glue to native_gop_gpu_offer.",
+    "stock_iOS16_binary_abi_verified": false
+  },
+  "build": {
+    "archive": null,
+    "archive_command": null,
+    "archive_environment": {
+      "ZERO_AR_DATE": "1"
+    },
+    "compiler": {
+      "argv": [
+        "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+        "--version"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "Apple clang version 21.0.0 (clang-2100.4.1.1)\nTarget: arm64-apple-darwin27.2.0\nThread model: posix\nInstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin\n"
+    },
+    "cwd": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64",
+    "sdk": {
+      "argv": [
+        "xcrun",
+        "--sdk",
+        "iphoneos",
+        "--show-sdk-path"
+      ],
+      "exit_code": 0,
+      "path": "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk"
+    },
+    "target": "arm64-apple-ios16.0",
+    "translation_units": {
+      "NativeGOPPresenter": {
+        "compile": {
+          "argv": [
+            "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+            "-xc++",
+            "/Users/zhangjiawei/Projects/active/MI6 IOS/unixnu-src/drivers/GopFramebuffer/NativeGOPPresenter.cpp",
+            "--driver-mode=g++",
+            "-std=gnu++1z",
+            "-fsized-deallocation",
+            "-fapple-kext",
+            "-g",
+            "-nostdinc",
+            "-ferror-limit=10000",
+            "-fno-builtin",
+            "-fno-common",
+            "-ftrivial-auto-var-init=zero",
+            "-fsigned-bitfields",
+            "-fmerge-all-constants",
+            "-fc++-static-destructors=none",
+            "-fsanitize-minimal-runtime",
+            "-fsanitize-ignorelist=driver-tree/build/xnu/ios-obj/san/kasan-blacklist-arm64",
+            "-fsanitize=signed-integer-overflow",
+            "-D",
+            "ARM64_BOARD_CONFIG_BCM2837",
+            "-D",
+            "arm64",
+            "-D",
+            "ARM64",
+            "-D",
+            "__ARM64__",
+            "-D",
+            "LP64",
+            "-D",
+            "PAGE_SIZE_FIXED",
+            "-D",
+            "VM_KERNEL_LINK_ADDRESS=0xfffffff007004000",
+            "-U",
+            "ARM_LARGE_MEMORY",
+            "-momit-leaf-frame-pointer",
+            "-fno-strict-aliasing",
+            "-D",
+            "__API__=v4",
+            "-mkernel",
+            "-D",
+            "IOASSERT=1",
+            "-O2",
+            "-D",
+            "XNU_TARGET_OS_IOS",
+            "-D",
+            "XNU_PLATFORM_iPhoneOS",
+            "-D",
+            "APPLE",
+            "-D",
+            "KERNEL",
+            "-D",
+            "KERNEL_PRIVATE",
+            "-D",
+            "XNU_KERNEL_PRIVATE",
+            "-D",
+            "PRIVATE",
+            "-D",
+            "__MACHO__=1",
+            "-D",
+            "volatile=__volatile",
+            "-D",
+            "XNU_KERN_EVENT_DATA_IS_VLA",
+            "-D",
+            "CURRENT_MACHINE_CONFIG_LC=bcm2837",
+            "-D",
+            "INET",
+            "-D",
+            "MACH",
+            "-D",
+            "IF_FAKE",
+            "-D",
+            "IF_HEADLESS",
+            "-D",
+            "AH_ALL_CRYPTO",
+            "-D",
+            "PF",
+            "-D",
+            "DUMMYNET",
+            "-D",
+            "TRAFFIC_MGT",
+            "-D",
+            "MULTICAST",
+            "-D",
+            "MULTIPATH",
+            "-D",
+            "MPTCP",
+            "-D",
+            "PSYNCH",
+            "-D",
+            "FLOW_DIVERT",
+            "-D",
+            "NECP",
+            "-D",
+            "CONTENT_FILTER",
+            "-D",
+            "PACKET_MANGLER",
+            "-D",
+            "SKYWALK",
+            "-D",
+            "CONFIG_NEXUS_USER_PIPE",
+            "-D",
+            "CONFIG_NEXUS_KERNEL_PIPE",
+            "-D",
+            "CONFIG_NEXUS_MONITOR",
+            "-D",
+            "CONFIG_NEXUS_FLOWSWITCH",
+            "-D",
+            "CONFIG_NEXUS_NETIF",
+            "-D",
+            "SOCKETS",
+            "-D",
+            "CONFIG_FSE",
+            "-D",
+            "CONFIG_IMAGEBOOT",
+            "-D",
+            "FIFO",
+            "-D",
+            "FDESC",
+            "-D",
+            "DEVFS",
+            "-D",
+            "ROUTEFS",
+            "-D",
+            "BINDFS",
+            "-D",
+            "FS_COMPRESSION",
+            "-D",
+            "NAMEDSTREAMS",
+            "-D",
+            "CONFIG_MNT_ROOTSNAP",
+            "-D",
+            "CONFIG_UNION_MOUNTS",
+            "-D",
+            "NFSSERVER",
+            "-D",
+            "CONFIG_NETBOOT",
+            "-D",
+            "IPSEC",
+            "-D",
+            "IPSEC_ESP",
+            "-D",
+            "CRYPTO_SHA2",
+            "-D",
+            "ZLIB",
+            "-D",
+            "IF_BRIDGE",
+            "-D",
+            "CONFIG_KN_HASHSIZE=48",
+            "-D",
+            "CONFIG_NC_HASH=2048",
+            "-D",
+            "CONFIG_VFS_NAMES=3072",
+            "-D",
+            "CONFIG_MAX_CLUSTERS=4",
+            "-D",
+            "CONFIG_MIN_NBUF=80",
+            "-D",
+            "CONFIG_MIN_NIOBUF=64",
+            "-D",
+            "CONFIG_NMBCLUSTERS=((1024 * 256) / MCLBYTES)",
+            "-D",
+            "CONFIG_TCBHASHSIZE=128",
+            "-D",
+            "CONFIG_AIO_MAX=20",
+            "-D",
+            "CONFIG_AIO_PROCESS_MAX=8",
+            "-D",
+            "CONFIG_AIO_THREAD_COUNT=2",
+            "-D",
+            "CONFIG_MAXVIFS=16",
+            "-D",
+            "CONFIG_MFCTBLSIZ=128",
+            "-D",
+            "CONFIG_MSG_BSIZE_REL=16384",
+            "-D",
+            "CONFIG_MSG_BSIZE_DEV=131072",
+            "-D",
+            "CONFIG_MSG_BSIZE=CONFIG_MSG_BSIZE_DEV",
+            "-D",
+            "CONFIG_IPC_TABLE_ENTRIES_SIZE_MAX=3145728",
+            "-D",
+            "CONFIG_IPC_TABLE_REQUEST_SIZE_MAX=1048576",
+            "-D",
+            "CONFIG_IPC_KERNEL_MAP_SIZE=32",
+            "-D",
+            "CONFIG_EMBEDDED",
+            "-D",
+            "CONFIG_PMAP_PPL",
+            "-D",
+            "NOS_ARM_ASM",
+            "-D",
+            "NOS_ARM_PMAP",
+            "-D",
+            "CONFIG_DYNAMIC_CODE_SIGNING",
+            "-D",
+            "CONFIG_ENFORCE_LIBRARY_VALIDATION",
+            "-D",
+            "CONFIG_CODE_DECRYPTION",
+            "-D",
+            "CONFIG_PROTECT",
+            "-D",
+            "CONFIG_MEMORYSTATUS",
+            "-D",
+            "CONFIG_JETSAM",
+            "-D",
+            "CONFIG_FREEZE",
+            "-D",
+            "CHECK_CS_VALIDATION_BITMAP",
+            "-D",
+            "CONFIG_PHANTOM_CACHE",
+            "-D",
+            "VM_PRESSURE_EVENTS",
+            "-D",
+            "CONFIG_SECLUDED_MEMORY",
+            "-D",
+            "CONFIG_IOSCHED",
+            "-D",
+            "CONFIG_IO_ACCOUNTING",
+            "-D",
+            "IMPORTANCE_INHERITANCE",
+            "-D",
+            "IMPORTANCE_TRACE",
+            "-D",
+            "CONFIG_TELEMETRY",
+            "-D",
+            "CONFIG_PROC_UUID_POLICY",
+            "-D",
+            "CONFIG_ECC_LOGGING",
+            "-D",
+            "CONFIG_COREDUMP",
+            "-D",
+            "CONFIG_VNGUARD",
+            "-D",
+            "IOKITSTATS",
+            "-D",
+            "IOTRACKING",
+            "-D",
+            "CONFIG_SLEEP",
+            "-D",
+            "CONFIG_MAX_THREADS=500",
+            "-D",
+            "NO_KEXTD",
+            "-D",
+            "NO_KERNEL_HID",
+            "-D",
+            "LIBKERNCPP",
+            "-D",
+            "CONFIG_BLOCKS",
+            "-D",
+            "CONFIG_KEC_FIPS",
+            "-D",
+            "CONFIG_PERSONAS",
+            "-D",
+            "CONFIG_MACF",
+            "-D",
+            "CONFIG_MACF_SOCKET_SUBSET",
+            "-D",
+            "CONFIG_SETUID",
+            "-D",
+            "CONFIG_SECURE_BSD_ROOT",
+            "-D",
+            "CONFIG_KAS_INFO",
+            "-D",
+            "CONFIG_ZLEAKS",
+            "-D",
+            "KPERF",
+            "-D",
+            "KPC",
+            "-D",
+            "CONFIG_IOTRACE",
+            "-D",
+            "PGO",
+            "-D",
+            "DEVELOPMENT",
+            "-D",
+            "MACH_BSD",
+            "-D",
+            "IOKIT",
+            "-D",
+            "CONFIG_THREAD_MAX=1536",
+            "-D",
+            "CONFIG_TASK_MAX=512",
+            "-D",
+            "CONFIG_ZONE_MAP_MIN=120586240",
+            "-D",
+            "CONFIG_VC_PROGRESS_WHITE",
+            "-D",
+            "CONFIG_SCHED_TRADITIONAL",
+            "-D",
+            "CONFIG_SCHED_MULTIQ",
+            "-D",
+            "CONFIG_SCHED_TIMESHARE_CORE",
+            "-D",
+            "CONFIG_CLUTCH",
+            "-D",
+            "CONFIG_PROB_GZALLOC",
+            "-D",
+            "CONFIG_SCHED_DEFERRED_AST",
+            "-D",
+            "MACH_KDP",
+            "-D",
+            "CONFIG_SERIAL_KDP",
+            "-D",
+            "CONFIG_KDP_INTERACTIVE_DEBUGGING",
+            "-D",
+            "CONFIG_TASKWATCH",
+            "-D",
+            "CONFIG_XNUPOST",
+            "-D",
+            "PROC_REF_DEBUG",
+            "-D",
+            "CONFIG_ATM",
+            "-D",
+            "CONFIG_COALITIONS",
+            "-D",
+            "CONFIG_SYSDIAGNOSE",
+            "-D",
+            "SERIAL_CONSOLE",
+            "-D",
+            "VIDEO_CONSOLE",
+            "-D",
+            "CONFIG_REQUIRES_U32_MUNGING",
+            "-D",
+            "CONFIG_MACH_BRIDGE_RECV_TIME",
+            "-D",
+            "CONFIG_QUIESCE_COUNTER",
+            "-D",
+            "CONFIG_SERVICE_PORT_INFO",
+            "-D",
+            "SCHED_HYGIENE_DEBUG",
+            "-D",
+            "ALTERNATE_DEBUGGER",
+            "-D",
+            "CONFIG_VNODES=1024",
+            "-D",
+            "CONFIG_FREEZE_SUSPENDED_MIN=4",
+            "-D",
+            "CONFIG_MACH_APPROXIMATE_TIME",
+            "-D",
+            "CONFIG_KERNEL_INTEGRITY",
+            "-D",
+            "CONFIG_UBSAN_MINIMAL",
+            "-D",
+            "XNU_NATIVE_PAN=0",
+            "-D",
+            "XNU_SOURCE_CORECRYPTO14=1",
+            "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src=/unixnu-src",
+            "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-sagit=/unixnu-sagit",
+            "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-sagit-donor=/unixnu-donor",
+            "-fsanitize-undefined-strip-path-components=11",
+            "-D",
+            "XNU_BOOT_PROGRESS=0",
+            "-include",
+            "meta_features.h",
+            "-D",
+            "DRIVER_PRIVATE",
+            "-D",
+            "IOKIT_KERNEL_PRIVATE",
+            "-D",
+            "DRIVERKIT_PRIVATE=1",
+            "-D",
+            "IOMATCHDEBUG=1",
+            "-D",
+            "IOALLOCDEBUG=1",
+            "-D",
+            "PRIVATE_WIFI_ONLY=1",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT",
+            "-I",
+            "driver-tree/.cache/xnu-work/iokit",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/iokit",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/osfmk",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/bsd",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/libkern",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/pexpert",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/libsa",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/security",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/san",
+            "-I",
+            "driver-tree/.cache/xnu-work/EXTERNAL_HEADERS",
+            "-I",
+            "driver-tree/.cache/fakeroot/usr/local/include/kernel",
+            "-I",
+            "driver-tree/.cache/fakeroot/usr/local/include",
+            "-I",
+            "driver-tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/platform",
+            "-Xclang",
+            "-clang-vendor-feature=+disableNonDependentMemberExprInCurrentInstantiation",
+            "-Xclang",
+            "-fno-odr-hash-protocols",
+            "-Xclang",
+            "-clang-vendor-feature=+enableAggressiveVLAFolding",
+            "-Xclang",
+            "-clang-vendor-feature=+revert09abecef7bbf",
+            "-Xclang",
+            "-clang-vendor-feature=+thisNoAlignAttr",
+            "-Xclang",
+            "-clang-vendor-feature=+thisNoNullAttr",
+            "-Xclang",
+            "-clang-vendor-feature=+disableAtImportPrivateFrameworkInImplementationError",
+            "-mlinker-version=27033.1",
+            "-target",
+            "arm64-apple-ios16.0",
+            "-isysroot",
+            "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk",
+            "-fdebug-compilation-dir=.",
+            "-fno-color-diagnostics",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-Wno-c99-designator",
+            "-Wno-reorder-init-list",
+            "-Wno-deprecated-enum-enum-conversion",
+            "-Wno-unnecessary-virtual-specifier",
+            "-I",
+            "driver-tree/.cache/xnu-work/osfmk",
+            "-c",
+            "-o",
+            "NativeGOPPresenter.o"
+          ],
+          "exit_code": 0,
+          "stderr": "",
+          "stdout": ""
+        },
+        "object": {
+          "defined_external_count": 77,
+          "macho": {
+            "architecture": "arm64",
+            "minos": "16.0",
+            "platform": "iOS",
+            "sdk": "27.2"
+          },
+          "name": "NativeGOPPresenter.o",
+          "nm_defined_external": [
+            "__ZN15NativeGOPClient10gMetaClassE",
+            "__ZN15NativeGOPClient10modeActionEP8OSObjectPvP25IOExternalMethodArguments",
+            "__ZN15NativeGOPClient10superClassE",
+            "__ZN15NativeGOPClient10waitActionEP8OSObjectPvP25IOExternalMethodArguments",
+            "__ZN15NativeGOPClient12initWithTaskEP4taskPvjP12OSDictionary",
+            "__ZN15NativeGOPClient13presentActionEP8OSObjectPvP25IOExternalMethodArguments",
+            "__ZN15NativeGOPClient14completeActionEP8OSObjectPvP25IOExternalMethodArguments",
+            "__ZN15NativeGOPClient14externalMethodEjP25IOExternalMethodArgumentsP24IOExternalMethodDispatchP8OSObjectPv",
+            "__ZN15NativeGOPClient19clientMemoryForTypeEjPjPP18IOMemoryDescriptor",
+            "__ZN15NativeGOPClient4freeEv",
+            "__ZN15NativeGOPClient4stopEP9IOService",
+            "__ZN15NativeGOPClient5startEP9IOService",
+            "__ZN15NativeGOPClient9MetaClassC1Ev",
+            "__ZN15NativeGOPClient9MetaClassC2Ev",
+            "__ZN15NativeGOPClient9metaClassE",
+            "__ZN15NativeGOPClientC1EPK11OSMetaClass",
+            "__ZN15NativeGOPClientC1Ev",
+            "__ZN15NativeGOPClientC2EPK11OSMetaClass",
+            "__ZN15NativeGOPClientC2Ev",
+            "__ZN15NativeGOPClientD0Ev",
+            "__ZN15NativeGOPClientD1Ev",
+            "__ZN15NativeGOPClientD2Ev",
+            "__ZN15NativeGOPClientdlEPvm",
+            "__ZN15NativeGOPClientnwEm",
+            "__ZN18NativeGOPPresenter10gMetaClassE",
+            "__ZN18NativeGOPPresenter10superClassE",
+            "__ZN18NativeGOPPresenter11abandonSwapEv",
+            "__ZN18NativeGOPPresenter11handoffCallEjP4taskPKvmPvm",
+            "__ZN18NativeGOPPresenter12completeSwapEyi",
+            "__ZN18NativeGOPPresenter13handoffMemoryEv",
+            "__ZN18NativeGOPPresenter13newUserClientEP4taskPvjP12OSDictionaryPP12IOUserClient",
+            "__ZN18NativeGOPPresenter4freeEv",
+            "__ZN18NativeGOPPresenter4stopEP9IOService",
+            "__ZN18NativeGOPPresenter5offerEPvP18IOMemoryDescriptoryjjj",
+            "__ZN18NativeGOPPresenter5startEP9IOService",
+            "__ZN18NativeGOPPresenter8dropKeptEv",
+            "__ZN18NativeGOPPresenter8transferEP4taskRK10NGPPresentP11NGPTransfer",
+            "__ZN18NativeGOPPresenter8waitSwapEP4taskyP7NGPSwap",
+            "__ZN18NativeGOPPresenter9MetaClassC1Ev",
+            "__ZN18NativeGOPPresenter9MetaClassC2Ev",
+            "__ZN18NativeGOPPresenter9metaClassE",
+            "__ZN18NativeGOPPresenterC1EPK11OSMetaClass",
+            "__ZN18NativeGOPPresenterC1Ev",
+            "__ZN18NativeGOPPresenterC2EPK11OSMetaClass",
+            "__ZN18NativeGOPPresenterC2Ev",
+            "__ZN18NativeGOPPresenterD0Ev",
+            "__ZN18NativeGOPPresenterD1Ev",
+            "__ZN18NativeGOPPresenterD2Ev",
+            "__ZN18NativeGOPPresenterdlEPvm",
+            "__ZN18NativeGOPPresenternwEm",
+            "__ZNK15NativeGOPClient12getMetaClassEv",
+            "__ZNK15NativeGOPClient9MetaClass5allocEv",
+            "__ZNK18NativeGOPPresenter12getMetaClassEv",
+            "__ZNK18NativeGOPPresenter9MetaClass5allocEv",
+            "__ZTV15NativeGOPClient",
+            "__ZTV18NativeGOPPresenter",
+            "__ZTVN15NativeGOPClient9MetaClassE",
+            "__ZTVN18NativeGOPPresenter9MetaClassE",
+            "_native_gop_bytes",
+            "_native_gop_failures",
+            "_native_gop_gpu_abandoned",
+            "_native_gop_gpu_completions",
+            "_native_gop_gpu_failures",
+            "_native_gop_gpu_offer",
+            "_native_gop_gpu_offers",
+            "_native_gop_handoff_call",
+            "_native_gop_handoff_memory",
+            "_native_gop_physical",
+            "_native_gop_presenter_create",
+            "_native_gop_presenter_set_source",
+            "_native_gop_ready",
+            "_native_gop_transfers",
+            "_native_gop_virtual",
+            "_native_gop_wait_reasons",
+            "_native_gop_wait_ring",
+            "_native_gop_wait_ring_count",
+            "_native_gop_wait_stats"
+          ],
+          "nm_undefined": [
+            "_IOLockAlloc",
+            "_IOLockFree",
+            "_IOLockSleepDeadline",
+            "_IOLockWakeup",
+            "_OSObject_typed_operator_delete",
+            "_OSObject_typed_operator_new",
+            "_PE_current_console",
+            "_PE_parse_boot_argn",
+            "__ZN11IOMemoryMap18getPhysicalAddressEv",
+            "__ZN11OSMetaClassC2EPKcPKS_j",
+            "__ZN11OSMetaClassD2Ev",
+            "__ZN12IOUserClient10clientDiedEv",
+            "__ZN12IOUserClient10gMetaClassE",
+            "__ZN12IOUserClient10getServiceEv",
+            "__ZN12IOUserClient12initWithTaskEP4taskPvj",
+            "__ZN12IOUserClient13connectClientEPS_",
+            "__ZN12IOUserClient18clientHasPrivilegeEPvPKc",
+            "__ZN12IOUserClient20exportObjectToClientEP4taskP8OSObjectPS3_",
+            "__ZN12IOUserClient23getExternalTrapForIndexEj",
+            "__ZN12IOUserClient24getNotificationSemaphoreEjPP9semaphore",
+            "__ZN12IOUserClient24getTargetAndTrapForIndexEPP9IOServicej",
+            "__ZN12IOUserClient24registerNotificationPortEP8ipc_portjj",
+            "__ZN12IOUserClient24registerNotificationPortEP8ipc_portjy",
+            "__ZN12IOUserClient25getExternalMethodForIndexEj",
+            "__ZN12IOUserClient26getTargetAndMethodForIndexEPP9IOServicej",
+            "__ZN12IOUserClient30getExternalAsyncMethodForIndexEj",
+            "__ZN12IOUserClient31getAsyncTargetAndMethodForIndexEPP9IOServicej",
+            "__ZN12IOUserClient4initEP12OSDictionary",
+            "__ZN12IOUserClient4initEv",
+            "__ZN12IOUserClient8DispatchE5IORPC",
+            "__ZN12IOUserClientC2EPK11OSMetaClass",
+            "__ZN12IOUserClientD2Ev",
+            "__ZN15IORegistryEntry11detachAboveEPK15IORegistryPlane",
+            "__ZN15IORegistryEntry11setLocationEPK8OSSymbolPK15IORegistryPlane",
+            "__ZN15IORegistryEntry11setLocationEPKcPK15IORegistryPlane",
+            "__ZN15IORegistryEntry11setPropertyEPK8OSStringP8OSObject",
+            "__ZN15IORegistryEntry11setPropertyEPK8OSSymbolP8OSObject",
+            "__ZN15IORegistryEntry11setPropertyEPKcP8OSObject",
+            "__ZN15IORegistryEntry11setPropertyEPKcPvj",
+            "__ZN15IORegistryEntry11setPropertyEPKcS1_",
+            "__ZN15IORegistryEntry11setPropertyEPKcb",
+            "__ZN15IORegistryEntry11setPropertyEPKcyj",
+            "__ZN15IORegistryEntry13attachToChildEPS_PK15IORegistryPlane",
+            "__ZN15IORegistryEntry13childFromPathEPKcPK15IORegistryPlanePcPi",
+            "__ZN15IORegistryEntry13setPropertiesEP8OSObject",
+            "__ZN15IORegistryEntry14attachToParentEPS_PK15IORegistryPlane",
+            "__ZN15IORegistryEntry14removePropertyEPK8OSString",
+            "__ZN15IORegistryEntry14removePropertyEPK8OSSymbol",
+            "__ZN15IORegistryEntry14removePropertyEPKc",
+            "__ZN15IORegistryEntry15detachFromChildEPS_PK15IORegistryPlane",
+            "__ZN15IORegistryEntry16detachFromParentEPS_PK15IORegistryPlane",
+            "__ZN15IORegistryEntry16setPropertyTableEP12OSDictionary",
+            "__ZN15IORegistryEntry17runPropertyActionEPFiP8OSObjectPvS2_S2_S2_ES1_S2_S2_S2_S2_",
+            "__ZN15IORegistryEntry7setNameEPK8OSSymbolPK15IORegistryPlane",
+            "__ZN15IORegistryEntry7setNameEPKcPK15IORegistryPlane",
+            "__ZN15IORegistryEntry9detachAllEPK15IORegistryPlane",
+            "__ZN15OSMetaClassBase12safeMetaCastEPKS_PK11OSMetaClass",
+            "__ZN15OSMetaClassBase8DispatchE5IORPC",
+            "__ZN18IOMemoryDescriptor16withAddressRangeEyyjP4task",
+            "__ZN18IOMemoryDescriptor19createMappingInTaskEP4taskyjyy",
+            "__ZN8OSObject4initEv",
+            "__ZN9IOService10adjustBusyEi",
+            "__ZN9IOService10gMetaClassE",
+            "__ZN9IOService10handleOpenEPS_jPv",
+            "__ZN9IOService10joinPMtreeEPS_",
+            "__ZN9IOService11handleCloseEPS_j",
+            "__ZN9IOService12didTerminateEPS_jPb",
+            "__ZN9IOService12getBusyStateEv",
+            "__ZN9IOService12getResourcesEv",
+            "__ZN9IOService12requestProbeEj",
+            "__ZN9IOService12tellChangeUpEm",
+            "__ZN9IOService12updateReportEP19IOReportChannelListjPvS2_",
+            "__ZN9IOService13addPowerChildEPS_",
+            "__ZN9IOService13askChangeDownEm",
+            "__ZN9IOService13matchLocationEPS_",
+            "__ZN9IOService13messageClientEjP8OSObjectPvm",
+            "__ZN9IOService13newUserClientEP4taskPvjP12OSDictionaryPP12IOUserClient",
+            "__ZN9IOService13newUserClientEP4taskPvjPP12IOUserClient",
+            "__ZN9IOService13setPowerStateEmPS_",
+            "__ZN9IOService13willTerminateEPS_j",
+            "__ZN9IOService14activityTickleEmm",
+            "__ZN9IOService14applyToClientsEPFvPS_PvES1_",
+            "__ZN9IOService14causeInterruptEi",
+            "__ZN9IOService14messageClientsEjPvm",
+            "__ZN9IOService14tellChangeDownEm",
+            "__ZN9IOService15comparePropertyEP12OSDictionaryPK8OSString",
+            "__ZN9IOService15comparePropertyEP12OSDictionaryPKc",
+            "__ZN9IOService15configureReportEP19IOReportChannelListjPvS2_",
+            "__ZN9IOService15enableInterruptEi",
+            "__ZN9IOService15errnoFromReturnEi",
+            "__ZN9IOService15getDeviceMemoryEv",
+            "__ZN9IOService15nextIdleTimeoutEyyj",
+            "__ZN9IOService15powerChangeDoneEm",
+            "__ZN9IOService15registerServiceEj",
+            "__ZN9IOService15setDeviceMemoryEP7OSArray",
+            "__ZN9IOService15terminateClientEPS_j",
+            "__ZN9IOService16allowPowerChangeEm",
+            "__ZN9IOService16applyToProvidersEPFvPS_PvES1_",
+            "__ZN9IOService16disableInterruptEi",
+            "__ZN9IOService16getInterruptTypeEiPi",
+            "__ZN9IOService16registerInterestEPK8OSSymbolPFiPvS3_jPS_S3_mES3_S3_",
+            "__ZN9IOService16removePowerChildEP17IOPowerConnection",
+            "__ZN9IOService16requestTerminateEPS_j",
+            "__ZN9IOService16stringFromReturnEi",
+            "__ZN9IOService16tellNoChangeDownEm",
+            "__ZN9IOService17addNeededResourceEPKc",
+            "__ZN9IOService17applyToInterestedEPK8OSSymbolPFvP8OSObjectPvES5_",
+            "__ZN9IOService17cancelPowerChangeEm",
+            "__ZN9IOService17comparePropertiesEP12OSDictionaryP12OSCollection",
+            "__ZN9IOService17getAggressivenessEmPm",
+            "__ZN9IOService17registerInterruptEiP8OSObjectPFvS1_PvPS_iES2_",
+            "__ZN9IOService17setAggressivenessEmm",
+            "__ZN9IOService18lockForArbitrationEb",
+            "__ZN9IOService18matchPropertyTableEP12OSDictionary",
+            "__ZN9IOService18matchPropertyTableEP12OSDictionaryPi",
+            "__ZN9IOService18setIdleTimerPeriodEm",
+            "__ZN9IOService18systemWillShutdownEj",
+            "__ZN9IOService19registerPowerDriverEPS_P14IOPMPowerStatem",
+            "__ZN9IOService19unregisterInterruptEi",
+            "__ZN9IOService20callPlatformFunctionEPK8OSSymbolbPvS3_S3_S3_",
+            "__ZN9IOService20callPlatformFunctionEPKcbPvS2_S2_S2_",
+            "__ZN9IOService20getDeviceMemoryCountEv",
+            "__ZN9IOService20unlockForArbitrationEv",
+            "__ZN9IOService21powerStateDidChangeToEmmPS_",
+            "__ZN9IOService22copyClientWithCategoryEPK8OSSymbol",
+            "__ZN9IOService22powerStateWillChangeToEmmPS_",
+            "__ZN9IOService23acknowledgeNotificationEPvj",
+            "__ZN9IOService23requestPowerDomainStateEmP17IOPowerConnectionm",
+            "__ZN9IOService24getDeviceMemoryWithIndexEj",
+            "__ZN9IOService24mapDeviceMemoryWithIndexEjj",
+            "__ZN9IOService24powerStateForDomainStateEm",
+            "__ZN9IOService27maxCapabilityForDomainStateEm",
+            "__ZN9IOService31initialPowerStateForDomainStateEm",
+            "__ZN9IOService4initEP12OSDictionary",
+            "__ZN9IOService4initEP15IORegistryEntryPK15IORegistryPlane",
+            "__ZN9IOService4openEPS_jPv",
+            "__ZN9IOService5closeEPS_j",
+            "__ZN9IOService5probeEPS_Pi",
+            "__ZN9IOService6PMinitEv",
+            "__ZN9IOService6PMstopEv",
+            "__ZN9IOService6attachEPS_",
+            "__ZN9IOService6detachEPS_",
+            "__ZN9IOService7messageEjPS_Pv",
+            "__ZN9IOService8DispatchE5IORPC",
+            "__ZN9IOService8finalizeEj",
+            "__ZN9IOService9terminateEj",
+            "__ZN9IOServiceC2EPK11OSMetaClass",
+            "__ZN9IOServiceD2Ev",
+            "__ZNK11OSMetaClass12getMetaClassEv",
+            "__ZNK11OSMetaClass12taggedRetainEPKv",
+            "__ZNK11OSMetaClass13taggedReleaseEPKv",
+            "__ZNK11OSMetaClass13taggedReleaseEPKvi",
+            "__ZNK11OSMetaClass14getRetainCountEv",
+            "__ZNK11OSMetaClass19instanceConstructedEv",
+            "__ZNK11OSMetaClass6retainEv",
+            "__ZNK11OSMetaClass7releaseEi",
+            "__ZNK11OSMetaClass7releaseEv",
+            "__ZNK11OSMetaClass9serializeEP11OSSerialize",
+            "__ZNK15IORegistryEntry11compareNameEP8OSStringPS1_",
+            "__ZNK15IORegistryEntry11getLocationEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry11getPropertyEPK8OSString",
+            "__ZNK15IORegistryEntry11getPropertyEPK8OSStringPK15IORegistryPlanej",
+            "__ZNK15IORegistryEntry11getPropertyEPK8OSSymbol",
+            "__ZNK15IORegistryEntry11getPropertyEPK8OSSymbolPK15IORegistryPlanej",
+            "__ZNK15IORegistryEntry11getPropertyEPKc",
+            "__ZNK15IORegistryEntry11getPropertyEPKcPK15IORegistryPlanej",
+            "__ZNK15IORegistryEntry12compareNamesEP8OSObjectPP8OSString",
+            "__ZNK15IORegistryEntry12copyLocationEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry12copyPropertyEPK8OSString",
+            "__ZNK15IORegistryEntry12copyPropertyEPK8OSStringPK15IORegistryPlanej",
+            "__ZNK15IORegistryEntry12copyPropertyEPK8OSSymbol",
+            "__ZNK15IORegistryEntry12copyPropertyEPK8OSSymbolPK15IORegistryPlanej",
+            "__ZNK15IORegistryEntry12copyPropertyEPKc",
+            "__ZNK15IORegistryEntry12copyPropertyEPKcPK15IORegistryPlanej",
+            "__ZNK15IORegistryEntry13getChildEntryEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry14applyToParentsEPFvPS_PvES1_PK15IORegistryPlane",
+            "__ZNK15IORegistryEntry14copyChildEntryEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry14getParentEntryEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry15applyToChildrenEPFvPS_PvES1_PK15IORegistryPlane",
+            "__ZNK15IORegistryEntry15copyParentEntryEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry16getChildIteratorEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry16getPathComponentEPcPiPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry17getParentIteratorEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry24dictionaryWithPropertiesEv",
+            "__ZNK15IORegistryEntry7getNameEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry7getPathEPcPiPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry7inPlaneEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry7isChildEPS_PK15IORegistryPlaneb",
+            "__ZNK15IORegistryEntry8copyNameEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry8getDepthEPK15IORegistryPlane",
+            "__ZNK15IORegistryEntry8isParentEPS_PK15IORegistryPlaneb",
+            "__ZNK15OSMetaClassBase9isEqualToEPKS_",
+            "__ZNK8OSObject12taggedRetainEPKv",
+            "__ZNK8OSObject13taggedReleaseEPKv",
+            "__ZNK8OSObject13taggedReleaseEPKvi",
+            "__ZNK8OSObject14getRetainCountEv",
+            "__ZNK8OSObject6retainEv",
+            "__ZNK8OSObject7releaseEi",
+            "__ZNK8OSObject7releaseEv",
+            "__ZNK8OSObject9serializeEP11OSSerialize",
+            "__ZNK9IOService11getProviderEv",
+            "__ZNK9IOService11getWorkLoopEv",
+            "__ZNK9IOService12handleIsOpenEPKS_",
+            "__ZNK9IOService17getClientIteratorEv",
+            "__ZNK9IOService19getProviderIteratorEv",
+            "__ZNK9IOService19serializePropertiesEP11OSSerialize",
+            "__ZNK9IOService21getOpenClientIteratorEv",
+            "__ZNK9IOService23getOpenProviderIteratorEv",
+            "__ZNK9IOService6isOpenEPKS_",
+            "__ZNK9IOService8getStateEv",
+            "__ZNK9IOService9getClientEv",
+            "__ZTV12IOUserClient",
+            "__ZTV9IOService",
+            "___stack_chk_fail",
+            "___stack_chk_guard",
+            "_absolutetime_to_nanoseconds",
+            "_clock_interval_to_deadline",
+            "_lck_mtx_lock",
+            "_lck_mtx_unlock",
+            "_mach_absolute_time",
+            "_native_legacy_gpu_complete",
+            "_proc_selfpid",
+            "_task_deallocate_grp",
+            "_task_reference_grp"
+          ],
+          "sha256": "183d58507ba12c778666430fc05d8db4e833b2f7a612a49e1847df84eb6ec4bb",
+          "undefined_count": 224
+        },
+        "source_sha256": "6260912583decf8c4374085c5021cffa2f59898fd5c2873d75871196839dab66"
+      },
+      "NativeLegacyDisplay": {
+        "compile": {
+          "argv": [
+            "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+            "-xc++",
+            "/Users/zhangjiawei/Projects/active/MI6 IOS/unixnu-src/drivers/GopFramebuffer/NativeLegacyDisplay.cpp",
+            "--driver-mode=g++",
+            "-std=gnu++1z",
+            "-fsized-deallocation",
+            "-fapple-kext",
+            "-g",
+            "-nostdinc",
+            "-ferror-limit=10000",
+            "-fno-builtin",
+            "-fno-common",
+            "-ftrivial-auto-var-init=zero",
+            "-fsigned-bitfields",
+            "-fmerge-all-constants",
+            "-fc++-static-destructors=none",
+            "-fsanitize-minimal-runtime",
+            "-fsanitize-ignorelist=driver-tree/build/xnu/ios-obj/san/kasan-blacklist-arm64",
+            "-fsanitize=signed-integer-overflow",
+            "-D",
+            "ARM64_BOARD_CONFIG_BCM2837",
+            "-D",
+            "arm64",
+            "-D",
+            "ARM64",
+            "-D",
+            "__ARM64__",
+            "-D",
+            "LP64",
+            "-D",
+            "PAGE_SIZE_FIXED",
+            "-D",
+            "VM_KERNEL_LINK_ADDRESS=0xfffffff007004000",
+            "-U",
+            "ARM_LARGE_MEMORY",
+            "-momit-leaf-frame-pointer",
+            "-fno-strict-aliasing",
+            "-D",
+            "__API__=v4",
+            "-mkernel",
+            "-D",
+            "IOASSERT=1",
+            "-O2",
+            "-D",
+            "XNU_TARGET_OS_IOS",
+            "-D",
+            "XNU_PLATFORM_iPhoneOS",
+            "-D",
+            "APPLE",
+            "-D",
+            "KERNEL",
+            "-D",
+            "KERNEL_PRIVATE",
+            "-D",
+            "XNU_KERNEL_PRIVATE",
+            "-D",
+            "PRIVATE",
+            "-D",
+            "__MACHO__=1",
+            "-D",
+            "volatile=__volatile",
+            "-D",
+            "XNU_KERN_EVENT_DATA_IS_VLA",
+            "-D",
+            "CURRENT_MACHINE_CONFIG_LC=bcm2837",
+            "-D",
+            "INET",
+            "-D",
+            "MACH",
+            "-D",
+            "IF_FAKE",
+            "-D",
+            "IF_HEADLESS",
+            "-D",
+            "AH_ALL_CRYPTO",
+            "-D",
+            "PF",
+            "-D",
+            "DUMMYNET",
+            "-D",
+            "TRAFFIC_MGT",
+            "-D",
+            "MULTICAST",
+            "-D",
+            "MULTIPATH",
+            "-D",
+            "MPTCP",
+            "-D",
+            "PSYNCH",
+            "-D",
+            "FLOW_DIVERT",
+            "-D",
+            "NECP",
+            "-D",
+            "CONTENT_FILTER",
+            "-D",
+            "PACKET_MANGLER",
+            "-D",
+            "SKYWALK",
+            "-D",
+            "CONFIG_NEXUS_USER_PIPE",
+            "-D",
+            "CONFIG_NEXUS_KERNEL_PIPE",
+            "-D",
+            "CONFIG_NEXUS_MONITOR",
+            "-D",
+            "CONFIG_NEXUS_FLOWSWITCH",
+            "-D",
+            "CONFIG_NEXUS_NETIF",
+            "-D",
+            "SOCKETS",
+            "-D",
+            "CONFIG_FSE",
+            "-D",
+            "CONFIG_IMAGEBOOT",
+            "-D",
+            "FIFO",
+            "-D",
+            "FDESC",
+            "-D",
+            "DEVFS",
+            "-D",
+            "ROUTEFS",
+            "-D",
+            "BINDFS",
+            "-D",
+            "FS_COMPRESSION",
+            "-D",
+            "NAMEDSTREAMS",
+            "-D",
+            "CONFIG_MNT_ROOTSNAP",
+            "-D",
+            "CONFIG_UNION_MOUNTS",
+            "-D",
+            "NFSSERVER",
+            "-D",
+            "CONFIG_NETBOOT",
+            "-D",
+            "IPSEC",
+            "-D",
+            "IPSEC_ESP",
+            "-D",
+            "CRYPTO_SHA2",
+            "-D",
+            "ZLIB",
+            "-D",
+            "IF_BRIDGE",
+            "-D",
+            "CONFIG_KN_HASHSIZE=48",
+            "-D",
+            "CONFIG_NC_HASH=2048",
+            "-D",
+            "CONFIG_VFS_NAMES=3072",
+            "-D",
+            "CONFIG_MAX_CLUSTERS=4",
+            "-D",
+            "CONFIG_MIN_NBUF=80",
+            "-D",
+            "CONFIG_MIN_NIOBUF=64",
+            "-D",
+            "CONFIG_NMBCLUSTERS=((1024 * 256) / MCLBYTES)",
+            "-D",
+            "CONFIG_TCBHASHSIZE=128",
+            "-D",
+            "CONFIG_AIO_MAX=20",
+            "-D",
+            "CONFIG_AIO_PROCESS_MAX=8",
+            "-D",
+            "CONFIG_AIO_THREAD_COUNT=2",
+            "-D",
+            "CONFIG_MAXVIFS=16",
+            "-D",
+            "CONFIG_MFCTBLSIZ=128",
+            "-D",
+            "CONFIG_MSG_BSIZE_REL=16384",
+            "-D",
+            "CONFIG_MSG_BSIZE_DEV=131072",
+            "-D",
+            "CONFIG_MSG_BSIZE=CONFIG_MSG_BSIZE_DEV",
+            "-D",
+            "CONFIG_IPC_TABLE_ENTRIES_SIZE_MAX=3145728",
+            "-D",
+            "CONFIG_IPC_TABLE_REQUEST_SIZE_MAX=1048576",
+            "-D",
+            "CONFIG_IPC_KERNEL_MAP_SIZE=32",
+            "-D",
+            "CONFIG_EMBEDDED",
+            "-D",
+            "CONFIG_PMAP_PPL",
+            "-D",
+            "NOS_ARM_ASM",
+            "-D",
+            "NOS_ARM_PMAP",
+            "-D",
+            "CONFIG_DYNAMIC_CODE_SIGNING",
+            "-D",
+            "CONFIG_ENFORCE_LIBRARY_VALIDATION",
+            "-D",
+            "CONFIG_CODE_DECRYPTION",
+            "-D",
+            "CONFIG_PROTECT",
+            "-D",
+            "CONFIG_MEMORYSTATUS",
+            "-D",
+            "CONFIG_JETSAM",
+            "-D",
+            "CONFIG_FREEZE",
+            "-D",
+            "CHECK_CS_VALIDATION_BITMAP",
+            "-D",
+            "CONFIG_PHANTOM_CACHE",
+            "-D",
+            "VM_PRESSURE_EVENTS",
+            "-D",
+            "CONFIG_SECLUDED_MEMORY",
+            "-D",
+            "CONFIG_IOSCHED",
+            "-D",
+            "CONFIG_IO_ACCOUNTING",
+            "-D",
+            "IMPORTANCE_INHERITANCE",
+            "-D",
+            "IMPORTANCE_TRACE",
+            "-D",
+            "CONFIG_TELEMETRY",
+            "-D",
+            "CONFIG_PROC_UUID_POLICY",
+            "-D",
+            "CONFIG_ECC_LOGGING",
+            "-D",
+            "CONFIG_COREDUMP",
+            "-D",
+            "CONFIG_VNGUARD",
+            "-D",
+            "IOKITSTATS",
+            "-D",
+            "IOTRACKING",
+            "-D",
+            "CONFIG_SLEEP",
+            "-D",
+            "CONFIG_MAX_THREADS=500",
+            "-D",
+            "NO_KEXTD",
+            "-D",
+            "NO_KERNEL_HID",
+            "-D",
+            "LIBKERNCPP",
+            "-D",
+            "CONFIG_BLOCKS",
+            "-D",
+            "CONFIG_KEC_FIPS",
+            "-D",
+            "CONFIG_PERSONAS",
+            "-D",
+            "CONFIG_MACF",
+            "-D",
+            "CONFIG_MACF_SOCKET_SUBSET",
+            "-D",
+            "CONFIG_SETUID",
+            "-D",
+            "CONFIG_SECURE_BSD_ROOT",
+            "-D",
+            "CONFIG_KAS_INFO",
+            "-D",
+            "CONFIG_ZLEAKS",
+            "-D",
+            "KPERF",
+            "-D",
+            "KPC",
+            "-D",
+            "CONFIG_IOTRACE",
+            "-D",
+            "PGO",
+            "-D",
+            "DEVELOPMENT",
+            "-D",
+            "MACH_BSD",
+            "-D",
+            "IOKIT",
+            "-D",
+            "CONFIG_THREAD_MAX=1536",
+            "-D",
+            "CONFIG_TASK_MAX=512",
+            "-D",
+            "CONFIG_ZONE_MAP_MIN=120586240",
+            "-D",
+            "CONFIG_VC_PROGRESS_WHITE",
+            "-D",
+            "CONFIG_SCHED_TRADITIONAL",
+            "-D",
+            "CONFIG_SCHED_MULTIQ",
+            "-D",
+            "CONFIG_SCHED_TIMESHARE_CORE",
+            "-D",
+            "CONFIG_CLUTCH",
+            "-D",
+            "CONFIG_PROB_GZALLOC",
+            "-D",
+            "CONFIG_SCHED_DEFERRED_AST",
+            "-D",
+            "MACH_KDP",
+            "-D",
+            "CONFIG_SERIAL_KDP",
+            "-D",
+            "CONFIG_KDP_INTERACTIVE_DEBUGGING",
+            "-D",
+            "CONFIG_TASKWATCH",
+            "-D",
+            "CONFIG_XNUPOST",
+            "-D",
+            "PROC_REF_DEBUG",
+            "-D",
+            "CONFIG_ATM",
+            "-D",
+            "CONFIG_COALITIONS",
+            "-D",
+            "CONFIG_SYSDIAGNOSE",
+            "-D",
+            "SERIAL_CONSOLE",
+            "-D",
+            "VIDEO_CONSOLE",
+            "-D",
+            "CONFIG_REQUIRES_U32_MUNGING",
+            "-D",
+            "CONFIG_MACH_BRIDGE_RECV_TIME",
+            "-D",
+            "CONFIG_QUIESCE_COUNTER",
+            "-D",
+            "CONFIG_SERVICE_PORT_INFO",
+            "-D",
+            "SCHED_HYGIENE_DEBUG",
+            "-D",
+            "ALTERNATE_DEBUGGER",
+            "-D",
+            "CONFIG_VNODES=1024",
+            "-D",
+            "CONFIG_FREEZE_SUSPENDED_MIN=4",
+            "-D",
+            "CONFIG_MACH_APPROXIMATE_TIME",
+            "-D",
+            "CONFIG_KERNEL_INTEGRITY",
+            "-D",
+            "CONFIG_UBSAN_MINIMAL",
+            "-D",
+            "XNU_NATIVE_PAN=0",
+            "-D",
+            "XNU_SOURCE_CORECRYPTO14=1",
+            "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src=/unixnu-src",
+            "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-sagit=/unixnu-sagit",
+            "-ffile-prefix-map=/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-sagit-donor=/unixnu-donor",
+            "-fsanitize-undefined-strip-path-components=11",
+            "-D",
+            "XNU_BOOT_PROGRESS=0",
+            "-include",
+            "meta_features.h",
+            "-D",
+            "DRIVER_PRIVATE",
+            "-D",
+            "IOKIT_KERNEL_PRIVATE",
+            "-D",
+            "DRIVERKIT_PRIVATE=1",
+            "-D",
+            "IOMATCHDEBUG=1",
+            "-D",
+            "IOALLOCDEBUG=1",
+            "-D",
+            "PRIVATE_WIFI_ONLY=1",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT",
+            "-I",
+            "driver-tree/.cache/xnu-work/iokit",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/iokit",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/osfmk",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/bsd",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/libkern",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/pexpert",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/libsa",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/security",
+            "-I",
+            "driver-tree/build/xnu/ios-obj/EXPORT_HDRS/san",
+            "-I",
+            "driver-tree/.cache/xnu-work/EXTERNAL_HEADERS",
+            "-I",
+            "driver-tree/.cache/fakeroot/usr/local/include/kernel",
+            "-I",
+            "driver-tree/.cache/fakeroot/usr/local/include",
+            "-I",
+            "driver-tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/platform",
+            "-Xclang",
+            "-clang-vendor-feature=+disableNonDependentMemberExprInCurrentInstantiation",
+            "-Xclang",
+            "-fno-odr-hash-protocols",
+            "-Xclang",
+            "-clang-vendor-feature=+enableAggressiveVLAFolding",
+            "-Xclang",
+            "-clang-vendor-feature=+revert09abecef7bbf",
+            "-Xclang",
+            "-clang-vendor-feature=+thisNoAlignAttr",
+            "-Xclang",
+            "-clang-vendor-feature=+thisNoNullAttr",
+            "-Xclang",
+            "-clang-vendor-feature=+disableAtImportPrivateFrameworkInImplementationError",
+            "-mlinker-version=27033.1",
+            "-target",
+            "arm64-apple-ios16.0",
+            "-isysroot",
+            "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.2.sdk",
+            "-fdebug-compilation-dir=.",
+            "-fno-color-diagnostics",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wno-unused-parameter",
+            "-Wno-c99-designator",
+            "-Wno-reorder-init-list",
+            "-Wno-deprecated-enum-enum-conversion",
+            "-Wno-unnecessary-virtual-specifier",
+            "-I",
+            "driver-tree/.cache/xnu-work/osfmk",
+            "-c",
+            "-o",
+            "NativeLegacyDisplay.o"
+          ],
+          "exit_code": 1,
+          "stderr": "/Users/zhangjiawei/Projects/active/MI6 IOS/unixnu-src/drivers/GopFramebuffer/NativeLegacyDisplay.cpp:7:10: fatal error: 'OriginalLegacyFramebufferABI.h' file not found\n    7 | #include \"OriginalLegacyFramebufferABI.h\"\n      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n1 error generated.\n",
+          "stdout": ""
+        },
+        "object": null,
+        "source_sha256": "465f5ebfe1df7228c66ecebd2b17a9971a7af64882efd132a907b1b0abacb78a"
+      }
+    }
+  },
+  "closure": {
+    "imports_complete": false,
+    "object_imports": {
+      "_IOLockAlloc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOLocks.cpo"
+        ]
+      },
+      "_IOLockFree": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOLocks.cpo"
+        ]
+      },
+      "_IOLockSleepDeadline": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOLocks.cpo"
+        ]
+      },
+      "_IOLockWakeup": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOLocks.cpo"
+        ]
+      },
+      "_OSObject_typed_operator_delete": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "_OSObject_typed_operator_new": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "_PE_current_console": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/pexpert/DEVELOPMENT/pe_init.o"
+        ]
+      },
+      "_PE_parse_boot_argn": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/pexpert/DEVELOPMENT/bootargs.o"
+        ]
+      },
+      "__ZN11IOMemoryMap18getPhysicalAddressEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOMemoryDescriptor.cpo"
+        ]
+      },
+      "__ZN11OSMetaClassC2EPKcPKS_j": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZN11OSMetaClassD2Ev": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZN12IOUserClient10clientDiedEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient10gMetaClassE": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient10getServiceEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient12initWithTaskEP4taskPvj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient13connectClientEPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient18clientHasPrivilegeEPvPKc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient20exportObjectToClientEP4taskP8OSObjectPS3_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient23getExternalTrapForIndexEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient24getNotificationSemaphoreEjPP9semaphore": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient24getTargetAndTrapForIndexEPP9IOServicej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient24registerNotificationPortEP8ipc_portjj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient24registerNotificationPortEP8ipc_portjy": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient25getExternalMethodForIndexEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient26getTargetAndMethodForIndexEPP9IOServicej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient30getExternalAsyncMethodForIndexEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient31getAsyncTargetAndMethodForIndexEPP9IOServicej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient4initEP12OSDictionary": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient4initEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClient8DispatchE5IORPC": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.iig.cpo"
+        ]
+      },
+      "__ZN12IOUserClientC2EPK11OSMetaClass": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN12IOUserClientD2Ev": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11detachAboveEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setLocationEPK8OSSymbolPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setLocationEPKcPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPK8OSStringP8OSObject": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPK8OSSymbolP8OSObject": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPKcP8OSObject": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPKcPvj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPKcS1_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPKcb": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry11setPropertyEPKcyj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry13attachToChildEPS_PK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry13childFromPathEPKcPK15IORegistryPlanePcPi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry13setPropertiesEP8OSObject": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry14attachToParentEPS_PK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry14removePropertyEPK8OSString": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry14removePropertyEPK8OSSymbol": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry14removePropertyEPKc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry15detachFromChildEPS_PK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry16detachFromParentEPS_PK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry16setPropertyTableEP12OSDictionary": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry17runPropertyActionEPFiP8OSObjectPvS2_S2_S2_ES1_S2_S2_S2_S2_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry7setNameEPK8OSSymbolPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry7setNameEPKcPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15IORegistryEntry9detachAllEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZN15OSMetaClassBase12safeMetaCastEPKS_PK11OSMetaClass": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZN15OSMetaClassBase8DispatchE5IORPC": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserServer.cpo"
+        ]
+      },
+      "__ZN18IOMemoryDescriptor16withAddressRangeEyyjP4task": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOMemoryDescriptor.cpo"
+        ]
+      },
+      "__ZN18IOMemoryDescriptor19createMappingInTaskEP4taskyjyy": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOMemoryDescriptor.cpo"
+        ]
+      },
+      "__ZN8OSObject4initEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZN9IOService10adjustBusyEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService10gMetaClassE": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService10handleOpenEPS_jPv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService10joinPMtreeEPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService11handleCloseEPS_j": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService12didTerminateEPS_jPb": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService12getBusyStateEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService12getResourcesEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService12requestProbeEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService12tellChangeUpEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService12updateReportEP19IOReportChannelListjPvS2_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService13addPowerChildEPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService13askChangeDownEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService13matchLocationEPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService13messageClientEjP8OSObjectPvm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService13newUserClientEP4taskPvjP12OSDictionaryPP12IOUserClient": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService13newUserClientEP4taskPvjPP12IOUserClient": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService13setPowerStateEmPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService13willTerminateEPS_j": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService14activityTickleEmm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService14applyToClientsEPFvPS_PvES1_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService14causeInterruptEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService14messageClientsEjPvm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService14tellChangeDownEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService15comparePropertyEP12OSDictionaryPK8OSString": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15comparePropertyEP12OSDictionaryPKc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15configureReportEP19IOReportChannelListjPvS2_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15enableInterruptEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15errnoFromReturnEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15getDeviceMemoryEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15nextIdleTimeoutEyyj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService15powerChangeDoneEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService15registerServiceEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15setDeviceMemoryEP7OSArray": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService15terminateClientEPS_j": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16allowPowerChangeEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService16applyToProvidersEPFvPS_PvES1_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16disableInterruptEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16getInterruptTypeEiPi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16registerInterestEPK8OSSymbolPFiPvS3_jPS_S3_mES3_S3_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16removePowerChildEP17IOPowerConnection": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService16requestTerminateEPS_j": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16stringFromReturnEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService16tellNoChangeDownEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService17addNeededResourceEPKc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService17applyToInterestedEPK8OSSymbolPFvP8OSObjectPvES5_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService17cancelPowerChangeEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService17comparePropertiesEP12OSDictionaryP12OSCollection": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService17getAggressivenessEmPm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService17registerInterruptEiP8OSObjectPFvS1_PvPS_iES2_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService17setAggressivenessEmm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService18lockForArbitrationEb": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService18matchPropertyTableEP12OSDictionary": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService18matchPropertyTableEP12OSDictionaryPi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService18setIdleTimerPeriodEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService18systemWillShutdownEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService19registerPowerDriverEPS_P14IOPMPowerStatem": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService19unregisterInterruptEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService20callPlatformFunctionEPK8OSSymbolbPvS3_S3_S3_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService20callPlatformFunctionEPKcbPvS2_S2_S2_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService20getDeviceMemoryCountEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService20unlockForArbitrationEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService21powerStateDidChangeToEmmPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService22copyClientWithCategoryEPK8OSSymbol": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService22powerStateWillChangeToEmmPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService23acknowledgeNotificationEPvj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService23requestPowerDomainStateEmP17IOPowerConnectionm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService24getDeviceMemoryWithIndexEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService24mapDeviceMemoryWithIndexEjj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService24powerStateForDomainStateEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService27maxCapabilityForDomainStateEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService31initialPowerStateForDomainStateEm": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService4initEP12OSDictionary": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService4initEP15IORegistryEntryPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService4openEPS_jPv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService5closeEPS_j": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService5probeEPS_Pi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService6PMinitEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService6PMstopEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOServicePM.cpo"
+        ]
+      },
+      "__ZN9IOService6attachEPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService6detachEPS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService7messageEjPS_Pv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService8DispatchE5IORPC": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.iig.cpo"
+        ]
+      },
+      "__ZN9IOService8finalizeEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOService9terminateEj": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOServiceC2EPK11OSMetaClass": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZN9IOServiceD2Ev": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass12getMetaClassEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass12taggedRetainEPKv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass13taggedReleaseEPKv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass13taggedReleaseEPKvi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass14getRetainCountEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass19instanceConstructedEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass6retainEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass7releaseEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass7releaseEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK11OSMetaClass9serializeEP11OSSerialize": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11compareNameEP8OSStringPS1_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getLocationEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getPropertyEPK8OSString": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getPropertyEPK8OSStringPK15IORegistryPlanej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getPropertyEPK8OSSymbol": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getPropertyEPK8OSSymbolPK15IORegistryPlanej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getPropertyEPKc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry11getPropertyEPKcPK15IORegistryPlanej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12compareNamesEP8OSObjectPP8OSString": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyLocationEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyPropertyEPK8OSString": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyPropertyEPK8OSStringPK15IORegistryPlanej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyPropertyEPK8OSSymbol": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyPropertyEPK8OSSymbolPK15IORegistryPlanej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyPropertyEPKc": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry12copyPropertyEPKcPK15IORegistryPlanej": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry13getChildEntryEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry14applyToParentsEPFvPS_PvES1_PK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry14copyChildEntryEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry14getParentEntryEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry15applyToChildrenEPFvPS_PvES1_PK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry15copyParentEntryEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry16getChildIteratorEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry16getPathComponentEPcPiPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry17getParentIteratorEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry24dictionaryWithPropertiesEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry7getNameEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry7getPathEPcPiPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry7inPlaneEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry7isChildEPS_PK15IORegistryPlaneb": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry8copyNameEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry8getDepthEPK15IORegistryPlane": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15IORegistryEntry8isParentEPS_PK15IORegistryPlaneb": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IORegistryEntry.cpo"
+        ]
+      },
+      "__ZNK15OSMetaClassBase9isEqualToEPKS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSMetaClass.cpo"
+        ]
+      },
+      "__ZNK8OSObject12taggedRetainEPKv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject13taggedReleaseEPKv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject13taggedReleaseEPKvi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject14getRetainCountEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject6retainEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject7releaseEi": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject7releaseEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK8OSObject9serializeEP11OSSerialize": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/OSObject.cpo"
+        ]
+      },
+      "__ZNK9IOService11getProviderEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService11getWorkLoopEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService12handleIsOpenEPKS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService17getClientIteratorEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService19getProviderIteratorEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService19serializePropertiesEP11OSSerialize": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService21getOpenClientIteratorEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService23getOpenProviderIteratorEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService6isOpenEPKS_": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService8getStateEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZNK9IOService9getClientEv": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "__ZTV12IOUserClient": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOUserClient.cpo"
+        ]
+      },
+      "__ZTV9IOService": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOService.cpo"
+        ]
+      },
+      "___stack_chk_fail": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/stack_protector.o"
+        ]
+      },
+      "___stack_chk_guard": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/libkern/DEVELOPMENT/stack_protector.o"
+        ]
+      },
+      "_absolutetime_to_nanoseconds": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/rtclock.o"
+        ]
+      },
+      "_clock_interval_to_deadline": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/clock.o"
+        ]
+      },
+      "_lck_mtx_lock": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/lock_mtx.o"
+        ]
+      },
+      "_lck_mtx_unlock": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/lock_mtx.o"
+        ]
+      },
+      "_mach_absolute_time": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/rtclock.o"
+        ]
+      },
+      "_native_legacy_gpu_complete": {
+        "category": "requires_unbuilt_legacy_object",
+        "native_external": false,
+        "wave2_map_objects": []
+      },
+      "_proc_selfpid": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/kern_proc.o"
+        ]
+      },
+      "_task_deallocate_grp": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/task_ref.o"
+        ]
+      },
+      "_task_reference_grp": {
+        "category": "provided_by_current_native_kernel",
+        "native_external": true,
+        "wave2_map_objects": [
+          "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/task_ref.o"
+        ]
+      }
+    },
+    "scope": "Native exports are verified with nm and attributed against live map entries. Stock bundle metadata gives dependency evidence; binary ABI, runtime registration and scanout are unverified.",
+    "source_adaptation": {
+      "failed_translation_units": [
+        "NativeLegacyDisplay"
+      ],
+      "legacy_gpu_offer_glue": "NativeLegacyDisplay calls native_legacy_gpu_offer; NativeGOPPresenter defines native_gop_gpu_offer with an extra IOService argument.",
+      "legacy_header_name": "OriginalLegacyFramebufferABI.h",
+      "mobile_framebuffer_header_probe_exit_code": 0
+    },
+    "wave3": {
+      "bundles": {
+        "com.apple.driver.AppleAudioClockLibs": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "AppleAudioClockLibs",
+            "executable_size": 2012,
+            "libraries": {
+              "com.apple.kpi.bsd": "8.0",
+              "com.apple.kpi.iokit": "8.0",
+              "com.apple.kpi.libkern": "8.0",
+              "com.apple.kpi.mach": "8.0",
+              "com.apple.kpi.unsupported": "8.0"
+            },
+            "version": "240.1"
+          },
+          "wave2": null
+        },
+        "com.apple.driver.AppleIISController": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "AppleIISController",
+            "executable_size": 3910,
+            "libraries": {
+              "com.apple.driver.AppleARMPlatform": "1.0.0",
+              "com.apple.kpi.bsd": "8.0",
+              "com.apple.kpi.iokit": "8.0",
+              "com.apple.kpi.libkern": "8.0",
+              "com.apple.kpi.mach": "8.0",
+              "com.apple.kpi.private": "8.0",
+              "com.apple.kpi.unsupported": "8.0"
+            },
+            "version": "240.1"
+          },
+          "wave2": null
+        },
+        "com.apple.driver.AppleM2ScalerCSCDriver": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "AppleM2ScalerCSC",
+            "executable_size": 215010,
+            "libraries": {
+              "com.apple.driver.AppleARMPlatform": "1.0.0",
+              "com.apple.driver.IODARTFamily": "1.0",
+              "com.apple.iokit.IOSurface": "52.7.0",
+              "com.apple.kpi.bsd": "8.4.1",
+              "com.apple.kpi.iokit": "8.4.1",
+              "com.apple.kpi.libkern": "8.4.1",
+              "com.apple.kpi.mach": "8.4.1",
+              "com.apple.kpi.private": "8.0.0b1",
+              "com.apple.kpi.unsupported": "8.0"
+            },
+            "version": "265.0.0"
+          },
+          "wave2": null
+        },
+        "com.apple.driver.IODARTFamily": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IODARTFamily",
+            "executable_size": 9715,
+            "libraries": {
+              "com.apple.driver.AppleARMPlatform": "1.0.0",
+              "com.apple.kpi.bsd": "8.0",
+              "com.apple.kpi.iokit": "8.0",
+              "com.apple.kpi.libkern": "8.0",
+              "com.apple.kpi.mach": "8.0",
+              "com.apple.kpi.private": "8.0"
+            },
+            "version": "1"
+          },
+          "wave2": null
+        },
+        "com.apple.iokit.IOAVFamily": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IOAVFamily",
+            "executable_size": 144461,
+            "libraries": {
+              "com.apple.driver.AppleARMPlatform": "1.0.0",
+              "com.apple.driver.AppleAudioClockLibs": "1.0",
+              "com.apple.driver.AppleIISController": "1.0.0",
+              "com.apple.iokit.IOAudio2Family": "1.0",
+              "com.apple.iokit.IOCECFamily": "1.0",
+              "com.apple.iokit.IOHDCPFamily": "1.0.0",
+              "com.apple.kec.Libm": "1.0",
+              "com.apple.kpi.bsd": "8.0.0b2",
+              "com.apple.kpi.iokit": "8.0.0b2",
+              "com.apple.kpi.libkern": "8.0.0b2",
+              "com.apple.kpi.mach": "8.0.0b2",
+              "com.apple.kpi.private": "8.0.0",
+              "com.apple.kpi.unsupported": "8.0.0b2"
+            },
+            "version": "1.0.0"
+          },
+          "wave2": null
+        },
+        "com.apple.iokit.IOAudio2Family": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IOAudio2Family",
+            "executable_size": 3048,
+            "libraries": {
+              "com.apple.kpi.bsd": "8.0",
+              "com.apple.kpi.iokit": "8.0",
+              "com.apple.kpi.libkern": "8.0",
+              "com.apple.kpi.mach": "8.0"
+            },
+            "version": "1.0"
+          },
+          "wave2": null
+        },
+        "com.apple.iokit.IOCECFamily": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IOCECFamily",
+            "executable_size": 2411,
+            "libraries": {
+              "com.apple.kpi.iokit": "14.0",
+              "com.apple.kpi.libkern": "14.0"
+            },
+            "version": "1"
+          },
+          "wave2": null
+        },
+        "com.apple.iokit.IOHDCPFamily": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IOHDCPFamily",
+            "executable_size": 24526,
+            "libraries": {
+              "com.apple.kpi.iokit": "8.0.0b2",
+              "com.apple.kpi.libkern": "8.0.0b2",
+              "com.apple.kpi.mach": "8.0.0b2"
+            },
+            "version": "1.0.0"
+          },
+          "wave2": null
+        },
+        "com.apple.iokit.IOMobileGraphicsFamily": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IOMobileGraphicsFamily",
+            "executable_size": 33656,
+            "libraries": {
+              "com.apple.driver.AppleARMPlatform": "1.0.0",
+              "com.apple.driver.AppleM2ScalerCSCDriver": "1.0.0",
+              "com.apple.driver.AppleMobileFileIntegrity": "1.0.1",
+              "com.apple.iokit.IOAVFamily": "1.0.0",
+              "com.apple.iokit.IOSurface": "52.7.0",
+              "com.apple.kpi.bsd": "8.4.1",
+              "com.apple.kpi.iokit": "8.0",
+              "com.apple.kpi.libkern": "8.0",
+              "com.apple.kpi.mach": "8.0",
+              "com.apple.kpi.private": "10.0.0d3",
+              "com.apple.kpi.unsupported": "8.0"
+            },
+            "version": "343.0.0"
+          },
+          "wave2": null
+        },
+        "com.apple.iokit.IOSurface": {
+          "category": "wave3_prelink_required",
+          "stock": {
+            "executable": "IOSurface",
+            "executable_size": 23045,
+            "libraries": {
+              "com.apple.kpi.bsd": "9.0.0b1",
+              "com.apple.kpi.iokit": "9.0.0b1",
+              "com.apple.kpi.libkern": "9.0.0b1",
+              "com.apple.kpi.mach": "9.0.0b1",
+              "com.apple.kpi.private": "9.0.0b1",
+              "com.apple.kpi.unsupported": "9.0.0b1"
+            },
+            "version": "336.60.1"
+          },
+          "wave2": null
+        }
+      },
+      "dependencies_already_in_wave2": {
+        "com.apple.driver.AppleARMPlatform": "1.0.2",
+        "com.apple.driver.AppleMobileFileIntegrity": "1.0.5",
+        "com.apple.kec.Libm": "1",
+        "com.apple.kpi.bsd": "22.6.0",
+        "com.apple.kpi.iokit": "22.6.0",
+        "com.apple.kpi.libkern": "22.6.0",
+        "com.apple.kpi.mach": "22.6.0",
+        "com.apple.kpi.private": "22.6.0",
+        "com.apple.kpi.unsupported": "22.6.0"
+      }
+    }
+  },
+  "inputs": {
+    "compile_record": {
+      "path": "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json",
+      "sha256": "ac41e23149b03ffd11a00a97a21127141facaefd119e35054fa24f6f9f0c1ef0"
+    },
+    "stock_kernelcache": {
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/artifacts/local-mac-inputs/ipsw/20H392/kernelcache.decompressed",
+      "section": "__PRELINK_INFO.__info",
+      "sha256": "ae36144edbd1aebce562b662ed0c19053c95026d0950eeab5c9e695fe72e2f71"
+    },
+    "wave2_kernel": {
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-owner-root-20H392/wave2/kernel.macho",
+      "section": "__PRELINK_INFO.__info",
+      "sha256": "f507976e00a3b9bbe1f0c0927502c995bc7aeae37da59afb260eb2f5e98afe81"
+    },
+    "wave2_link_map": {
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-owner-root-20H392/wave2/kernel-link.map",
+      "sha256": "41186bf68527c8b5ecdcecc96dca9d22a72df5d57388e3aadd74cb5527cbc4eb"
+    },
+    "wave2_native": {
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/qemu-owner-root-20H392/wave2/kernel.native",
+      "sha256": "8c996d03c59a023158b2b751a076a2652c4cb005c95ccbe16c1286f488f1a074"
+    }
+  },
+  "schema_version": 1,
+  "status": "archive_blocked"
+}

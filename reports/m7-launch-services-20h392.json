@@ -1,0 +1,226 @@
+{
+  "scope": "20H392 static launchd service checks on three read-only restore volumes",
+  "host_macos": "27.2.1",
+  "ipsw_sha256": "601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b",
+  "verified_restore_members": 10,
+  "app_members": [
+    {
+      "name": "Cryptex1,AppOS",
+      "member": "087-86715-047.dmg",
+      "bytes": 10485760,
+      "sha256": "391f2df322c3172b021b2874f6da5c3e78b70b3df8f502e1a4af2b1d715c4608",
+      "sha384": "853c4f945ea09b1614bedeaffc777aefdf2c5bcb15f1a66986e965207757246c2d3f8712a5a5c491cfc49a5a45e81502",
+      "sha384_match": true
+    },
+    {
+      "name": "Cryptex1,AppVolume",
+      "member": "Firmware/087-86715-047.dmg.root_hash",
+      "bytes": 229,
+      "sha256": "e747c108e73ea0541c2a95e63b1920bad140c147e86040d9c0209edf7887aadc",
+      "sha384": "7725e7ef36857fe9354a4356e9a2d410f4a05fe1c622c0709d21aaf5c788e6c261227cd672b86e2cd56c6e4deed13ae7",
+      "sha384_match": true
+    }
+  ],
+  "app_seal": {
+    "volume_uuid": "9E10DDA7-90D9-4677-844A-E984BB1CCD0A",
+    "writable": false,
+    "sealed": true,
+    "internal": {
+      "exit": 0,
+      "reason": "passed"
+    },
+    "supplied_root_hash": {
+      "exit": 65,
+      "reason": "failed to decode IMG4"
+    }
+  },
+  "trust_cache_sha256": "2e6540a14aaffc9e13f2103a57a1b078e1711da11629116e42f8183e0504021d",
+  "launchd_cache_sha256": "c30e4aa2fd90d81ddef173cbd357fe614411c390d62f13b8b28e061af42d104a",
+  "launchd_cache_signature_verified": true,
+  "jobs": 532,
+  "unique_labels": 530,
+  "original_plists_read": 532,
+  "different_plist_fields": {
+    "/System/Library/LaunchDaemons/com.apple.fairplayd.H2.plist": [
+      "CFBundleDevelopmentRegion",
+      "CFBundleInfoDictionaryVersion"
+    ],
+    "/System/Library/LaunchDaemons/com.apple.lskdd.plist": [
+      "CFBundleDevelopmentRegion",
+      "CFBundleInfoDictionaryVersion"
+    ],
+    "/System/Library/LaunchDaemons/com.apple.tvremoted.plist": [
+      "CFBundleDisplayName"
+    ]
+  },
+  "jobs_passing_all_checks": 485,
+  "unique_program_paths": 524,
+  "programs_present": 520,
+  "programs_passing_all_checks": 480,
+  "ordinary_arm64_cdhash_members": 520,
+  "universal_executables": 8,
+  "volumes": {
+    "OS": {
+      "found": 511,
+      "codesign_verified": 473
+    },
+    "System": {
+      "found": 1,
+      "codesign_verified": 1
+    },
+    "App": {
+      "found": 8,
+      "codesign_verified": 7
+    }
+  },
+  "missing_programs": {
+    "/Developer/usr/local/libexec/NFQRCoded": {
+      "plist": "/Library/LaunchDaemons/com.apple.factory.NFQRCoded.plist",
+      "disabled": null,
+      "run_at_load": true,
+      "variant": null
+    },
+    "/usr/sbin/dietapplecamerad": {
+      "plist": "/System/Library/LaunchDaemons/com.apple.dietapplecamerad.plist",
+      "disabled": null,
+      "run_at_load": null,
+      "variant": "IsDarwinOS"
+    },
+    "/usr/sbin/dietappleh13camerad": {
+      "plist": "/System/Library/LaunchDaemons/com.apple.dietappleh13camerad.plist",
+      "disabled": null,
+      "run_at_load": null,
+      "variant": null
+    },
+    "/usr/sbin/sntpd": {
+      "plist": "/System/Library/LaunchDaemons/com.apple.sntpd.plist",
+      "disabled": true,
+      "run_at_load": true,
+      "variant": null
+    }
+  },
+  "macos_codesign_failures": {
+    "resource envelope is obsolete (custom omit rules)": 38,
+    "invalid Info.plist (plist or signature have been modified)\nIn architecture: arm64": 1
+  },
+  "combined_cached_images_visited": 1676,
+  "programs_without_missing_required_images": 519,
+  "missing_required_images": {
+    "/usr/libexec/fusiond": [
+      "/System/Library/PrivateFrameworks/FusionPluginKit.framework/FusionPluginKit"
+    ]
+  },
+  "selected_programs": {
+    "/System/Cryptexes/App/usr/libexec/AuthenticationServicesAgent": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "916844d2c8e85d290e8ae073d663c43c20ffe978",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 56464
+    },
+    "/System/Cryptexes/App/usr/libexec/com.apple.Safari.History": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "811d2ea798e506a6ecb2bc4b15092d2a5e02f543",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 55776
+    },
+    "/System/Cryptexes/App/usr/libexec/passwordbreachd": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "4bc44cfda18786cec6d085e8e691194aa8f78809",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 69936
+    },
+    "/System/Cryptexes/App/System/Library/CoreServices/SafariSupport.bundle/SafariBookmarksSyncAgent": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "e9579b5931a012b7b7f5359c8479155788626949",
+      "codesign_exit": 1,
+      "slice_offset": 16384,
+      "slice_bytes": 1184256
+    },
+    "/System/Library/CoreServices/SpringBoard.app/SpringBoard": {
+      "volume": "OS",
+      "trust_module": 0,
+      "cdhash": "ea637d6bde7ac2fcdb20b8403d7fdc10e15f206e",
+      "codesign_exit": 1,
+      "slice_offset": 0,
+      "slice_bytes": 112960
+    },
+    "/System/Cryptexes/App/usr/libexec/webbookmarksd": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "b0a439a33ae99ae3ca1bc102fe61802394582d36",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 175936
+    },
+    "/usr/libexec/backboardd": {
+      "volume": "OS",
+      "trust_module": 0,
+      "cdhash": "89e6328541c2e37522d90fa4a693c746825b22a8",
+      "codesign_exit": 0,
+      "slice_offset": 0,
+      "slice_bytes": 1184848
+    },
+    "/usr/libexec/runningboardd": {
+      "volume": "OS",
+      "trust_module": 0,
+      "cdhash": "3227a20ff63924eca408a736db27e883d966f493",
+      "codesign_exit": 0,
+      "slice_offset": 0,
+      "slice_bytes": 72352
+    },
+    "/System/Cryptexes/App/usr/libexec/safarifetcherd": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "86432f90a14181e3e1f7966db41b61bdb0e498fd",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 169616
+    },
+    "/System/Library/CryptoTokenKit/usbsmartcardreaderd.slotd/usbsmartcardreaderd": {
+      "volume": "OS",
+      "trust_module": 0,
+      "cdhash": "9e4dacc34ac38a71a27f90596b1bf122d47e3c28",
+      "codesign_exit": 1,
+      "slice_offset": 0,
+      "slice_bytes": 178064
+    },
+    "/System/Cryptexes/App/usr/libexec/webinspectord": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "c2325fe9aa74159a39f3a6924b7bf0e72247a95f",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 70112
+    },
+    "/System/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Daemons/adattributiond": {
+      "volume": "System",
+      "trust_module": 1,
+      "cdhash": "955f77a4cef315220e18d1dc5e50b9ac6705c997",
+      "codesign_exit": 0,
+      "slice_offset": 0,
+      "slice_bytes": 52144
+    },
+    "/System/Cryptexes/App/usr/libexec/webpushd": {
+      "volume": "App",
+      "trust_module": 2,
+      "cdhash": "e22f1be7d6133ea09953003877c40af17d94a64a",
+      "codesign_exit": 0,
+      "slice_offset": 16384,
+      "slice_bytes": 52576
+    }
+  },
+  "status": {
+    "all_service_static_checks_passed": false,
+    "runtime_verified": false
+  },
+  "native_launchd_pid1_verified": false,
+  "guest_apple_root_authentication_verified": false,
+  "full_report_sha256": "2bedaff25379de1316600e4d7971d8d170677fe2ebcc4e48d8b9a811c187e5fe"
+}

@@ -1,0 +1,356 @@
+{
+  "artifacts": {
+    "boot-sagit-m8-pre-smp8-wave3-quad-transport-test.pad64k.img": {
+      "bytes": 16908288,
+      "sha256": "c12a93f311311c40fdd421e873d6ab48b29bfd3f66bd18a2c4ebca709c01cc65"
+    },
+    "kernel-link.map": {
+      "bytes": 7830551,
+      "sha256": "9f4dcd2ca15aa73469a08385a23fd201514d7f59c46124453dc621c09f6785c3"
+    },
+    "kernel.json": {
+      "bytes": 13932021,
+      "sha256": "7ba61899322a1178f8f11ee7e868e23af2d5ed58652d0bdfeaa929cc5abff682"
+    },
+    "kernel.macho": {
+      "bytes": 48230400,
+      "sha256": "4f33a57aedc9935898b950e2da05deaf166e377f310350ee19b6be74fec79642"
+    },
+    "kernel.native": {
+      "bytes": 19598536,
+      "sha256": "714807d96d1c6600ede404a674b3da90abff947ff2acf0b6c578a368b6f2425f"
+    },
+    "kernel.stripped.macho": {
+      "bytes": 40763392,
+      "sha256": "9304c4fd8bedec3c54c5f2f12ff8ca0bff91608f10fb262408aa5a882bb3c43c"
+    },
+    "payload.img": {
+      "bytes": 58720256,
+      "sha256": "7b83a2a89e43f26dbb84b6013aa8df1de4d5e5086823bdcf09fced6d01142feb"
+    },
+    "payload.img.lzma": {
+      "bytes": 5775360,
+      "sha256": "f8dd71ec7707dee593adf7c94bdd6e4ea958f6543b0dec990f5aad76c6b9dbe3"
+    },
+    "payload.json": {
+      "bytes": 1199,
+      "sha256": "f17d18a0f386cf0769badf6128d2f45348f31f5caa5bc76e7bbe3a554022d28c"
+    },
+    "verify-image.txt": {
+      "bytes": 1174,
+      "sha256": "f44bdb23bda0c2c3c74aae4f63f4b931589f274ddf900114199ada40b56ffec6"
+    }
+  },
+  "bootable": false,
+  "compiled_objects": {
+    "IOHIDEvent.o": {
+      "bytes": 219640,
+      "sha256": "d06e5f84f93744fdd65f01c4bac0b02f5d65a8a1fcbcbd4d7d07519630c2bdd9"
+    },
+    "IOHIDEventService.iig.o": {
+      "bytes": 363248,
+      "sha256": "dd7b7a72d8d17ee75ffea9fe8471487ab4d484ae281a4955615671d4a4ec7fa0"
+    },
+    "IOHIDEventService.o": {
+      "bytes": 522504,
+      "sha256": "ad9c25d56ddf95df2e23bbf841bf30222ca4eadbc02731713e5835ce274130f2"
+    },
+    "IOHIDEventServiceQueue.o": {
+      "bytes": 218896,
+      "sha256": "9029b628138f47aa437ba553a72b7298eb005d9763817bf5d12be53d07e88802"
+    },
+    "IOHIDEventServiceUserClient.o": {
+      "bytes": 319048,
+      "sha256": "d2852c0061619885abe35489f98cc7ae1506612da84d732749c8e5c4594bc89c"
+    },
+    "SagitButtonEventService.o": {
+      "bytes": 273216,
+      "sha256": "86bf58c14ef7047cbfb2ee44facfc1257067d4b07ef8314530c7f3f9f0fc7b86"
+    },
+    "SagitButtonsDevice.o": {
+      "bytes": 239360,
+      "sha256": "295e9d9d6c9d5c9f628b695be81fb2447e98fdffe10bf6ac0ed939a6b79ff679"
+    },
+    "SagitNativeMobileDisplay.o": {
+      "bytes": 253480,
+      "sha256": "1e9588072c2f1f2b3c5c49a2f20eb1f66fbf77999826a3a6a3beff4baae8f519"
+    },
+    "SagitTouchEventService.o": {
+      "bytes": 278152,
+      "sha256": "17bb165af85037a0c3152bf62116067ec56281fb7a9dc96c63ec509b8e47a747"
+    },
+    "sagit_dwc3_console.o": {
+      "bytes": 217464,
+      "sha256": "930dc5991360c1492a20baef7751284c635e09a700dc048a88633033f4e0ce22"
+    }
+  },
+  "component_count": 27,
+  "components": [
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.AppleAudioClockLibs",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.driver.AppleIISController",
+    "com.apple.driver.AppleM2ScalerCSCDriver",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.driver.IODARTFamily",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.CoreAnalyticsFamily",
+    "com.apple.iokit.IOAVFamily",
+    "com.apple.iokit.IOAudio2Family",
+    "com.apple.iokit.IOCECFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.iokit.IOHDCPFamily",
+    "com.apple.iokit.IOMobileGraphicsFamily",
+    "com.apple.iokit.IOReportFamily",
+    "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOSurface",
+    "com.apple.kec.Libm",
+    "com.apple.kec.corecrypto",
+    "com.apple.kext.AppleMatch",
+    "com.apple.kext.CoreTrust",
+    "com.apple.security.AppleImage4",
+    "com.apple.security.sandbox"
+  ],
+  "device_tested": false,
+  "display_vtable_slots": 252,
+  "dups_in_kernel": 0,
+  "early_security_initializers": {
+    "com.apple.driver.AppleMobileFileIntegrity": 18446744005064491808
+  },
+  "fat16": {
+    "bytes": 58720256,
+    "files": {
+      "EFI/UniXNU/Payloads/ValidTrustCaches.bin": {
+        "bytes": 67620,
+        "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537"
+      },
+      "EFI/UniXNU/Payloads/kernel.macho": {
+        "bytes": 40763392,
+        "sha256": "9304c4fd8bedec3c54c5f2f12ff8ca0bff91608f10fb262408aa5a882bb3c43c"
+      },
+      "EFI/UniXNU/Payloads/kernel.macho.adt": {
+        "bytes": 17104,
+        "sha256": "a96e05fbbdb4bd35c7d47e7d78090214e3a76177d695ff678d3621ac6ee737a9"
+      },
+      "EFI/UniXNU/Payloads/root.img": {
+        "bytes": 8388608,
+        "sha256": "394a8cef8ad4df6b0bd58744c84908c3a597cfed2f76eb8da92b1a047c2cc613"
+      },
+      "EFI/UniXNU/unixnu.toml": {
+        "bytes": 573,
+        "sha256": "38ec64503f4860872215e476427f718aedf1e136c352de0966eb7bc1d47c301e"
+      }
+    },
+    "free_bytes": 9231360,
+    "kernel_args": "-v -enable_kprintf_spam debug=0x14e sagit_wdt=31 rd=md0 armcpu-timer-intid=19 smp=1 cpus=8 sagit_ufs_probe=1 sagit_input_probe=1 sagit_disp_probe=1 sagit_hid_publish=1 sagit_ufs_media=1",
+    "sha256": "7b83a2a89e43f26dbb84b6013aa8df1de4d5e5086823bdcf09fced6d01142feb",
+    "valid_trust_caches_byte_verified": true,
+    "volume_label": "ADRENOLINE"
+  },
+  "inputs": {
+    "0056-sagit-dwc3-console.patch": {
+      "bytes": 64208,
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/worktree-ag-m7f-smp-ram/rebased/0056-sagit-dwc3-console.patch",
+      "sha256": "32ac5820f4e8f8db628c75b6e56bd5f839828ad987224849381d9fb6ab5b689b"
+    },
+    "SagitButtonEventService.cpp": {
+      "bytes": 2569,
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/worktree-ag-m8-pre/drivers/SagitButtonEventService.cpp",
+      "sha256": "dc1a437cc4b598f0a1f25a1eb24339cd0c3218df12e9e8703f763d32c4059d2a"
+    },
+    "SagitButtonEventService.h": {
+      "bytes": 1063,
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/worktree-ag-m8-pre/drivers/SagitButtonEventService.h",
+      "sha256": "099f5e1766fd3ab04f4df849bc5773e25f2d4ae3d53aeb72e9a2f2cec8eded17"
+    },
+    "SagitTouchEventService.cpp": {
+      "bytes": 4781,
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/worktree-ag-m8-pre/drivers/SagitTouchEventService.cpp",
+      "sha256": "e6f9cb9afc94362ee6588efa2ecc6b68f95a7cd565de0c40fa945c84ae9a577f"
+    },
+    "SagitTouchEventService.h": {
+      "bytes": 1072,
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/worktree-ag-m8-pre/drivers/SagitTouchEventService.h",
+      "sha256": "aac68357d50357d627a67206fa14b0e429ea7c502ce5cd0621b731f888f3a4ea"
+    },
+    "ValidTrustCaches.bin": {
+      "bytes": 67620,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/ValidTrustCaches.bin",
+      "sha256": "2313ee1a8714c1e6b25cef9214a251ede67fa6eb4db1c33455294403b4126537"
+    },
+    "boot-sagit-m7f-smp8-wave3-transport-test.pad64k.img": {
+      "bytes": 16908288,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave3-static/boot-sagit-m7f-smp8-wave3-transport-test.pad64k.img",
+      "sha256": "e40a04b3d09ac2d3838d39aad01adf7e1f17b467c081c1ae51fc145383472597"
+    },
+    "libSagitButtons.a": {
+      "bytes": 2920,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-gop-arm64/libSagitButtons.a",
+      "sha256": "8f967ccbcad56f30b9da05e0979f9d1ca85577a95311ff13c98e6854dcbed949"
+    },
+    "libSagitDisplayBindings.a": {
+      "bytes": 896,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/offline-closure-20H392/m8-pre-mobile-display-linked/libSagitDisplayBindings.a",
+      "sha256": "ad8fb4d57ddebcf363044389d082861e11bb95086e2e2d5494ca6e58e67c8154"
+    },
+    "libSagitStorageBindings.a": {
+      "bytes": 2536,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static/glue/libSagitStorageBindings.a",
+      "sha256": "e5eb7f04f88d29f78fc00c3f629436707092fd1afe9588123b4e40e422af2acc"
+    },
+    "mi6_unattended.py": {
+      "bytes": 62761,
+      "path": "/Users/zhangjiawei/Projects/active/MI6 IOS/tools/mi6_unattended.py",
+      "sha256": "b6600691a44b42011b07da9e6a953bda0bdede3c9c137ffde04c7fa3a7a0e77b"
+    },
+    "original-bindings.S": {
+      "bytes": 2136,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static/glue/original-bindings.S",
+      "sha256": "d549d065ad136176c1cfc5b2868a9beb91c1fcd8870ee1a859085e5d6760b390"
+    },
+    "trust-startup.o": {
+      "bytes": 110992,
+      "path": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static/trust-startup.o",
+      "sha256": "a02bbf64eea3a2a198f5dc43c520afcb7c415e17d1605b0b2c5e1222bcc07147"
+    }
+  },
+  "iohid_source_revision": "2365347f5147a1e2a46de21acd08d27fe0906e85",
+  "kernel_stripped_lzma_bytes": 5632204,
+  "link_map": {
+    "forbidden_symbols_present": {
+      "VirtioMmioBlock": false,
+      "_native_owner_root_checkpoint": false,
+      "_sagit_m8_pre_buttons_checkpoint": false,
+      "_sagit_m8_pre_quad_checkpoint": false,
+      "_sagit_m8_pre_selftest_checkpoint": false,
+      "_sagit_m8_pre_unified_checkpoint": false,
+      "_sagit_vm_event_checkpoint": false
+    },
+    "libSourceStorage.a": false,
+    "required_archives": [
+      "libSagitButtons.a",
+      "libSagitDisplayBindings.a",
+      "libSagitHIDParser.a",
+      "libSagitIOHID.a",
+      "libSagitStorageBindings.a"
+    ],
+    "retained_hardware_probes": {
+      "_sagit_disp_probe_start": "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/sagit_disp_probe.o",
+      "_sagit_input_probe_start": "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/sagit_input_probe.o",
+      "_sagit_ufs_ro_probe_start": "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/osfmk/DEVELOPMENT/sagit_ufs_ro_probe.o"
+    },
+    "storage_got_references": [
+      {
+        "provider": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static/glue/libSagitStorageBindings.a(original-bindings.o)",
+        "symbol": "__ZN20IOBlockStorageDevice10gMetaClassE.got"
+      },
+      {
+        "provider": "/Volumes/BACKUP_A/sagit-20h392/m7f-smp8-wave2-static/glue/libSagitStorageBindings.a(original-bindings.o)",
+        "symbol": "__ZTV20IOBlockStorageDevice.got"
+      }
+    ],
+    "touch_vtable_provider": "/private/var/folders/s_/znx4m_tx4c5cvqdkx0vtnc7h0000gn/T/m8-wave3-envelope-vt1orcl2/SagitTouchEventService.o"
+  },
+  "ramdisk_limit_bytes": 37748736,
+  "real_device_ladder_member": false,
+  "roots": [
+    "com.apple.driver.AppleARMPlatform",
+    "com.apple.driver.ApplePMGR",
+    "com.apple.driver.AppleEffaceableStorage",
+    "com.apple.kec.corecrypto",
+    "com.apple.kec.Libm",
+    "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+    "com.apple.iokit.IOStorageFamily",
+    "com.apple.iokit.IOCryptoAcceleratorFamily",
+    "com.apple.security.AppleImage4",
+    "com.apple.kext.CoreTrust",
+    "com.apple.driver.AppleMobileFileIntegrity",
+    "com.apple.kext.AppleMatch",
+    "com.apple.security.sandbox",
+    "com.apple.filesystems.apfs",
+    "com.apple.iokit.IOSurface",
+    "com.apple.iokit.IOMobileGraphicsFamily",
+    "com.apple.driver.AppleM2ScalerCSCDriver",
+    "com.apple.driver.IODARTFamily"
+  ],
+  "runtime_qualified": false,
+  "slide": -16777216,
+  "status": "static-transport-verified",
+  "symbols": {
+    "kernel.macho": {
+      "duplicate_external_count": 0,
+      "required_symbols": [
+        "__ZTV18SagitButtonsDevice",
+        "__ZTV22IOHIDEventServiceQueue",
+        "__ZTV22SagitTouchEventService",
+        "__ZTV23SagitButtonEventService",
+        "__ZTV24SagitNativeMobileDisplay",
+        "_load_static_trust_cache",
+        "_sagit_buttons_update",
+        "_sagit_dwc3_console_start",
+        "_sagit_gic_diag_snapshot",
+        "_sagit_native_mobile_display_create_for_dimensions",
+        "_trust_cache_runtime_init"
+      ],
+      "retained_hardware_probes": [
+        "_sagit_disp_probe_start",
+        "_sagit_input_probe_start",
+        "_sagit_ufs_ro_probe_start"
+      ],
+      "sagit_dwc3_dma64": true,
+      "undefined_count": 0
+    },
+    "kernel.native": {
+      "duplicate_external_count": 0,
+      "required_symbols": [
+        "__ZTV18SagitButtonsDevice",
+        "__ZTV22IOHIDEventServiceQueue",
+        "__ZTV22SagitTouchEventService",
+        "__ZTV23SagitButtonEventService",
+        "__ZTV24SagitNativeMobileDisplay",
+        "_load_static_trust_cache",
+        "_sagit_buttons_update",
+        "_sagit_dwc3_console_start",
+        "_sagit_gic_diag_snapshot",
+        "_sagit_native_mobile_display_create_for_dimensions",
+        "_trust_cache_runtime_init"
+      ],
+      "retained_hardware_probes": [
+        "_sagit_disp_probe_start",
+        "_sagit_input_probe_start",
+        "_sagit_ufs_ro_probe_start"
+      ],
+      "sagit_dwc3_dma64": true,
+      "undefined_count": 0
+    }
+  },
+  "tree": "/private/tmp/mi6-native.CqOwzyMI/build1/unixnu-src/out/sagit/ios-16.7.16-20H392/sagit/tree",
+  "verify_image": {
+    "exit_code": 0,
+    "status": "PASS",
+    "stdout": [
+      "Image: /Volumes/BACKUP_A/sagit-20h392/m8-pre-smp8-wave3-quad-static/boot-sagit-m8-pre-smp8-wave3-quad-transport-test.pad64k.img",
+      "magic: \"ANDROID!\"",
+      "header_version: 1",
+      "page_size: 2048",
+      "kernel_size: 11117975",
+      "ramdisk_size: 5775360",
+      "total_size: 16908288",
+      "sha256: \"c12a93f311311c40fdd421e873d6ab48b29bfd3f66bd18a2c4ebca709c01cc65\"",
+      "ramdisk_format: \"UNXLZMA1\"",
+      "unxlzma1: {\"version\": 1, \"header_size\": 72, \"stored_size\": 5774834, \"expanded_size\": 58720256, \"stream_crc\": \"82650328\", \"raw_crc\": \"2035e703\"}",
+      "fat16_inspection: \"stdlib FAT16 scan and mdir/mcopy\"",
+      "fat16_label: \"ADRENOLINE\"",
+      "payload_files: {\"EFI/UniXNU/unixnu.toml\": 573, \"EFI/UniXNU/Payloads/kernel.macho\": 40763392, \"EFI/UniXNU/Payloads/kernel.macho.adt\": 17104}",
+      "initrd: [{\"declared\": \"Payloads/root.img\", \"path\": \"EFI/UniXNU/Payloads/root.img\", \"size\": 8388608, \"all_zero\": false}]",
+      "firmware_markers: {\"UNXLZMA1\": true, \"SagitRamDiskDxe\": true, \"UniXNURamDiskDxe\": false, \"LogDumpDxe\": false}",
+      "log_dump_dxe_guid: false",
+      "firmware_modules: [\"UniXNUDxe\", \"SagitRamDiskDxe\", \"UniXNU\", \"DarwinBoot\"]",
+      "firmware_volumes: [{\"depth\": 2, \"bytes\": 28039744, \"files\": 87}, {\"depth\": 0, \"bytes\": 6258688, \"files\": 3}]",
+      "Image verification: PASS"
+    ]
+  }
+}

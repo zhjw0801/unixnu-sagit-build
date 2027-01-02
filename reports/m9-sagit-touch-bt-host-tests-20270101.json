@@ -1,0 +1,114 @@
+{
+  "compile_flags": [
+    "-std=c++17",
+    "-Wall",
+    "-Wextra"
+  ],
+  "compiler": "clang++",
+  "device_booted": false,
+  "host_compiled_cpp_executed": true,
+  "real_device_verified_in_20h392": false,
+  "schema_version": 1,
+  "source_integrity": {
+    "../ref-mc-xiaoxiao/drivers/bluetooth/QcomBluetooth/BluetoothH4.h": {
+      "sha256": "4be094d818894ddee7f8da95c73ae5e69f7f87f427a5885ea3283eb55331ef48",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/bluetooth/QcomBluetooth/BluetoothIBS.h": {
+      "sha256": "9da62c3b8c314744126c0fafa66c3fd2122e8ad00b9bc4f38ccfbde5c4cf8a70",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/include/BluetoothProtocol.h": {
+      "sha256": "02ce4fae8bbcc6d0909745a71228acec80991d9992b809063b4914a54acbde42",
+      "verified": true
+    },
+    "../ref-mc-xiaoxiao/drivers/input/SynapticsTouch/RMI4.h": {
+      "sha256": "d5b8898ea1de29b385f27f2adf1c38012c0565c04aee6502580a7a2f2eeabe31",
+      "verified": true
+    }
+  },
+  "suites": {
+    "bt-h4": {
+      "cases": {
+        "coalesced_frames_and_partial_tail": "PASS",
+        "fragmented_at_every_split": "PASS",
+        "ibs_signals_only_at_frame_boundaries": "PASS",
+        "invalid_input_and_reset_of_truncated_header": "PASS",
+        "maximum_payload_lengths": "PASS",
+        "one_byte_at_a_time": "PASS",
+        "oversized_acl_header_poisoning": "PASS",
+        "packet_type_direction_and_lengths": "PASS",
+        "packet_validation_rejects_invalid_lengths_and_types": "PASS",
+        "reset_transaction_ignores_unrelated_and_rejects_malformed": "PASS",
+        "reset_transaction_requires_command_complete": "PASS",
+        "reset_transaction_timeout_and_controller_errors": "PASS",
+        "sink_errors_poison_without_delivering_tail": "PASS",
+        "unsupported_and_wrong_direction_types": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/include/BluetoothProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/bluetooth/QcomBluetooth/BluetoothH4.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-bt-h4-host.cpp",
+      "test_count": 14,
+      "verdict": "PASS"
+    },
+    "bt-ibs": {
+      "cases": {
+        "clock_vote_failure_prevents_control_output": "PASS",
+        "concurrent_tx_rx_keep_clock_until_both_sleep": "PASS",
+        "deadline_overflow_before_initial_wake_or_idle": "PASS",
+        "failed_clock_release_can_be_retried_after_uart_stop": "PASS",
+        "failed_retry_and_sleep_writes_preserve_tx_state": "PASS",
+        "failed_wake_or_ack_write_keeps_clock_for_quiesce": "PASS",
+        "lifecycle_rejects_invalid_and_stale_generation": "PASS",
+        "new_tx_cancels_and_drain_rearms_idle": "PASS",
+        "retry_deadline_overflow_faults_with_clock_held": "PASS",
+        "rx_wake_reack_and_sleep_without_tx": "PASS",
+        "tx_wake_ack_and_sleep_after_idle_boundary": "PASS",
+        "unexpected_bytes_do_not_change_state_or_deadline": "PASS",
+        "wake_retries_timeout_and_quiesce": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [
+        "../ref-mc-xiaoxiao/drivers/bluetooth/QcomBluetooth/BluetoothH4.h",
+        "../ref-mc-xiaoxiao/drivers/include/BluetoothProtocol.h"
+      ],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/bluetooth/QcomBluetooth/BluetoothIBS.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-bt-ibs-host.cpp",
+      "test_count": 13,
+      "verdict": "PASS"
+    },
+    "rmi4": {
+      "cases": {
+        "crc_rescans_pdt_and_times_out": "PASS",
+        "cross_page_pdt_and_f12_configuration": "PASS",
+        "f11_fallback_decode_and_reserved_state": "PASS",
+        "f12_control31_and_data1_without_data0": "PASS",
+        "f12_coordinate_rejection_preserves_previous_frame": "PASS",
+        "f12_decode_lift_and_neutral": "PASS",
+        "f12_max_contacts_and_last_usable_page_byte": "PASS",
+        "f12_rejects_bad_contact_configuration_and_bounds": "PASS",
+        "f12_rejects_bad_query_sizes_and_missing_fields": "PASS",
+        "initialization_status_gates_configuration": "PASS",
+        "initialize_rejects_truncated_reads_and_invalid_identity": "PASS",
+        "page_range_and_query_bitmap": "PASS",
+        "pdt_missing_duplicates_and_irq_limits": "PASS",
+        "sample_status_and_transport_errors_preserve_frame": "PASS",
+        "setup_write_failure_rollback_and_restore": "PASS"
+      },
+      "compile_exit_code": 0,
+      "reference_dependencies": [],
+      "reference_header": "../ref-mc-xiaoxiao/drivers/input/SynapticsTouch/RMI4.h",
+      "run_exit_code": 0,
+      "source": "tools/test-m9-rmi4-host.cpp",
+      "test_count": 15,
+      "verdict": "PASS"
+    }
+  },
+  "test_count": 42,
+  "verdict": "PASS"
+}

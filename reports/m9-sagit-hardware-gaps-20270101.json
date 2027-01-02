@@ -1,0 +1,412 @@
+{
+  "hardware_components": [
+    {
+      "domain": "display",
+      "hardware": "Apple mobile framebuffer / CPU GOP presentation path",
+      "status": "qemu_verified_only",
+      "evidence_paths": [
+        "worktree-ag-m8-pre/drivers/SagitNativeMobileDisplay.cpp",
+        "worktree-ag-m8-pre/reports/m8-pre-20h392-mobile-display-qemu.json",
+        "worktree-ag-m8-pre/reports/m8-pre-20h392-quad-qemu.json",
+        "worktree-ag-m8-pre/reports/m8-pre-display-buttons-host.json",
+        "artifacts/sagit-display-20261230T152219+0800"
+      ],
+      "key_facts": [
+        "QEMU 9.2.4 TCG verified coexistence of SagitNativeMobileDisplay, IOMobileFramebuffer, IOSurface, touch HID, and button HID.",
+        "The QEMU user client returned 1080x1920 framebuffer dimensions; registry attachment, IOSurface publication, and cleanup passed.",
+        "The dedicated mobile-display run reached _load_init_program without panic but did not verify swap rendering, launchd PID 1, or a Mi 6 boot."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No real-device framebuffer presentation or SpringBoard/launchd verification."
+      ]
+    },
+    {
+      "domain": "display",
+      "hardware": "MSM8998 MDSS/MDP/DSI command-mode panel",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/rebased/0059-sagit-mdss-display-probe.patch"
+      ],
+      "key_facts": [
+        "An opt-in sagit MDSS command-mode probe source exists for MMCC, MDSS/MDP, SSPP, PP, and DSI0.",
+        "It is disabled by default; mode 1 is a strictly read-only register probe and does not map the MMSS SMMU or SPMI backlight registers.",
+        "No real-device MDSS, SMMU, clock, panel-mode, or scanout verification is recorded."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "Hardware MDSS/SMMU/clock validation and integrated panel modesetting are absent."
+      ]
+    },
+    {
+      "domain": "display",
+      "hardware": "Mi 6 panel backlight control",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/rebased/0059-sagit-mdss-display-probe.patch",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "No backlight driver source was found in the inspected trees.",
+        "The MDSS probe explicitly avoids mapping SPMI backlight registers.",
+        "The Stage 3 plan lists hardware DPU/DSI modesetting and backlight control as absent."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No validated backlight register, regulator, or brightness-control driver."
+      ]
+    },
+    {
+      "domain": "input",
+      "hardware": "Synaptics DSX touchscreen (S3330 requested)",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/rebased/0058-sagit-spmi-touch-probe.patch",
+        "artifacts/stage2-v6-native-touch-f01",
+        "artifacts/stage2-v6-native-touch-reset"
+      ],
+      "key_facts": [
+        "The source identifies a Synaptics DSX RMI4 touch controller on MSM8998 BLSP1 QUP5 I2C.",
+        "The opt-in probe scans RMI4 PDT functions F01/F12/F34 and decodes F12 slots.",
+        "It is disabled by default and has no recorded real-device delivery validation."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "Real S3330/DSX I2C timing, reset, orientation, and touch delivery remain unverified."
+      ]
+    },
+    {
+      "domain": "input",
+      "hardware": "Touch and button IOHID publication",
+      "status": "qemu_verified_only",
+      "evidence_paths": [
+        "worktree-ag-m8-pre/reports/m8-pre-20h392-quad-qemu.json",
+        "worktree-ag-m8-pre/reports/m8-pre-20h392-buttons-iohid-qemu.json",
+        "worktree-ag-m8-pre/drivers/SagitDigitizer.cpp",
+        "worktree-ag-m8-pre/drivers/SagitButtons.cpp"
+      ],
+      "key_facts": [
+        "QEMU received four touch events and eight button events through separate HID services.",
+        "Touch digitizer start/stop, wrong-usage rejection, registry cleanup, and button force-release checks passed in QEMU.",
+        "Both reports record device_booted=false."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "Physical controller-to-HID delivery has not been verified."
+      ]
+    },
+    {
+      "domain": "input",
+      "hardware": "PM8998 SPMI Power/Volume buttons",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/rebased/0058-sagit-spmi-touch-probe.patch",
+        "worktree-ag-m8-pre/reports/m8-pre-display-buttons-host.json",
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md"
+      ],
+      "key_facts": [
+        "An opt-in, read-only PM8998 SPMI button probe source exists.",
+        "Fourteen host button-state, debounce, chord, force-release, descriptor, report-builder, and C ABI cases passed.",
+        "The reference documentation states that the kernel previously had no button driver; the current probe has no real-device result."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "PM8998 SPMI reads and physical key edges remain unverified on the Mi 6."
+      ]
+    },
+    {
+      "domain": "storage",
+      "hardware": "MSM8998 UFS HCI / LUN0",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "xiahaor-unixnu-sagit/drivers/NativeUfs/NativeUfs.cpp",
+        "xiahaor-unixnu-sagit/drivers/NativeUfs/ReadPolicy.h",
+        "worktree-ag-m7f-smp-ram/rebased/0057-sagit-ufs-ro-probe.patch",
+        "worktree-ag-m7f-smp-ram/rebased/0060-sagit-ufs-readonly-media.patch",
+        "artifacts/stage2-v6-native-ufs-media-v3"
+      ],
+      "key_facts": [
+        "Xiahaor provides a warm-link MSM8998 UFS adapter and read policies; the implementation exposes read-only media.",
+        "The worktree source includes a UFSHCI read-only probe and an IOBlockStorageDevice bridge for LUN0.",
+        "No real-device UFS initialization, read, or media-publication verification is recorded."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "Warm-link state, clocks, PHY, SMMU, and LUN geometry remain unverified on the real device."
+      ]
+    },
+    {
+      "domain": "storage",
+      "hardware": "Mi 6 UFS GPT/userdata/unixnu partition layout",
+      "status": "planned_not_executed",
+      "evidence_paths": [
+        "worktree-ag-m7g-storage/reports/m7g-backup-and-plan-20270101.json",
+        "worktree-ag-m7f-smp-ram/reports/m7f-real-device-readiness-20270101.json"
+      ],
+      "key_facts": [
+        "Six captured images cover primary/backup GPT, persist, recovery, misc, and boot; their sizes and SHA-256 values were verified.",
+        "The plan shrinks userdata and adds a 12 GiB entry-18 unixnu partition while preserving entries 1 through 16.",
+        "The recovery runbook has executed=false, partition_writes_authorized=false, and requires a separate restorable userdata backup."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No partition write was executed.",
+        "Separate userdata backup, explicit authorization, offline filesystem work, and stock-Android validation remain required."
+      ]
+    },
+    {
+      "domain": "usb",
+      "hardware": "MSM8998 DWC3 USB2 device console",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/rebased/0056-sagit-dwc3-console.patch",
+        "worktree-ag-m7f-smp-ram/reports/m7f-high-ram-dma-audit.json",
+        "worktree-ag-m7f-smp-ram/reports/m7f-smp8-wave2-merge-20270101.json"
+      ],
+      "key_facts": [
+        "Polled DWC3 USB2 device-console source exists with event-ring, endpoint, setup/control, and bulk-transfer paths.",
+        "DMA64 is opt-in through sagit_dwc3_dma64=1; the audit validates low-address guards and SMMU identity-table handling in host tests.",
+        "The linked artifact contains the DWC3 and DMA64 symbols, but no real-device USB transfer is verified."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "High-address DWC3 DMA, SMMU mode, and host-visible console operation require hardware validation."
+      ]
+    },
+    {
+      "domain": "core",
+      "hardware": "MSM8998 eight-core SMP and GICv3",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/reports/m7f-smp8-wave2-merge-20270101.json",
+        "worktree-ag-m7f-smp-ram/reports/m7f-real-device-readiness-20270101.json",
+        "worktree-ag-m7f-smp-ram/reports/m7f-wave3-qemu-runtime-20270101.json",
+        "artifacts/local-mac-inputs/xnu-timer-reference"
+      ],
+      "key_facts": [
+        "The SMP8 static build sets armcpu_gic=true and smp_cpus=8 and links _sagit_gic_diag_snapshot.",
+        "The prepared SMP4 and SMP8 images are explicitly device_tested=false.",
+        "A QEMU virt GICv3 run reached _load_init_program, but no eight-secondary-CPU real-device run is recorded."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "PSCI CPU_ON, redistributors, IPIs, timers, and all eight CPUs remain unverified on Mi 6 hardware."
+      ]
+    },
+    {
+      "domain": "memory",
+      "hardware": "High-RAM windows and DWC3 DMA64",
+      "status": "partial_source_only",
+      "evidence_paths": [
+        "worktree-ag-m7f-smp-ram/reports/m7f-high-ram-dma-audit.json",
+        "worktree-ag-m7f-smp-ram/reports/m7f-smp8-wave2-merge-20270101.json",
+        "artifacts/local-mac-inputs/ipsw/20H392"
+      ],
+      "key_facts": [
+        "The audit covers half-open low/upper RAM intervals, ramoops placement, alignment, contiguity, low-address guards, and opt-in DMA64.",
+        "The SMP8 build uses owned_memory_size=0x38000000 and includes the DMA64 boot-argument marker.",
+        "The audit states that high-RAM artifacts remain offline pending hardware DMA and hole-free EDK2-window validation."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "The selected high-DWC3 DMA/SMMU mode and contiguous EDK2 memory window are not hardware-validated."
+      ]
+    },
+    {
+      "domain": "power",
+      "hardware": "CPU/GPU DVFS and thermal management",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "xiahaor-unixnu-sagit/",
+        "ilertnost-unixnu-sagit/",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "No DVFS or thermal driver source was found in the inspected repository trees.",
+        "The documented ApplePMGR work is a provider/AMFI compatibility layer, not a Qualcomm regulator or frequency driver."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No clock/voltage scaling, thermal sensors, thermal policy, or throttling implementation."
+      ]
+    },
+    {
+      "domain": "power",
+      "hardware": "Battery, charging, and PM8998/PMI8998 PMIC regulators",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md",
+        "worktree-ag-m7f-smp-ram/rebased/0058-sagit-spmi-touch-probe.patch",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "No battery or charger driver source was found in the inspected trees.",
+        "The SPMI button probe is read-only and does not implement regulators or charging.",
+        "The reference documentation states that no PMIC/SPMI kernel driver exists beyond the firmware button reader."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No fuel gauge, charger, power-path, regulator, or suspend/sleep implementation."
+      ]
+    },
+    {
+      "domain": "gpu",
+      "hardware": "Adreno 540",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "xiahaor-unixnu-sagit/configs/sagit_defconfig",
+        "ilertnost-unixnu-sagit/configs/sagit_defconfig",
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "Both sagit configs set CONFIG_XNU_NATIVE_ADRENO=n.",
+        "The repositories provide only the software framebuffer path and state that the Adreno stack is a separate project.",
+        "No GPMU, ZAP, PM4/PFP, SMMU, Metal plugin, or shader-translation source was found."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "Full Adreno 540 kernel and Metal userspace stack is absent."
+      ]
+    },
+    {
+      "domain": "wireless",
+      "hardware": "WCN3990 Wi-Fi and Bluetooth",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "The sagit gap analysis records no Wi-Fi or Bluetooth implementation.",
+        "It identifies WCN3990 PCIe/MHI facts and the shared transport as required future work."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No WCN3990 transport, firmware loading, Wi-Fi, or Bluetooth driver."
+      ]
+    },
+    {
+      "domain": "audio",
+      "hardware": "WCD9341 audio codec and ADSP routing",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "The gap analysis records no WCD9341 codec or audio route.",
+        "Linking Apple audio-family kexts is explicitly not treated as evidence of working audio.",
+        "WCD9341 clock and routing facts remain listed as required work."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No codec, ADSP, routing, capture, or playback implementation."
+      ]
+    },
+    {
+      "domain": "sensors_haptics",
+      "hardware": "Fingerprint sensor, motion/environment sensors, and haptics",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "ilertnost-unixnu-sagit/docs/HOME-BUTTON.md",
+        "ilertnost-unixnu-sagit/docs/SAGIT-GPIO-MAP.md",
+        "ilertnost-unixnu-sagit/"
+      ],
+      "key_facts": [
+        "The fingerprint sensor is on BLSP12 SPI with interrupt GPIO121 and requires QSEE and a vendor trusted application for sensor transactions.",
+        "No fingerprint, general sensor, or haptics driver source was found in the inspected trees.",
+        "The Home-button document states that the Touch ID binding is a plan and has run only as host-side logic."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "Secure-world fingerprint protocol, sensor drivers, and haptic actuator control are absent."
+      ]
+    },
+    {
+      "domain": "camera",
+      "hardware": "MSM8998 CSI/ISP camera",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "The sagit gap analysis records no camera implementation.",
+        "CSI/ISP/PMIC facts are listed as required future work."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No camera sensor, CSI, ISP, or image-pipeline driver."
+      ]
+    },
+    {
+      "domain": "modem",
+      "hardware": "MSM8998 modem/baseband",
+      "status": "missing_driver",
+      "evidence_paths": [
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "The Stage 3 gap table lists MSM8998 modem/QMI/IPA as a separate post-SpringBoard driver project.",
+        "No modem or baseband driver source was found in the inspected trees."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "No modem firmware transport, QMI/IPA stack, or cellular integration."
+      ]
+    },
+    {
+      "domain": "security",
+      "hardware": "Apple SEP-dependent services",
+      "status": "hardware_platform_limited",
+      "evidence_paths": [
+        "ilertnost-unixnu-sagit/docs/FOREIGN-PORT-GAP.md",
+        "ilertnost-unixnu-sagit/docs/HOME-BUTTON.md",
+        "docs/stage3-ios-userland-plan.md"
+      ],
+      "key_facts": [
+        "The Mi 6/MSM8998 platform has no Apple SEP.",
+        "AppleKeyStoreState provides only development state/selector behavior, not a real hardware keybag or hardware-backed unlock.",
+        "The recorded limitation covers Touch ID, real keybag/data protection, FairPlay DRM, and iCloud/App Store activation."
+      ],
+      "real_device_verified": false,
+      "blockers": [
+        "The required Apple SEP hardware does not exist on this platform."
+      ]
+    }
+  ],
+  "note_on_sep": [
+    "The Mi 6 is an MSM8998 platform and does not contain Apple's Secure Enclave Processor; spoofing an iPhone10,1 identity does not create SEP hardware.",
+    "AppleKeyStoreState can answer limited state/selector interfaces, but it is not a hardware-backed keybag and must not be treated as real passcode or data-protection unlock.",
+    "Touch ID is unavailable because the Mi 6 fingerprint sensor requires BLSP12 SPI access through QSEE and a vendor trusted application to obtain a match/no-match decision.",
+    "Without an Apple SEP, this platform cannot provide Apple FairPlay hardware DRM, iCloud/App Store activation, or equivalent hardware-backed Apple identity services."
+  ],
+  "reference_repos_found": {
+    "xiahaor_present": true,
+    "ilertnost_present": true,
+    "key_driver_files": [
+      "xiahaor-unixnu-sagit/drivers/NativeUfs/NativeUfs.cpp",
+      "xiahaor-unixnu-sagit/drivers/NativeUfs/ReadPolicy.h",
+      "xiahaor-unixnu-sagit/drivers/RamBlockStoreStub.cpp",
+      "xiahaor-unixnu-sagit/dts/sagit.dts",
+      "xiahaor-unixnu-sagit/configs/sagit_defconfig",
+      "xiahaor-unixnu-sagit/soc/msm8998/configs/msm8998.config",
+      "xiahaor-unixnu-sagit/patches/0007-sagit-cpu-clusters.patch",
+      "xiahaor-unixnu-sagit/patches/0030-sagit-ufs-startup-hook.patch",
+      "xiahaor-unixnu-sagit/patches/0031-sagit-ufs-personality.patch",
+      "xiahaor-unixnu-sagit/patches/0054-sagit-msm8998-gic-timer.patch",
+      "ilertnost-unixnu-sagit/dts/sagit.dts",
+      "ilertnost-unixnu-sagit/configs/sagit_defconfig",
+      "ilertnost-unixnu-sagit/soc/msm8998/configs/msm8998.config",
+      "ilertnost-unixnu-sagit/patches/0007-sagit-cpu-clusters.patch"
+    ]
+  },
+  "schema_version": 1,
+  "audit_date": "2027-01-01",
+  "mode": "pure_offline_read_only_audit",
+  "real_device_verified": false,
+  "corrections_applied": [
+    "Removed ilertnost-unixnu-sagit/patches/0054-sagit-msm8998-gic-timer.patch (not present in ilertnost-unixnu-sagit/patches/)."
+  ]
+}
