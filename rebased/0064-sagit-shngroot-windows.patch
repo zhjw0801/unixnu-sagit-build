@@ -1,0 +1,880 @@
+diff --git a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
+index 67ce61f..b2d7987 100644
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -84,6 +84,27 @@ const char * gIOKernelConfigTables =
+     "     'IOParentMatch'   = { 'IOProviderClass' = SagitUFSReadOnly; };"
+     "   },"
+     "   {"
++    "     'IOClass'         = IOBlockStorageDriver;"
++    "     'IOProviderClass' = SagitSHNGWindow;"
++    "   },"
++    "   {"
++    "     'IOClass'         = IOGUIDPartitionScheme;"
++    "     'IOProviderClass' = IOMedia;"
++    "     'IOMatchCategory' = IOStorage;"
++    "     'Content Mask'    = 'GUID_partition_scheme';"
++    "     'IOProbeScore'    = 4000:32;"
++    "     'IOPropertyMatch' = { 'Whole' = .true.; };"
++    "     'IOParentMatch'   = { 'IOProviderClass' = SagitSHNGWindow; };"
++    "   },"
++    "   {"
++    "     'IOClass'         = IOMediaBSDClient;"
++    "     'IOProviderClass' = IOMedia;"
++    "     'IOMatchCategory' = IOMediaBSDClient;"
++    "     'IOResourceMatch' = IOBSD;"
++    "     'IOProbeScore'    = 30000:32;"
++    "     'IOParentMatch'   = { 'IOProviderClass' = SagitSHNGWindow; };"
++    "   },"
++    "   {"
+     "     'IOClass'         = IOPanicPlatform;"
+     "     'IOProviderClass' = IOPlatformExpertDevice;"
+     "     'IOProbeScore'    = 0:32;"
+diff --git a/iokit/SagitUFSReadOnly.cpp b/iokit/SagitUFSReadOnly.cpp
+index 3f648b3..31e8b5b 100644
+--- a/iokit/SagitUFSReadOnly.cpp
++++ b/iokit/SagitUFSReadOnly.cpp
+@@ -10,22 +10,52 @@
+ 
+ #include <IOKit/IOLib.h>
+ #include <IOKit/storage/IOBlockStorageDevice.h>
++#include <IOKit/storage/IOMedia.h>
+ #include <IOKit/storage/IOStorageDeviceCharacteristics.h>
+ #include <libkern/c++/OSDictionary.h>
+ #include <libkern/c++/OSString.h>
++#include <libkern/crypto/sha2.h>
+ #include <pexpert/pexpert.h>
++#include <sys/errno.h>
++#include <arm64/sagit_shngroot_parser.h>
+ 
+ extern "C" {
+ #include <arm64/sagit_ufs_ro_probe.h>
++
++/* Only the registration state is needed here. The dispatch table is C-only. */
++extern struct crypto_functions *g_crypto_funcs;
+ }
+ 
+ #define SAGIT_UFS_MEDIA_READ_LOG_LIMIT  64U
+ #define SAGIT_UFS_MEDIA_FAIL_LOG_LIMIT  16U
+ 
++class SagitSHNGWindow;
++
+ class SagitUFSReadOnly : public IOBlockStorageDevice {
+ 	OSDeclareDefaultStructors(SagitUFSReadOnly)
+ 
+ private:
++	friend class SagitSHNGWindow;
++
++	SagitSHNGWindow *windows[SAGIT_SHNG_WINDOWS] = {};
++	UInt64 manifest_lba = 0;
++	bool manifest_ready = false;
++	bool readSectors(void *out, UInt64 lba, size_t bytes);
++	bool readWindowLayout(uint64_t &part_first, uint64_t &part_last,
++	    struct sagit_shngroot_layout &layout);
++	void publishWindows(IOService *provider);
++	IOReturn readBytes(IOMemoryDescriptor *, UInt64 block, UInt64 skip, UInt64 bytes,
++	    IOStorageCompletion *);
++
++	const UInt8 *readLocked(UInt64 lba, UInt32 blocks)
++	{
++		if (sagit_ufs_media_read(lba, blocks)) {
++			return sagit_ufs_media_bounce();
++		}
++		closeController();
++		return nullptr;
++	}
++
+ 	IOLock *gate = nullptr;
+ 	UInt64 block_size = 0;
+ 	UInt64 max_block = 0;
+@@ -51,6 +81,7 @@ public:
+ 	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
+ 	void stop(IOService *provider) APPLE_KEXT_OVERRIDE;
+ 	void free(void) APPLE_KEXT_OVERRIDE;
++	int readOwnerManifest(uint8_t out_544[SAGIT_SHNG_OWNER_HEADER_BYTES]);
+ 
+ 	IOReturn doEjectMedia(void) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
+ 	IOReturn doFormatMedia(UInt64) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
+@@ -143,6 +174,376 @@ public:
+ 
+ OSDefineMetaClassAndStructors(SagitUFSReadOnly, IOBlockStorageDevice)
+ 
++class SagitSHNGWindow : public IOBlockStorageDevice {
++	OSDeclareDefaultStructors(SagitSHNGWindow)
++
++private:
++	SagitUFSReadOnly *disk = nullptr;
++	UInt64 first_lba = 0;
++	UInt64 nblocks = 0;
++
++public:
++	bool initWindow(SagitUFSReadOnly *parent, const struct sagit_shngroot_window &window,
++	    UInt64 part_first_lba, UInt64 window_first_lba, UInt64 manifest_lba_off);
++	void free(void) APPLE_KEXT_OVERRIDE;
++
++	IOReturn doEjectMedia(void) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
++	IOReturn doFormatMedia(UInt64) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
++	UInt32 doGetFormatCapacities(UInt64 *, UInt32) const APPLE_KEXT_OVERRIDE { return 0; }
++	char *getVendorString(void) APPLE_KEXT_OVERRIDE { return disk->getVendorString(); }
++	char *getProductString(void) APPLE_KEXT_OVERRIDE
++	{
++		/* initWindow has already copied the published label. */
++		return product;
++	}
++	char *getRevisionString(void) APPLE_KEXT_OVERRIDE { return disk->getRevisionString(); }
++	char *getAdditionalDeviceInfoString(void) APPLE_KEXT_OVERRIDE
++	{
++		return disk->getAdditionalDeviceInfoString();
++	}
++
++	IOReturn reportBlockSize(UInt64 *value) APPLE_KEXT_OVERRIDE
++	{
++		if (value == nullptr) {
++			return kIOReturnBadArgument;
++		}
++		*value = SAGIT_SHNG_LOGICAL_BYTES;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportMaxValidBlock(UInt64 *value) APPLE_KEXT_OVERRIDE
++	{
++		if (value == nullptr || !disk->isOnline()) {
++			return kIOReturnNotReady;
++		}
++		*value = nblocks - 1;
++		return kIOReturnSuccess;
++	}
++
++	IOReturn reportEjectability(bool *value) APPLE_KEXT_OVERRIDE
++	{
++		return disk->reportEjectability(value);
++	}
++	IOReturn reportRemovability(bool *value) APPLE_KEXT_OVERRIDE
++	{
++		return disk->reportRemovability(value);
++	}
++	IOReturn reportMediaState(bool *present, bool *changed) APPLE_KEXT_OVERRIDE
++	{
++		return disk->reportMediaState(present, changed);
++	}
++	IOReturn reportWriteProtection(bool *value) APPLE_KEXT_OVERRIDE
++	{
++		return disk->reportWriteProtection(value);
++	}
++	IOReturn doSynchronizeCache(void) APPLE_KEXT_OVERRIDE
++	{
++		return disk->doSynchronizeCache();
++	}
++	IOReturn doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
++	    UInt64 nblks, IOStorageAttributes *, IOStorageCompletion *completion) APPLE_KEXT_OVERRIDE;
++
++private:
++	char product[33] = {};
++};
++
++OSDefineMetaClassAndStructors(SagitSHNGWindow, IOBlockStorageDevice)
++
++bool
++SagitSHNGWindow::initWindow(SagitUFSReadOnly *parent, const struct sagit_shngroot_window &window,
++    UInt64 part_first_lba, UInt64 window_first_lba, UInt64 manifest_lba_off)
++{
++	if (!init(nullptr) ||
++	    !setProperty(kIOBlockStorageDeviceTypeKey, kIOBlockStorageDeviceTypeGeneric) ||
++	    !setProperty("SagitSHNGWindowName", window.name) ||
++	    !setProperty("SagitSHNGPartitionFirstLBA", part_first_lba, 64) ||
++	    !setProperty("SagitSHNGWindowOffset", window.offset, 64) ||
++	    !setProperty("SagitSHNGWindowBytes", window.size, 64) ||
++	    !setProperty("SagitSHNGManifestLbaOff", manifest_lba_off, 64)) {
++		return false;
++	}
++	disk = parent;
++	disk->retain();
++	first_lba = window_first_lba;
++	nblocks = window.size / SAGIT_SHNG_LOGICAL_BYTES;
++	memcpy(product, window.name, sizeof(product));
++	return true;
++}
++
++void
++SagitSHNGWindow::free(void)
++{
++	OSSafeReleaseNULL(disk);
++	IOBlockStorageDevice::free();
++}
++
++IOReturn
++SagitSHNGWindow::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
++    UInt64 nblks, IOStorageAttributes *, IOStorageCompletion *completion)
++{
++	if (buffer == nullptr) {
++		return kIOReturnBadArgument;
++	}
++	if (buffer->getDirection() != kIODirectionIn) {
++		return kIOReturnNotWritable;
++	}
++	uint64_t lba, skip, bytes;
++	if (completion == nullptr || completion->action == nullptr ||
++	    !sagit_shngroot_read_span(first_lba, nblocks, block, nblks, &lba, &skip, &bytes)) {
++		return kIOReturnBadArgument;
++	}
++	if (isInactive()) {
++		return kIOReturnNotReady;
++	}
++
++	/* The inner GPT and OS length use 512-byte LBAs. The UFS bounce buffer
++	 * supplies full 4 KiB sectors, of which only the requested bytes are copied. */
++	return disk->readBytes(buffer, lba, skip, bytes, completion);
++}
++
++static bool
++sagit_shng_sha256(const void *data, size_t size, uint8_t digest[32])
++{
++	if (g_crypto_funcs == nullptr) {
++		return false;
++	}
++	SHA256_CTX context;
++	SHA256_Init(&context);
++	SHA256_Update(&context, data, size);
++	SHA256_Final(digest, &context);
++	return true;
++}
++
++static bool
++sagit_shng_manifest_offset(uint64_t &lba_off)
++{
++	char arg[24] = {};
++	lba_off = SAGIT_SHNG_OWNER_LBA_OFF;
++	if (!PE_parse_boot_arg_str("sagit_owner_manifest_lba_off", arg, sizeof(arg))) {
++		return true;
++	}
++	const size_t len = strlen(arg);
++	if (len == 0 || len > 20) {
++		return false;
++	}
++	uint64_t value = 0;
++	for (size_t i = 0; i < len; i++) {
++		if (arg[i] < '0' || arg[i] > '9') {
++			return false;
++		}
++		const uint64_t digit = (uint64_t)(arg[i] - '0');
++		if (value > (UINT64_MAX - digit) / 10) {
++			return false;
++		}
++		value = value * 10 + digit;
++	}
++	lba_off = value;
++	return true;
++}
++
++bool
++SagitUFSReadOnly::readSectors(void *out, UInt64 lba, size_t bytes)
++{
++	if (block_size != SAGIT_SHNG_SECTOR_BYTES || bytes == 0 || lba > max_block ||
++	    (bytes - 1) / block_size > max_block - lba) {
++		return false;
++	}
++	uint8_t *dst = static_cast<uint8_t *>(out);
++	IOLockLock(gate);
++	while (bytes != 0 && isOnline()) {
++		const size_t capacity = (size_t)max_blocks_per_read * SAGIT_SHNG_SECTOR_BYTES;
++		const size_t copy_bytes = bytes < capacity ? bytes : capacity;
++		const UInt32 blocks = (UInt32)((copy_bytes - 1) / block_size + 1);
++		const UInt8 *bounce = readLocked(lba, blocks);
++		if (bounce == nullptr) {
++			break;
++		}
++		memcpy(dst, bounce, copy_bytes);
++		dst += copy_bytes;
++		bytes -= copy_bytes;
++		lba += blocks;
++	}
++	IOLockUnlock(gate);
++	return bytes == 0;
++}
++
++bool
++SagitUFSReadOnly::readWindowLayout(uint64_t &part_first, uint64_t &part_last,
++    struct sagit_shngroot_layout &layout)
++{
++	if (block_size != SAGIT_SHNG_SECTOR_BYTES) {
++		return false;
++	}
++	auto *header = static_cast<uint8_t *>(IOMallocData(SAGIT_SHNG_SECTOR_BYTES));
++	if (header == nullptr) {
++		return false;
++	}
++	bool found = false;
++	struct sagit_gpt_table table;
++	if (readSectors(header, 1, SAGIT_SHNG_SECTOR_BYTES) &&
++	    sagit_gpt_parse_primary(header, &table) && table.backup_lba == max_block) {
++		auto *entries = static_cast<uint8_t *>(IOMallocData(table.bytes));
++		if (entries != nullptr) {
++			found = readSectors(entries, table.first_lba, table.bytes) &&
++			    sagit_gpt_find_partition(header, entries, table.bytes, "unixnu",
++			    &part_first, &part_last);
++			IOFreeData(entries, table.bytes);
++		}
++	}
++	/* The controller's last LBA fits in READ(10), so this byte count fits in UInt64. */
++	const bool valid = found && readSectors(header, part_first, SAGIT_SHNG_SECTOR_BYTES) &&
++	    sagit_shngroot_parse_header(header, (part_last - part_first + 1) * block_size,
++	    sagit_shng_sha256, &layout);
++	IOFreeData(header, SAGIT_SHNG_SECTOR_BYTES);
++	return valid;
++}
++
++void
++SagitUFSReadOnly::publishWindows(IOService *provider)
++{
++	struct sagit_shngroot_layout layout;
++	uint64_t part_first;
++	uint64_t part_last;
++	if (!readWindowLayout(part_first, part_last, layout)) {
++		IOLog("sagit_shngroot: invalid unixnu GPT or SHNGROOT header\n");
++		return;
++	}
++
++	uint64_t window_first[SAGIT_SHNG_WINDOWS];
++	bool have_os = false;
++	bool have_system = false;
++	for (unsigned i = 0; i < SAGIT_SHNG_WINDOWS; i++) {
++		const auto &window = layout.windows[i];
++		uint64_t physical_blocks;
++		if (!sagit_shngroot_slice_bounds(part_first, part_last, window.offset, window.size,
++		    SAGIT_SHNG_SECTOR_BYTES, &window_first[i], &physical_blocks)) {
++			return;
++		}
++		have_os |= strcmp(window.name, "OS") == 0;
++		have_system |= strcmp(window.name, "SystemOS") == 0;
++	}
++	if (!have_os || !have_system) {
++		IOLog("sagit_shngroot: expected OS and SystemOS windows\n");
++		return;
++	}
++
++	uint64_t lba_off;
++	uint64_t owner_lba = 0;
++	const bool have_manifest = sagit_shng_manifest_offset(lba_off) &&
++	    sagit_shngroot_manifest_lba(part_first, part_last, lba_off, &owner_lba);
++	unsigned started = 0;
++	for (; started < SAGIT_SHNG_WINDOWS; started++) {
++		auto *window = new SagitSHNGWindow;
++		/* Attach alongside the whole disk, so its ancestor-scoped GPT/BSD
++		 * personalities do not probe the windows a second time. */
++		if (window == nullptr ||
++		    !window->initWindow(this, layout.windows[started], part_first,
++		    window_first[started], lba_off) || !window->attach(provider)) {
++			OSSafeReleaseNULL(window);
++			break;
++		}
++		if (!window->start(provider)) {
++			window->detach(provider);
++			window->release();
++			break;
++		}
++		windows[started] = window;
++	}
++	if (started != SAGIT_SHNG_WINDOWS) {
++		for (unsigned i = 0; i < started; i++) {
++			windows[i]->stop(provider);
++			windows[i]->detach(provider);
++			OSSafeReleaseNULL(windows[i]);
++		}
++		IOLog("sagit_shngroot: could not start both window devices\n");
++		return;
++	}
++
++	IOLockLock(gate);
++	if (have_manifest && isOnline()) {
++		manifest_lba = owner_lba;
++		manifest_ready = true;
++	}
++	IOLockUnlock(gate);
++	if (!have_manifest) {
++		IOLog("sagit_shngroot: owner manifest LBA override is invalid or outside unixnu\n");
++	}
++
++	for (unsigned i = 0; i < SAGIT_SHNG_WINDOWS; i++) {
++		const auto &window = layout.windows[i];
++		IOLog("sagit_shngroot: %s lba=%llu bytes=%llu\n", window.name,
++		    (unsigned long long)window_first[i], (unsigned long long)window.size);
++		windows[i]->registerService();
++	}
++}
++
++int
++SagitUFSReadOnly::readOwnerManifest(uint8_t out_544[SAGIT_SHNG_OWNER_HEADER_BYTES])
++{
++	if (gate == nullptr) {
++		return ENXIO;
++	}
++	IOLockLock(gate);
++	int error = ENXIO;
++	if (manifest_ready && isOnline()) {
++		const UInt8 *bounce = readLocked(manifest_lba, 1);
++		if (bounce == nullptr) {
++			error = EIO;
++		} else if (memcmp(bounce, "VROOT01", 8) != 0) {
++			error = EINVAL;
++		} else {
++			memcpy(out_544, bounce, SAGIT_SHNG_OWNER_HEADER_BYTES);
++			error = 0;
++		}
++	}
++	IOLockUnlock(gate);
++	return error;
++}
++
++extern "C" int
++sagit_shngroot_read_owner_manifest_header(uint8_t out_544[SAGIT_SHNG_OWNER_HEADER_BYTES])
++{
++	if (out_544 == nullptr) {
++		return EINVAL;
++	}
++	auto *matching = IOService::serviceMatching("SagitUFSReadOnly");
++	if (matching == nullptr) {
++		return ENOMEM;
++	}
++	auto *service = IOService::copyMatchingService(matching);
++	matching->release();
++	auto *disk = OSDynamicCast(SagitUFSReadOnly, service);
++	const int error = disk != nullptr ? disk->readOwnerManifest(out_544) : ENXIO;
++	OSSafeReleaseNULL(service);
++	return error;
++}
++
++extern "C" int
++sagit_shngroot_is_os_root_media(void *iomedia_obj)
++{
++	auto *media = OSDynamicCast(IOMedia, static_cast<OSObject *>(iomedia_obj));
++	if (media == nullptr || media->isInactive() || media->isWritable()) {
++		return 0;
++	}
++	auto *provider = media->copyParentEntry(gIOServicePlane);
++	while (provider != nullptr) {
++		auto *window = OSDynamicCast(SagitSHNGWindow, provider);
++		if (window != nullptr) {
++			auto *property = window->copyProperty("SagitSHNGWindowName");
++			auto *name = OSDynamicCast(OSString, property);
++			const bool is_os = !window->isInactive() && name != nullptr &&
++			    name->isEqualTo("OS") && strcmp(window->getProductString(), "OS") == 0;
++			OSSafeReleaseNULL(property);
++			provider->release();
++			return is_os;
++		}
++		auto *next = provider->copyParentEntry(gIOServicePlane);
++		provider->release();
++		provider = next;
++	}
++	return 0;
++}
++
+ bool
+ SagitUFSReadOnly::start(IOService *provider)
+ {
+@@ -200,6 +601,11 @@ SagitUFSReadOnly::start(IOService *provider)
+ 
+ 	registerService();
+ 	IOLog("sagit_ufs_media: published\n");
++	char windows_arg[4] = {};
++	if (PE_parse_boot_arg_str("sagit_shngroot_unixnu", windows_arg, sizeof(windows_arg)) &&
++	    strcmp(windows_arg, "1") == 0) {
++		publishWindows(provider);
++	}
+ 	return true;
+ }
+ 
+@@ -211,6 +617,12 @@ SagitUFSReadOnly::stop(IOService *provider)
+ 		closeController();
+ 		IOLockUnlock(gate);
+ 	}
++	for (auto *&window : windows) {
++		if (window != nullptr) {
++			window->terminate(kIOServiceRequired);
++			OSSafeReleaseNULL(window);
++		}
++	}
+ 	IOLog("sagit_ufs_media: stop\n");
+ 	IOBlockStorageDevice::stop(provider);
+ }
+@@ -250,7 +662,13 @@ SagitUFSReadOnly::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
+ 	    nblks > UINT64_MAX / block_size) {
+ 		return kIOReturnBadArgument;
+ 	}
+-	const UInt64 total_bytes = nblks * block_size;
++	return readBytes(buffer, block, 0, nblks * block_size, completion);
++}
++
++IOReturn
++SagitUFSReadOnly::readBytes(IOMemoryDescriptor *buffer, UInt64 block, UInt64 skip,
++    UInt64 total_bytes, IOStorageCompletion *completion)
++{
+ 	if ((UInt64)buffer->getLength() < total_bytes) {
+ 		return kIOReturnBadArgument;
+ 	}
+@@ -262,7 +680,8 @@ SagitUFSReadOnly::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
+ 	}
+ 
+ 	UInt64 lba = block;
+-	UInt64 remaining = nblks;
++	const UInt64 nblks = (skip + total_bytes - 1) / block_size + 1;
++	UInt64 remaining = total_bytes;
+ 	UInt64 offset = 0;
+ 	UInt64 actual = 0;
+ 	IOReturn result = kIOReturnSuccess;
+@@ -270,20 +689,15 @@ SagitUFSReadOnly::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
+ 	bool log_fail = false;
+ 
+ 	while (remaining > 0) {
+-		UInt32 chunk = (remaining > (UInt64)max_blocks_per_read)
+-		    ? max_blocks_per_read : (UInt32)remaining;
+-		if (!sagit_ufs_media_read(lba, chunk)) {
+-			closeController();
+-			result = kIOReturnIOError;
+-			break;
+-		}
+-		const UInt8 *bounce = sagit_ufs_media_bounce();
+-		const UInt64 chunk_bytes = (UInt64)chunk * block_size;
+-		if (bounce == nullptr || chunk_bytes == 0) {
++		const UInt64 capacity = (UInt64)max_blocks_per_read * block_size - skip;
++		const UInt64 chunk_bytes = remaining < capacity ? remaining : capacity;
++		const UInt32 chunk = (UInt32)((skip + chunk_bytes - 1) / block_size + 1);
++		const UInt8 *bounce = readLocked(lba, chunk);
++		if (bounce == nullptr) {
+ 			result = kIOReturnIOError;
+ 			break;
+ 		}
+-		IOByteCount wrote = buffer->writeBytes((IOByteCount)offset, bounce,
++		IOByteCount wrote = buffer->writeBytes((IOByteCount)offset, bounce + skip,
+ 		    (IOByteCount)chunk_bytes);
+ 		if (wrote != (IOByteCount)chunk_bytes) {
+ 			actual += (UInt64)wrote;
+@@ -293,7 +707,8 @@ SagitUFSReadOnly::doAsyncReadWrite(IOMemoryDescriptor *buffer, UInt64 block,
+ 		actual += chunk_bytes;
+ 		offset += chunk_bytes;
+ 		lba += chunk;
+-		remaining -= chunk;
++		remaining -= chunk_bytes;
++		skip = 0;
+ 	}
+ 
+ 	if (result == kIOReturnSuccess) {
+diff --git a/osfmk/arm64/sagit_shngroot_parser.h b/osfmk/arm64/sagit_shngroot_parser.h
+new file mode 100644
+index 0000000..c81d836
+--- /dev/null
++++ b/osfmk/arm64/sagit_shngroot_parser.h
+@@ -0,0 +1,313 @@
++#ifndef SAGIT_SHNGROOT_PARSER_H
++#define SAGIT_SHNGROOT_PARSER_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#ifdef SAGIT_SHNGROOT_HOST_TEST
++#include <string.h>
++#else
++#include <libkern/libkern.h>
++#endif
++
++enum {
++	SAGIT_SHNG_SECTOR_BYTES = 4096,
++	SAGIT_SHNG_LOGICAL_BYTES = 512,
++	SAGIT_SHNG_WINDOWS = 2,
++	SAGIT_SHNG_OWNER_HEADER_BYTES = 544,
++	SAGIT_SHNG_OWNER_LBA_OFF = 2621440,
++	SAGIT_GPT_ENTRY_BYTES = 128,
++	SAGIT_GPT_MAX_ENTRIES = 1024,
++};
++
++struct sagit_shngroot_window {
++	char name[33];
++	uint64_t offset;
++	uint64_t size;
++	uint8_t sha256[32];
++};
++
++struct sagit_shngroot_layout {
++	uint64_t image_bytes;
++	struct sagit_shngroot_window windows[SAGIT_SHNG_WINDOWS];
++};
++
++struct sagit_gpt_table {
++	uint64_t first_lba;
++	uint64_t first_usable;
++	uint64_t last_usable;
++	uint64_t backup_lba;
++	uint32_t count;
++	size_t bytes;
++};
++
++typedef bool (*sagit_shngroot_sha256_fn)(const void *, size_t, uint8_t[32]);
++
++static inline uint32_t
++sagit_shng_le32(const uint8_t *p)
++{
++	return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
++	       (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
++}
++
++static inline uint64_t
++sagit_shng_le64(const uint8_t *p)
++{
++	return (uint64_t)sagit_shng_le32(p) | (uint64_t)sagit_shng_le32(p + 4) << 32;
++}
++
++static inline bool
++sagit_shng_zero(const uint8_t *p, size_t len)
++{
++	for (size_t i = 0; i < len; i++) {
++		if (p[i] != 0) {
++			return false;
++		}
++	}
++	return true;
++}
++
++static inline uint32_t
++sagit_gpt_crc32(const uint8_t *p, size_t len, bool header)
++{
++	uint32_t crc = UINT32_MAX;
++	for (size_t i = 0; i < len; i++) {
++		/* The header CRC field is zero for the calculation. */
++		crc ^= (header && i >= 16 && i < 20) ? 0U : p[i];
++		for (unsigned bit = 0; bit < 8; bit++) {
++			crc = (crc >> 1) ^ ((0U - (crc & 1U)) & 0xedb88320U);
++		}
++	}
++	return ~crc;
++}
++
++/* Validate the LBA range and allocation size before the caller reads the table. */
++static inline bool
++sagit_gpt_parse_primary(const uint8_t lba1[SAGIT_SHNG_SECTOR_BYTES],
++    struct sagit_gpt_table *table)
++{
++	const uint32_t header_bytes = sagit_shng_le32(lba1 + 12);
++	const uint32_t count = sagit_shng_le32(lba1 + 80);
++	if (memcmp(lba1, "EFI PART", 8) != 0 ||
++	    sagit_shng_le32(lba1 + 8) != 0x10000 ||
++	    header_bytes < 92 || header_bytes > SAGIT_SHNG_SECTOR_BYTES ||
++	    sagit_shng_le32(lba1 + 20) != 0 || sagit_shng_le64(lba1 + 24) != 1 ||
++	    sagit_shng_le32(lba1 + 84) != SAGIT_GPT_ENTRY_BYTES ||
++	    count == 0 || count > SAGIT_GPT_MAX_ENTRIES ||
++	    sagit_gpt_crc32(lba1, header_bytes, true) != sagit_shng_le32(lba1 + 16)) {
++		return false;
++	}
++	const uint64_t backup = sagit_shng_le64(lba1 + 32);
++	const uint64_t first = sagit_shng_le64(lba1 + 40);
++	const uint64_t last = sagit_shng_le64(lba1 + 48);
++	const uint64_t entries = sagit_shng_le64(lba1 + 72);
++	const size_t bytes = (size_t)count * SAGIT_GPT_ENTRY_BYTES;
++	const size_t blocks = (bytes + SAGIT_SHNG_SECTOR_BYTES - 1) / SAGIT_SHNG_SECTOR_BYTES;
++	if (entries < 2 || entries >= first || blocks > first - entries ||
++	    first > last || last >= backup || blocks >= backup - last) {
++		return false;
++	}
++	table->first_lba = entries;
++	table->first_usable = first;
++	table->last_usable = last;
++	table->backup_lba = backup;
++	table->count = count;
++	table->bytes = bytes;
++	return true;
++}
++
++static inline bool
++sagit_gpt_name_is(const uint8_t name[72], const char *ascii, size_t len)
++{
++	for (size_t i = 0; i < len; i++) {
++		if (name[2 * i] != (uint8_t)ascii[i] || name[2 * i + 1] != 0) {
++			return false;
++		}
++	}
++	return len == 36 || (name[2 * len] == 0 && name[2 * len + 1] == 0);
++}
++
++static inline bool
++sagit_gpt_find_partition(const uint8_t lba1[SAGIT_SHNG_SECTOR_BYTES],
++    const uint8_t *entries, size_t entries_bytes, const char *name_ascii,
++    uint64_t *first_lba, uint64_t *last_lba)
++{
++	struct sagit_gpt_table table;
++	if (!lba1 || !entries || !name_ascii || !first_lba || !last_lba ||
++	    !sagit_gpt_parse_primary(lba1, &table) || entries_bytes < table.bytes ||
++	    sagit_gpt_crc32(entries, table.bytes, false) != sagit_shng_le32(lba1 + 88)) {
++		return false;
++	}
++	size_t name_len = 0;
++	while (name_ascii[name_len] != '\0') {
++		if (name_len == 36 || (uint8_t)name_ascii[name_len] > 0x7f) {
++			return false;
++		}
++		name_len++;
++	}
++	if (name_len == 0) {
++		return false;
++	}
++
++	uint64_t match_first = 0;
++	uint64_t match_last = 0;
++	for (uint32_t i = 0; i < table.count; i++) {
++		const uint8_t *entry = entries + i * SAGIT_GPT_ENTRY_BYTES;
++		if (sagit_shng_zero(entry, 16)) {
++			continue;
++		}
++		const uint64_t first = sagit_shng_le64(entry + 32);
++		const uint64_t last = sagit_shng_le64(entry + 40);
++		if (first < table.first_usable || first > last || last > table.last_usable) {
++			return false;
++		}
++		for (uint32_t j = 0; j < i; j++) {
++			const uint8_t *other = entries + j * SAGIT_GPT_ENTRY_BYTES;
++			if (!sagit_shng_zero(other, 16) && first <= sagit_shng_le64(other + 40) &&
++			    sagit_shng_le64(other + 32) <= last) {
++				return false;
++			}
++		}
++		if (sagit_gpt_name_is(entry + 56, name_ascii, name_len)) {
++			if (match_first != 0) {
++				return false;
++			}
++			match_first = first;
++			match_last = last;
++		}
++	}
++	if (match_first == 0) {
++		return false;
++	}
++	*first_lba = match_first;
++	*last_lba = match_last;
++	return true;
++}
++
++static inline bool
++sagit_shngroot_parse_header(const uint8_t hdr4k[SAGIT_SHNG_SECTOR_BYTES],
++    uint64_t part_bytes, sagit_shngroot_sha256_fn sha256_fn,
++    struct sagit_shngroot_layout *layout)
++{
++	enum { digest_offset = 4064, entries_offset = 24, entry_bytes = 128 };
++	const size_t used = entries_offset + SAGIT_SHNG_WINDOWS * entry_bytes;
++	uint8_t digest[32];
++	if (!hdr4k || !layout || !sha256_fn || memcmp(hdr4k, "SHNGROOT", 8) != 0 ||
++	    sagit_shng_le32(hdr4k + 8) != 1 ||
++	    sagit_shng_le32(hdr4k + 12) != SAGIT_SHNG_WINDOWS ||
++	    !sagit_shng_zero(hdr4k + used, digest_offset - used) ||
++	    !sha256_fn(hdr4k, digest_offset, digest) ||
++	    memcmp(digest, hdr4k + digest_offset, sizeof(digest)) != 0) {
++		return false;
++	}
++
++	struct sagit_shngroot_layout parsed;
++	memset(&parsed, 0, sizeof(parsed));
++	parsed.image_bytes = sagit_shng_le64(hdr4k + 16);
++	if (parsed.image_bytes < SAGIT_SHNG_SECTOR_BYTES || parsed.image_bytes > part_bytes) {
++		return false;
++	}
++
++	for (unsigned i = 0; i < SAGIT_SHNG_WINDOWS; i++) {
++		const uint8_t *entry = hdr4k + entries_offset + i * entry_bytes;
++		struct sagit_shngroot_window *window = &parsed.windows[i];
++		size_t name_len = 0;
++		while (name_len < 32 && entry[name_len] != 0) {
++			if (entry[name_len] > 0x7f) {
++				return false;
++			}
++			name_len++;
++		}
++		window->offset = sagit_shng_le64(entry + 32);
++		window->size = sagit_shng_le64(entry + 40);
++		if (name_len == 0 || !sagit_shng_zero(entry + name_len, 32 - name_len) ||
++		    window->offset < SAGIT_SHNG_SECTOR_BYTES ||
++		    window->offset % SAGIT_SHNG_SECTOR_BYTES != 0 ||
++		    window->size == 0 || window->size % SAGIT_SHNG_LOGICAL_BYTES != 0 ||
++		    sagit_shng_le32(entry + 48) != SAGIT_SHNG_LOGICAL_BYTES ||
++		    sagit_shng_le32(entry + 52) != 1 || !sagit_shng_zero(entry + 88, 40) ||
++		    window->offset > parsed.image_bytes ||
++		    window->size > parsed.image_bytes - window->offset) {
++			return false;
++		}
++		memcpy(window->name, entry, name_len);
++		memcpy(window->sha256, entry + 56, sizeof(window->sha256));
++	}
++	const struct sagit_shngroot_window *a = &parsed.windows[0];
++	const struct sagit_shngroot_window *b = &parsed.windows[1];
++	if (a->offset < b->offset + b->size && b->offset < a->offset + a->size) {
++		return false;
++	}
++	*layout = parsed;
++	return true;
++}
++
++/* The returned physical extent covers the exact window, including a partial
++ * final 4 KiB sector. I/O clients must enforce the original byte length. */
++static inline bool
++sagit_shngroot_slice_bounds(uint64_t part_first_lba, uint64_t part_last_lba,
++    uint64_t win_offset, uint64_t win_size, uint32_t block_size,
++    uint64_t *win_first_lba, uint64_t *win_nblks)
++{
++	if (!win_first_lba || !win_nblks || part_first_lba > part_last_lba ||
++	    block_size != SAGIT_SHNG_SECTOR_BYTES || win_offset < block_size ||
++	    win_offset % block_size != 0 || win_size == 0 ||
++	    win_size % SAGIT_SHNG_LOGICAL_BYTES != 0 || win_size > UINT64_MAX - win_offset) {
++		return false;
++	}
++	const uint64_t relative = win_offset / block_size;
++	const uint64_t blocks = (win_size - 1) / block_size + 1;
++	const uint64_t last_relative = part_last_lba - part_first_lba;
++	if (relative > last_relative || blocks - 1 > last_relative - relative) {
++		return false;
++	}
++	*win_first_lba = part_first_lba + relative;
++	*win_nblks = blocks;
++	return true;
++}
++
++/* Limit the logical request before translating it to a physical LBA and skip. */
++static inline bool
++sagit_shngroot_read_span(uint64_t first_lba, uint64_t logical_blocks,
++    uint64_t block, uint64_t nblks, uint64_t *lba, uint64_t *skip, uint64_t *bytes)
++{
++	if (!lba || !skip || !bytes || nblks == 0 || block >= logical_blocks ||
++	    nblks > logical_blocks - block || logical_blocks > UINT64_MAX / SAGIT_SHNG_LOGICAL_BYTES) {
++		return false;
++	}
++	const uint64_t offset = block * SAGIT_SHNG_LOGICAL_BYTES;
++	const uint64_t end = (block + nblks) * SAGIT_SHNG_LOGICAL_BYTES;
++	if ((end - 1) / SAGIT_SHNG_SECTOR_BYTES > UINT64_MAX - first_lba) {
++		return false;
++	}
++	*lba = first_lba + offset / SAGIT_SHNG_SECTOR_BYTES;
++	*skip = offset % SAGIT_SHNG_SECTOR_BYTES;
++	*bytes = nblks * SAGIT_SHNG_LOGICAL_BYTES;
++	return true;
++}
++
++/* The 544-byte signed header is wholly contained in one 4 KiB sector. */
++static inline bool
++sagit_shngroot_manifest_lba(uint64_t part_first, uint64_t part_last,
++    uint64_t lba_off, uint64_t *manifest_lba)
++{
++	if (!manifest_lba || part_first > part_last || lba_off > part_last - part_first) {
++		return false;
++	}
++	*manifest_lba = part_first + lba_off;
++	return true;
++}
++
++#ifndef SAGIT_SHNGROOT_HOST_TEST
++#ifdef __cplusplus
++extern "C" {
++#endif
++/* Returns 0 or an errno; the caller authenticates the returned signed header. */
++int sagit_shngroot_read_owner_manifest_header(uint8_t out_544[SAGIT_SHNG_OWNER_HEADER_BYTES]);
++int sagit_shngroot_is_os_root_media(void *iomedia_obj);
++#ifdef __cplusplus
++}
++#endif
++#endif
++
++#endif /* SAGIT_SHNGROOT_PARSER_H */
