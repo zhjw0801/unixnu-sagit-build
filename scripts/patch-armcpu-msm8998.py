@@ -8,6 +8,7 @@ Clean-room minimal edits against UniXNU's BSD-2-Clause-Patent ArmCpu.cpp:
 2. Stage and verify GICD_CTLR.ARE_NS and EnableGrp1NS on the boot CPU.
 3. Configure only SGI 0 and the selected timer PPI, with bounded GICR waits.
 4. Dispatch both gTimerIntid and kVirtualTimerPpi in interrupt() and sleep wait loop.
+5. Record secondary bring-up in ramoops and add a read-only PSCI probe mode.
 """
 
 from __future__ import annotations
@@ -235,6 +236,120 @@ static bool enableLocalSgiPpi (uintptr_t redist, uint32_t cpu)
 )
 
 
+RESET_ENTRY = (
+    "  uint64_t entry = static_cast<uint64_t> (ml_static_vtop (reinterpret_cast<vm_offset_t> (LowResetVectorBase)));\n"
+)
+
+SMP_REPLACEMENTS: tuple[tuple[str, str, str], ...] = (
+    (
+        "optional SMP diagnostic symbols",
+        'extern "C" kern_return_t thread_terminate (thread_t);\n\n',
+        """extern "C" kern_return_t thread_terminate (thread_t);
+extern "C" void sagit_ramoops_puts_raw (const char *) __attribute__ ((weak));
+extern "C" char cpu_ttep[] __attribute__ ((weak));
+extern "C" char sysreg_restore[] __attribute__ ((weak));
+
+template <typename... Args>
+static void sagitSmpLog (const char *format, Args... args)
+{
+  if (sagit_ramoops_puts_raw == nullptr) { return; }
+  char line[160];
+  snprintf (line, sizeof (line), format, args...);
+  sagit_ramoops_puts_raw (line);
+}
+
+""",
+    ),
+    (
+        "finishSecondary registration status",
+        """  kern_return_t status = ml_processor_register (&info, &machProcessor, &ipi_handler, &pmi);
+  if (status != KERN_SUCCESS) { armcpu_smp_fail[logicalId] = 4; return false; }
+""",
+        r"""  sagitSmpLog ("ArmCpu: CPU %u finishSecondary ml_processor_register enter\n", logicalId);
+  kern_return_t status = ml_processor_register (&info, &machProcessor, &ipi_handler, &pmi);
+  sagitSmpLog ("ArmCpu: CPU %u finishSecondary ml_processor_register status=%d\n", logicalId, status);
+  if (status != KERN_SUCCESS) { armcpu_smp_fail[logicalId] = 4; return false; }
+""",
+    ),
+    (
+        "secondary initCPU entry and GIC",
+        """    armcpu_smp_seen_mpidr[logicalId] = static_cast<uint32_t> (mpidr);
+    // A failure is recorded and the core parked (rather than a panic that hides the other cores' state).
+    if ((mpidr & 0xffff) != (affinity & 0xffff)) { armcpu_smp_fail[logicalId] = 1; parkCore (); }
+    if (!gRemoteGic && !wakeRedistributor (true)) { armcpu_smp_fail[logicalId] = 2; parkCore (); }
+    armcpu_smp_step[logicalId] = 6;
+    enableGic ();
+""",
+        r"""    armcpu_smp_seen_mpidr[logicalId] = static_cast<uint32_t> (mpidr);
+    sagitSmpLog ("ArmCpu: CPU %u initCPU mpidr=0x%llx\n", logicalId, static_cast<unsigned long long> (mpidr));
+    // A failure is recorded and the core parked (rather than a panic that hides the other cores' state).
+    if ((mpidr & 0xffff) != (affinity & 0xffff)) { armcpu_smp_fail[logicalId] = 1; parkCore (); }
+    const bool woke = gRemoteGic || wakeRedistributor (true);
+    sagitSmpLog ("ArmCpu: CPU %u initCPU wakeRedistributor result=%u remote=%u\n",
+        logicalId, static_cast<unsigned> (woke), static_cast<unsigned> (gRemoteGic));
+    if (!woke) { armcpu_smp_fail[logicalId] = 2; parkCore (); }
+    armcpu_smp_step[logicalId] = 6;
+    enableGic ();
+    sagitSmpLog ("ArmCpu: CPU %u initCPU enableGic done\n", logicalId);
+""",
+    ),
+    (
+        "secondary initCPU running",
+        "    armcpu_smp_step[logicalId] = 7;\n",
+        r"""    armcpu_smp_step[logicalId] = 7;
+    sagitSmpLog ("ArmCpu: CPU %u initCPU step 7 done\n", logicalId);
+""",
+    ),
+    (
+        "read-only PSCI probe before firmware diagnostics",
+        """  armcpu_smp_conduit = hvc ? 2 : 1;
+  static volatile uint32_t asked = 0;
+""",
+        "  armcpu_smp_conduit = hvc ? 2 : 1;\n"
+        + RESET_ENTRY
+        + r"""  const char *conduit = hvc ? "hvc" : "smc";
+  unsigned probe = 0;
+  if (PE_parse_boot_argn ("armcpu-psci-probe", &probe, sizeof (probe)) && probe == 1) {
+    sagitSmpLog ("ArmCpu: CPU %u PSCI probe entry affinity=0x%llx entry_pa=0x%llx conduit=%s\n",
+        logicalId, static_cast<unsigned long long> (affinity), static_cast<unsigned long long> (entry), conduit);
+    const char *format = "ArmCpu: CPU %u %s rc=0x%08x (%d)\n";
+    const int32_t version = static_cast<int32_t> (psciCall (hvc, 0x84000000ULL, 0, 0, 0));
+    sagitSmpLog (format, logicalId, "PSCI_VERSION", static_cast<uint32_t> (version), version);
+    const int32_t state = static_cast<int32_t> (psciCall (hvc, 0xc4000004ULL, affinity & 0xff00ffffffULL, 0, 0));
+    sagitSmpLog (format, logicalId, "PSCI_AFFINITY_INFO", static_cast<uint32_t> (state), state);
+    printf (format, logicalId, "PSCI_VERSION", static_cast<uint32_t> (version), version);
+    printf (format, logicalId, "PSCI_AFFINITY_INFO", static_cast<uint32_t> (state), state);
+    return KERN_NOT_SUPPORTED;
+  }
+  static volatile uint32_t asked = 0;
+""",
+    ),
+    (
+        "CPU_ON cache cleans and ramoops",
+        RESET_ENTRY
+        + """  cleanToMemory (LowResetVectorBase, 0x10000);   // reset vector, start_cpu and the code up to the MMU enable
+  cleanToMemory (ResetHandlerData, 0x1000);
+  cleanToMemory (const_boot_args, 0x1000);
+  armcpu_smp_step[logicalId] = 4;
+  int64_t result = psciCall (hvc, 0xc4000003ULL, affinity & 0xff00ffffffULL, entry, 0);
+  armcpu_smp_psci_rc[logicalId] = static_cast<int32_t> (result);
+""",
+        r"""  cleanToMemory (LowResetVectorBase, 0x10000);   // reset vector, start_cpu and the code up to the MMU enable
+  cleanToMemory (ResetHandlerData, 0x1000);
+  cleanToMemory (const_boot_args, 0x1000);
+  if (cpu_ttep != nullptr) { cleanToMemory (cpu_ttep, 64); }
+  if (sysreg_restore != nullptr) { cleanToMemory (sysreg_restore, 0x1000); }
+  armcpu_smp_step[logicalId] = 4;
+  sagitSmpLog ("ArmCpu: CPU %u PSCI CPU_ON enter affinity=0x%llx entry_pa=0x%llx conduit=%s\n",
+      logicalId, static_cast<unsigned long long> (affinity), static_cast<unsigned long long> (entry), conduit);
+  int64_t result = psciCall (hvc, 0xc4000003ULL, affinity & 0xff00ffffffULL, entry, 0);
+  sagitSmpLog ("ArmCpu: CPU %u PSCI CPU_ON returned rc=%lld\n", logicalId, static_cast<long long> (result));
+  armcpu_smp_psci_rc[logicalId] = static_cast<int32_t> (result);
+""",
+    ),
+)
+
+
 def require_anchor(text: str, label: str, anchor: str) -> None:
     count = text.count(anchor)
     if count != 1:
@@ -259,11 +374,17 @@ def patch_armcpu(text: str) -> str:
     if "kSgiPpiEnable" in text:
         raise SystemExit("ArmCpu.cpp: stale kSgiPpiEnable reference remains")
     if hardened:
-        return original
+        text = original
+    else:
+        for label, old, new in GIC_REPLACEMENTS:
+            require_anchor(text, label, old)
+            text = text.replace(old, new, 1)
 
-    for label, old, new in GIC_REPLACEMENTS:
-        require_anchor(text, label, old)
-        text = text.replace(old, new, 1)
+    smp = "armcpu-psci-probe" in text
+    for label, old, new in SMP_REPLACEMENTS:
+        require_anchor(text, label, new if smp else old)
+        if not smp:
+            text = text.replace(old, new, 1)
     return text
 
 
@@ -276,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
     updated = patch_armcpu(original)
     if updated != original:
         path.write_text(updated)
-        print(f"{path}: patched for MSM8998 staged GIC setup and armcpu-timer-intid")
+        print(f"{path}: patched for MSM8998 staged GIC setup, armcpu-timer-intid and PSCI/SMP diagnostics")
     else:
         print(f"{path}: MSM8998 ArmCpu edits already applied")
     return 0

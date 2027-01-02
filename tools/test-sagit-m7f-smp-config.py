@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import os
+import re
+import runpy
 import shlex
 import shutil
 import subprocess
@@ -18,6 +20,8 @@ REBASED = ROOT / "rebased"
 RAMOOPS = REBASED / "0055-sagit-ramoops-wdt.patch"
 DWC3 = REBASED / "0056-sagit-dwc3-console.patch"
 VALIDATOR = ROOT / "scripts" / "patch-sagit-adt-memory.py"
+ARMCPU_SOURCE = ROOT.parent / "unixnu-src" / "drivers" / "ArmCpu" / "ArmCpu.cpp"
+ARMCPU_PATCHER = ROOT / "scripts" / "patch-armcpu-msm8998.py"
 ENV = {"PATH": os.environ.get("PATH", os.defpath), "LC_ALL": "C"}
 
 
@@ -100,13 +104,11 @@ class OwnedMemoryTests(unittest.TestCase):
 
 class PatchTests(unittest.TestCase):
     def test_armcpu_gic_patch_and_idempotency(self) -> None:
-        source = ROOT.parent / "unixnu-src" / "drivers" / "ArmCpu" / "ArmCpu.cpp"
-        patcher = ROOT / "scripts" / "patch-armcpu-msm8998.py"
         with tempfile.TemporaryDirectory(prefix="m7f-armcpu-", dir=ROOT) as temporary:
-            target = Path(temporary) / source.name
-            shutil.copyfile(source, target)
+            target = Path(temporary) / ARMCPU_SOURCE.name
+            shutil.copyfile(ARMCPU_SOURCE, target)
             original = target.read_bytes()
-            command = [sys.executable, "-B", str(patcher), str(target)]
+            command = [sys.executable, "-B", str(ARMCPU_PATCHER), str(target)]
 
             first = subprocess.run(command, capture_output=True, text=True, timeout=10)
             self.assertEqual(first.returncode, 0, first.stderr)
@@ -141,6 +143,82 @@ class PatchTests(unittest.TestCase):
             self.assertEqual(second.stderr, "")
             self.assertIn("MSM8998 ArmCpu edits already applied", second.stdout)
             self.assertTrue(target.read_bytes() == patched, "second run changed ArmCpu.cpp")
+
+    def test_armcpu_psci_smp_diagnostics(self) -> None:
+        patch = runpy.run_path(str(ARMCPU_PATCHER))["patch_armcpu"]
+        code = patch(ARMCPU_SOURCE.read_text(encoding="utf-8"))
+
+        for declaration in ("void sagit_ramoops_puts_raw (const char *)", "char cpu_ttep[]", "char sysreg_restore[]"):
+            self.assertIn(f'extern "C" {declaration} __attribute__ ((weak));', code)
+        helper = code.split("static void sagitSmpLog (", 1)[1].split("\n}", 1)[0]
+        self.assertRegex(
+            helper,
+            r"\{\s*if \(sagit_ramoops_puts_raw == nullptr\) \{ return; \}\s*"
+            r"char line\[\d+\];\s*snprintf \(line, sizeof \(line\), format, args\.\.\.\);\s*"
+            r"sagit_ramoops_puts_raw \(line\);",
+        )
+
+        start = code.split("kern_return_t ArmCpu::startCPU (", 1)[1].split("\n}", 1)[0]
+        guard = '  if (PE_parse_boot_argn ("armcpu-psci-probe", &probe, sizeof (probe)) && probe == 1) {\n'
+        self.assertIn(guard, start)
+        before_probe, guarded = start.split(guard, 1)
+        probe, normal = guarded.split("\n  }", 1)
+        self.assertNotIn("psciCall", before_probe)
+        self.assertEqual(
+            re.findall(r"psciCall \(([^)]*)\)", probe),
+            ["hvc, 0x84000000ULL, 0, 0, 0", "hvc, 0xc4000004ULL, affinity & 0xff00ffffffULL, 0, 0"],
+        )
+        self.assertTrue(probe.rstrip().endswith("return KERN_NOT_SUPPORTED;"))
+        self.assertNotIn("cleanToMemory", before_probe + probe)
+        self.assertIn("PSCI probe entry affinity=0x%llx entry_pa=0x%llx conduit=%s", probe)
+        self.assertIn("rc=0x%08x (%d)", probe)
+        for name in ("PSCI_VERSION", "PSCI_AFFINITY_INFO"):
+            for log in ("sagitSmpLog", "printf"):
+                self.assertIn(f'{log} (format, logicalId, "{name}",', probe)
+
+        self.assertIn("if (gStats &&", normal)
+        self.assertEqual(start.count("0xc4000003ULL"), 1)
+        before_on, after_on = normal.split("  int64_t result = psciCall (hvc, 0xc4000003ULL", 1)
+        for symbol, length in (("cpu_ttep", "64"), ("sysreg_restore", "0x1000")):
+            clean = f"cleanToMemory ({symbol}, {length});"
+            self.assertIn(f"if ({symbol} != nullptr) {{ {clean} }}", before_on)
+            self.assertEqual(start.count(clean), 1)
+        for clean in (
+            "cleanToMemory (LowResetVectorBase, 0x10000);",
+            "cleanToMemory (ResetHandlerData, 0x1000);",
+            "cleanToMemory (const_boot_args, 0x1000);",
+        ):
+            self.assertIn(clean, before_on)
+        self.assertRegex(before_on, r'  sagitSmpLog \("ArmCpu: CPU %u PSCI CPU_ON enter[^;]*;\n\Z')
+        self.assertIn('sagitSmpLog ("ArmCpu: CPU %u PSCI CPU_ON returned rc=', after_on.splitlines()[1])
+
+        finish = code.split("bool ArmCpu::finishSecondary (", 1)[1].split("\n}", 1)[0]
+        self.assertIn('sagitSmpLog ("ArmCpu: CPU %u finishSecondary ml_processor_register status=%d', finish)
+        secondary_init = code.split("void ArmCpu::initCPU (", 1)[1].split("\n  if (!boot) {", 1)[0]
+        for phase in ("mpidr=", "wakeRedistributor result=", "enableGic done", "step 7 done"):
+            self.assertIn(f'sagitSmpLog ("ArmCpu: CPU %u initCPU {phase}', secondary_init)
+
+    def test_armcpu_upgrades_previous_patches(self) -> None:
+        patcher = runpy.run_path(str(ARMCPU_PATCHER))
+        patch = patcher["patch_armcpu"]
+        updated = patch(ARMCPU_SOURCE.read_text(encoding="utf-8"))
+
+        hardened = updated
+        for _, old, new in reversed(patcher["SMP_REPLACEMENTS"]):
+            hardened = hardened.replace(new, old, 1)
+        legacy = hardened
+        for _, old, new in reversed(patcher["GIC_REPLACEMENTS"]):
+            legacy = legacy.replace(new, old, 1)
+
+        self.assertNotIn("armcpu-psci-probe", hardened)
+        self.assertIn("waitMsm8998Gic", hardened)
+        self.assertNotIn("waitMsm8998Gic", legacy)
+        self.assertIn("armcpu-timer-intid", legacy)
+        for state, source in (("legacy", legacy), ("hardened", hardened)):
+            with self.subTest(state=state):
+                result = patch(source)
+                self.assertTrue(result == updated, "upgrade generated different output")
+                self.assertTrue(patch(result) == result, "rerun changed upgraded source")
 
     def test_rebased_patch_syntax_and_m7f_targets(self) -> None:
         patch_paths = sorted(REBASED.glob("*.patch"))

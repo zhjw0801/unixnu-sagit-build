@@ -1426,8 +1426,8 @@ new file mode 100644
 +		uint32_t *entry = (void *)&g_sagit_dwc3_dma[EVENT_OFFSET + usb.event_pos];
 +		dma_cache(entry, sizeof(*entry), true);
 +		uint32_t event = *entry;
-+		unsigned type = (event >> 8) & 0xf;
 +		bool endpoint = (event & 1) == 0;
++		unsigned type = endpoint ? ((event >> 6) & 0xf) : ((event >> 8) & 0xf);
 +		bool device = (event & 0xff) == 1;
 +		usb.evt_total++;
 +		bool log_raw = usb.raw_evt_logged < 32U;
