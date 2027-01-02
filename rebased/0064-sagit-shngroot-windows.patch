@@ -38,7 +38,7 @@ index 3f648b3..31e8b5b 100644
  
  #include <IOKit/IOLib.h>
  #include <IOKit/storage/IOBlockStorageDevice.h>
-+#include <IOKit/storage/IOMedia.h>
++#include <libkern/c++/OSBoolean.h>
  #include <IOKit/storage/IOStorageDeviceCharacteristics.h>
  #include <libkern/c++/OSDictionary.h>
  #include <libkern/c++/OSString.h>
@@ -95,7 +95,7 @@ index 3f648b3..31e8b5b 100644
  
  	IOReturn doEjectMedia(void) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
  	IOReturn doFormatMedia(UInt64) APPLE_KEXT_OVERRIDE { return kIOReturnUnsupported; }
-@@ -143,6 +174,376 @@ public:
+@@ -143,6 +174,382 @@ public:
  
  OSDefineMetaClassAndStructors(SagitUFSReadOnly, IOBlockStorageDevice)
  
@@ -446,8 +446,14 @@ index 3f648b3..31e8b5b 100644
 +extern "C" int
 +sagit_shngroot_is_os_root_media(void *iomedia_obj)
 +{
-+	auto *media = OSDynamicCast(IOMedia, static_cast<OSObject *>(iomedia_obj));
-+	if (media == nullptr || media->isInactive() || media->isWritable()) {
++	auto *obj = static_cast<OSObject *>(iomedia_obj);
++	auto *media = obj != nullptr ? OSDynamicCast(IOService, obj->metaCast("IOMedia")) : nullptr;
++	auto *writable_prop = media != nullptr ? media->copyProperty("Writable") : nullptr;
++	auto *writable = OSDynamicCast(OSBoolean, writable_prop);
++	const bool is_ro = media != nullptr && !media->isInactive() &&
++	    writable != nullptr && writable->isFalse();
++	OSSafeReleaseNULL(writable_prop);
++	if (!is_ro) {
 +		return 0;
 +	}
 +	auto *provider = media->copyParentEntry(gIOServicePlane);
