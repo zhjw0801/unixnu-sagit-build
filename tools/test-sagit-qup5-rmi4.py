@@ -81,6 +81,8 @@ enum receive_pattern {
     FINAL_BLOCK_REQUEST,
     NACK_AFTER_BLOCK,
     EARLY_DONE_AFTER_BLOCK,
+    STALLED,
+    FINAL_AT_DEADLINE,
 };
 
 struct qup_mock {
@@ -98,6 +100,8 @@ struct qup_mock {
     uint32_t tx[3];
     uint32_t tx_words;
     uint64_t now;
+    uint32_t poll_delays;
+    bool stretch_poll_delay;
     bool started;
     bool acked;
 };
@@ -125,6 +129,9 @@ mock_operational(const struct qup_mock *mock)
 {
     uint32_t op = QUP_OP_MAX_OUT_DONE;
     uint32_t left = mock->len + 2U - mock->rx_pos;
+    if (mock->pattern == STALLED) {
+        return op;
+    }
     if (after_first_block(mock, NACK_AFTER_BLOCK)) {
         return op | QUP_OP_OUT_NOT_EMPTY | QUP_OP_IN_SVC;
     }
@@ -165,6 +172,11 @@ mock_read32(void *ctx, uint32_t reg)
         }
         if (after_first_block(mock, NACK_AFTER_BLOCK)) {
             return 0x0c000108U;
+        }
+        if (mock->pattern == FINAL_AT_DEADLINE && mock->rx_pos == mock->len) {
+            /* The controller completes on the wire before the final FIFO read. */
+            mock->now = 100000U;
+            return 0x0c000000U;
         }
         return 0x0c000000U |
             (mock->rx_pos < mock->len + 2U ? QUP_I2C_BUS_ACTIVE : 0U);
@@ -249,7 +261,14 @@ mock_now_us(void *ctx)
 static void
 mock_delay_us(void *ctx, uint32_t us)
 {
-    ((struct qup_mock *)ctx)->now += us;
+    struct qup_mock *mock = ctx;
+    if (us == 10U) {
+        mock->poll_delays++;
+        if (mock->stretch_poll_delay) {
+            us = 23000U;
+        }
+    }
+    mock->now += us;
 }
 
 static const struct sagit_io_ops mock_ops = {
@@ -344,6 +363,45 @@ test_early_done(void)
 }
 
 static void
+test_ready_blocks(enum receive_pattern pattern)
+{
+    struct qup_mock mock = { .pattern = pattern, .len = 80U, .stretch_poll_delay = true };
+    struct sagit_qup_i2c qup;
+    uint8_t buf[80];
+    init_qup(&qup, &mock);
+    assert(read_f12(&qup, buf, sizeof(buf)));
+    assert(qup.last_xfer.rc == I2C_OK);
+    assert(mock.modes == (QUP_MODE_TAG_V2 | QUP_MODE_RX_BLOCK));
+    assert(mock.input_count == 82U && mock.rx_pos == 82U && qup.last_xfer.received == 82U);
+    assert(mock.poll_delays == 0U);
+    for (uint32_t i = 0; i < sizeof(buf); i++) {
+        assert(buf[i] == wire_byte(i + 2U, sizeof(buf)));
+    }
+    if (pattern == FINAL_AT_DEADLINE) {
+        assert(mock.now == 100000U);
+        assert((qup.last_xfer.status & QUP_I2C_BUS_ACTIVE) == 0U);
+        assert((qup.last_xfer.op & QUP_OP_MAX_IN_DONE) != 0U);
+    } else {
+        assert(mock.now == 0U);
+    }
+}
+
+static void
+test_stretched_timeout(enum receive_pattern pattern, uint32_t expected_received)
+{
+    struct qup_mock mock = { .pattern = pattern, .len = 80U, .stretch_poll_delay = true };
+    struct sagit_qup_i2c qup;
+    uint8_t buf[80];
+    init_qup(&qup, &mock);
+    assert(!read_f12(&qup, buf, sizeof(buf)));
+    assert(qup.last_xfer.rc == I2C_ERR_TIMEOUT);
+    assert(mock.rx_pos == expected_received && qup.last_xfer.received == expected_received);
+    assert(!mock.started && mock.resets == 2U);
+    assert(mock.poll_delays == 5U && mock.now == 115000U);
+    assert(QUP_XFER_TIMEOUT_US == 100000U);
+}
+
+static void
 test_packet_capacity(void)
 {
     struct qup_mock mock = { 0 };
@@ -371,6 +429,14 @@ main(int argc, char **argv)
         test_diagnostics();
     } else if (strcmp(argv[1], "early-done") == 0) {
         test_early_done();
+    } else if (strcmp(argv[1], "ready-blocks") == 0) {
+        test_ready_blocks(FINAL_BLOCK_REQUEST);
+    } else if (strcmp(argv[1], "stalled") == 0) {
+        test_stretched_timeout(STALLED, 0U);
+    } else if (strcmp(argv[1], "final-at-deadline") == 0) {
+        test_ready_blocks(FINAL_AT_DEADLINE);
+    } else if (strcmp(argv[1], "early-done-stretched") == 0) {
+        test_stretched_timeout(EARLY_DONE_AFTER_BLOCK, 16U);
     } else if (strcmp(argv[1], "capacity") == 0) {
         test_packet_capacity();
     } else {
@@ -430,6 +496,18 @@ class QupRmi4Test(unittest.TestCase):
 
     def test_max_done_does_not_authorize_draining_full_blocks(self):
         self.run_case("early-done")
+
+    def test_ready_blocks_skip_poll_delay(self):
+        self.run_case("ready-blocks")
+
+    def test_stalled_read_times_out(self):
+        self.run_case("stalled")
+
+    def test_final_block_completes_at_deadline(self):
+        self.run_case("final-at-deadline")
+
+    def test_early_done_times_out_with_stretched_delays(self):
+        self.run_case("early-done-stretched")
 
     def test_fifo_rejects_oversized_packet(self):
         self.run_case("capacity")

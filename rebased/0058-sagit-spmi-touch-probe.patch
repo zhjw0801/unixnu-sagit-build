@@ -13,7 +13,7 @@ diff --git a/osfmk/arm64/sagit_input_probe.c b/osfmk/arm64/sagit_input_probe.c
 new file mode 100644
 --- /dev/null
 +++ b/osfmk/arm64/sagit_input_probe.c
-@@ -0,0 +1,2162 @@
+@@ -0,0 +1,2167 @@
 +/*
 + * Clean-room read-only PM8998 SPMI button probe and BLSP1 QUP5 I2C
 + * Synaptics DSX RMI4 touch probe for Xiaomi Mi 6 (sagit, MSM8998).
@@ -192,7 +192,7 @@ new file mode 100644
 +	QUP_TAG_WRITE_STOP    = 0x83U,
 +	QUP_TAG_READ          = 0x86U,
 +	QUP_TAG_READ_STOP     = 0x87U,
-+	QUP_XFER_TIMEOUT_US   = 25000U,
++	QUP_XFER_TIMEOUT_US   = 100000U,
 +
 +	/* Synaptics RMI4 */
 +	RMI4_I2C_ADDR         = 0x20U,
@@ -853,6 +853,8 @@ new file mode 100644
 +	bool rx_done = (pkt.rx_size == 0U);
 +
 +	for (;;) {
++		uint32_t prev_sent = sent;
++		uint32_t prev_received = diag->received;
 +		sagit_qup_sample_xfer(qup);
 +		uint32_t status = diag->status;
 +		uint32_t op = diag->op;
@@ -900,6 +902,9 @@ new file mode 100644
 +
 +		if (qup->ops->now_us(qup->ctx) >= deadline) {
 +			return sagit_qup_finish(qup, I2C_ERR_TIMEOUT);
++		}
++		if (sent > prev_sent || diag->received > prev_received) {
++			continue;
 +		}
 +		qup->ops->delay_us(qup->ctx, 10U);
 +	}
